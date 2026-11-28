@@ -2,7 +2,7 @@
 
 Android photo editor: finds the subject on-device and puts text **behind** it. Also camera with filters and
 face masks, crop, skin smoothing, photo adjustments, WhatsApp stickers, 3D tilt live wallpaper, "Do magic"
-AI suggestions, widgets/shortcuts/lock-screen camera. Owner: ashutosh.pandey@amzbizsol.in (solo developer,
+AI suggestions, widgets/shortcuts/lock-screen camera. Owner: ashutoshpandeyies@gmail.com (solo developer,
 Windows 11, PowerShell). Free app, AdMob + tips + $100 lifetime ad-free purchase.
 
 User preferences that matter: black-and-white **minimal** UI everywhere, **no purple, no hard shadows**,
