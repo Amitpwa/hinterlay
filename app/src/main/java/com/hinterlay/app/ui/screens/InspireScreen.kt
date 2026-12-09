@@ -163,7 +163,7 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
                 }
                 item.preset.photo?.let { name ->
                     Text(
-                        "Photo by ${TemplateArt.credits[name] ?: "unknown"} (free to use, CC0 / public domain)",
+                        TemplateArt.credit(name),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -178,40 +178,51 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
     }
 }
 
-/** The owner's image when there is one; otherwise a gradient card showing the style itself. */
+/**
+ * The owner's image when there is one; otherwise the template drawn on its photo or scene. In the grid the title sits under
+ * the picture, so it never covers the template's own text.
+ */
 @Composable
 private fun InspirationCard(item: Inspiration, modifier: Modifier = Modifier, large: Boolean = false) {
+    if (large) {
+        InspirationPicture(item, modifier)
+        return
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        InspirationPicture(item, Modifier.fillMaxWidth().aspectRatio(0.8f))
+        Text(
+            item.title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun InspirationPicture(item: Inspiration, modifier: Modifier) {
     val gradient = Gradients[(item.id.hashCode() and 0x7fffffff) % Gradients.size]
-    Box(
-        modifier.then(if (large) Modifier else Modifier.aspectRatio(0.8f)).clip(MaterialTheme.shapes.large)
-            .background(Brush.verticalGradient(gradient)),
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.clip(MaterialTheme.shapes.large).background(Brush.verticalGradient(gradient)),
         contentAlignment = Alignment.Center,
     ) {
         if (item.imageUrl != null) {
             AsyncImage(item.imageUrl, item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
             val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-            // The template drawn on its own scene (built on a background thread, then kept in a small cache).
-            val preview by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, item.preset, large) {
-                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    if (large) TemplateArt.preview(ctx, item.preset, 640, 800) else TemplateArt.preview(ctx, item.preset, 360, 450)
-                }
+            // Drawn at the card's real pixel width (4:5, at most 1080 wide) so it stays sharp; built off the main thread and cached.
+            val w = constraints.maxWidth.coerceIn(240, 1080)
+            val h = w * 5 / 4
+            val preview by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, item.preset, w) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { TemplateArt.preview(ctx, item.preset, w, h) }
             }
             preview?.let {
                 androidx.compose.foundation.Image(
                     it.asImageBitmap(), item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                 )
             }
-        }
-        if (!large) {
-            Text(
-                item.title,
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White,
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000))))
-                    .padding(12.dp),
-            )
         }
     }
 }

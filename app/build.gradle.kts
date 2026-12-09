@@ -134,7 +134,6 @@ dependencies {
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
     implementation(libs.mlkit.face)
-    implementation(libs.mlkit.face.mesh)
     implementation(libs.play.billing)
     implementation(libs.play.services.ads)
     implementation(libs.user.messaging.platform)

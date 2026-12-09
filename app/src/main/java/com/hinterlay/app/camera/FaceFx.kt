@@ -26,7 +26,6 @@ object FaceFx {
         return try {
             val faces = detector.process(InputImage.fromBitmap(small, 0)).await()
             val poses = faces.mapIndexed { i, f -> FacePose.from(f, i) }
-            MeshFx.attach(small, poses)
             if (k < 1f) poses.map { it.scaled(1f / k) } else poses
         } catch (e: Exception) {
             emptyList()

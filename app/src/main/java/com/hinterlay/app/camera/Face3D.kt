@@ -47,9 +47,6 @@ class FacePose(
     val groups: List<List<PointF>>,
     val box: RectF,
 ) {
-    /** The 468-point 3D mesh (x, y, z per point, image pixels) when the mesh model found this face; null otherwise. */
-    var mesh: FloatArray? = null
-
     /** The true eye distance: [u] grows back as the head turns away from the front. */
     val unit: Float get() = u / max(0.6f, cos(Math.toRadians(yaw.toDouble())).toFloat())
 
@@ -57,15 +54,12 @@ class FacePose(
         fun l(a: Float, b: Float) = a + (b - a) * k
         fun lp(a: PointF, b: PointF) = PointF(l(a.x, b.x), l(a.y, b.y))
         fun lg(a: List<PointF>, b: List<PointF>) = if (a.size == b.size) a.indices.map { lp(a[it], b[it]) } else b
-        val out = FacePose(
+        return FacePose(
             next.id, lp(center, next.center), l(u, next.u), roll + angleDiff(roll, next.roll) * k, l(yaw, next.yaw), l(pitch, next.pitch),
             l(eyeLy, next.eyeLy), l(noseLy, next.noseLy), l(mouthLy, next.mouthLy), l(mouthOpen, next.mouthOpen),
             lg(oval, next.oval), if (groups.size == next.groups.size) groups.indices.map { lg(groups[it], next.groups[it]) } else next.groups,
             RectF(l(box.left, next.box.left), l(box.top, next.box.top), l(box.right, next.box.right), l(box.bottom, next.box.bottom)),
         )
-        val a = mesh; val b = next.mesh
-        out.mesh = if (a != null && b != null && a.size == b.size) FloatArray(a.size) { a[it] + (b[it] - a[it]) * k } else b
-        return out
     }
 
     /** The same pose in a photo [k] times as big (for faces found on a reduced copy). */
@@ -74,7 +68,7 @@ class FacePose(
         return FacePose(
             id, sp(center), u * k, roll, yaw, pitch, eyeLy, noseLy, mouthLy, mouthOpen,
             oval.map(::sp), groups.map { g -> g.map(::sp) }, RectF(box.left * k, box.top * k, box.right * k, box.bottom * k),
-        ).also { o -> o.mesh = mesh?.let { m -> FloatArray(m.size) { m[it] * k } } }
+        )
     }
 
     private fun angleDiff(a: Float, b: Float): Float { var d = (b - a) % 360f; if (d > 180f) d -= 360f; if (d < -180f) d += 360f; return d }
@@ -168,32 +162,6 @@ object FaceMesh {
         val bottom = p.box.bottom + p.unit * 0.15f
         val scanY = top + (bottom - top) * reveal
         val w = p.unit * 0.012f + 1.2f
-
-        val mesh = p.mesh
-        val tris = MeshFx.triangles
-        if (mesh != null && tris.isNotEmpty()) {
-            // The real mesh: every triangle whose corners the sweep has passed.
-            val n = tris.size / 3
-            line.strokeWidth = w * 0.7f
-            line.color = Color.argb((120 * fade).toInt(), 255, 255, 255)
-            val seen = BooleanArray(mesh.size / 3)
-            for (t in 0 until n) {
-                val a = tris[t * 3]; val b = tris[t * 3 + 1]; val cc = tris[t * 3 + 2]
-                if (mesh[a * 3 + 1] > scanY || mesh[b * 3 + 1] > scanY || mesh[cc * 3 + 1] > scanY) continue
-                c.drawLine(mesh[a * 3], mesh[a * 3 + 1], mesh[b * 3], mesh[b * 3 + 1], line)
-                c.drawLine(mesh[b * 3], mesh[b * 3 + 1], mesh[cc * 3], mesh[cc * 3 + 1], line)
-                c.drawLine(mesh[cc * 3], mesh[cc * 3 + 1], mesh[a * 3], mesh[a * 3 + 1], line)
-                seen[a] = true; seen[b] = true; seen[cc] = true
-            }
-            val rr0 = p.unit * 0.014f + 1.2f
-            for (i in seen.indices) if (seen[i]) {
-                dot.color = Color.argb((255 * fade).toInt(), 255, 255, 255); c.drawCircle(mesh[i * 3], mesh[i * 3 + 1], rr0, dot)
-            }
-            val l0 = p.box.left - p.unit * 0.5f; val r0 = p.box.right + p.unit * 0.5f
-            line.strokeWidth = w * 1.6f; line.color = Color.argb((255 * fade).toInt(), 255, 255, 255)
-            c.drawLine(l0, scanY, r0, scanY, line)
-            return
-        }
 
         // All the points of the outline and the features, with the ones the sweep has passed marked as revealed.
         val feature = p.groups.flatten()

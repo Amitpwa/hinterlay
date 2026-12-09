@@ -53,7 +53,7 @@ data class Preset(
     val frame: FrameStyle? = null,
     /** The drawn scene shown on this template's card. */
     val art: Art = Art.DUSK,
-    /** A bundled photo (assets/templates/<name>.jpg) to show the template on, instead of a drawn scene. */
+    /** A bundled photo (assets/templates/<name>.webp) to show the template on, instead of a drawn scene. */
     val photo: String? = null,
 ) {
     /** The text layer this style describes. Text goes behind the subject only when there is one. */
@@ -166,21 +166,25 @@ private object BuiltIn {
     private fun c(hex: String) = Color.parseColor(hex)
 
     val inspirations = listOf(
-        // Real photos (CC0 / public domain, see assets/templates/CREDITS.txt) with the text tucked behind the subject.
-        Inspiration("p1", "Wild and free", "A loose script note over the mane, with a soft matte grade.", null, listOf("Photo", "Elegant"), Preset("wild & free", FontChoice.PACIFICO, Color.WHITE, behindSubject = false, photo = "horse", look = Look.MATTE, grain = 0.2f, rotation = -5f, y = 0.88f, sizeRel = 0.2f)),
-        Inspiration("p2", "Iceland", "A wide-spaced cinema caption along the bottom.", null, listOf("Photo", "Cinematic"), Preset("ICELAND", FontChoice.BEBAS, Color.WHITE, behindSubject = false, photo = "horse", letterSpacing = 0.35f, look = Look.CINEMA, vignette = 0.4f, y = 0.92f, sizeRel = 0.16f)),
-        Inspiration("p3", "Meow", "Glossy pink bubble letters peeking over a curious cat.", null, listOf("Photo", "Fun"), Preset("MEOW", FontChoice.LILITA, c("#FF4081"), bubble = true, photo = "cat", y = 0.2f, sizeRel = 0.3f)),
-        Inspiration("p4", "Who, me?", "A marker note in front, slightly crooked.", null, listOf("Photo", "Fun"), Preset("who, me?", FontChoice.MARKER, Color.WHITE, behindSubject = false, photo = "cat", rotation = -8f, y = 0.8f, sizeRel = 0.2f)),
-        Inspiration("p5", "Flamingo", "A rose-gold balloon word behind the long neck.", null, listOf("Photo", "3D"), Preset("FLAMINGO", FontChoice.SHRIKHAND, material = TextMaterial.ROSE, photo = "flamingo", y = 0.2f, sizeRel = 0.22f, glow = 0.2f)),
-        Inspiration("p6", "Good boy", "Loud yellow caps with an outline, warm grade.", null, listOf("Photo", "Fun"), Preset("GOOD BOY", FontChoice.BOWLBY, c("#FFE066"), strokeWidth = 0.04f, photo = "dog", y = 0.2f, sizeRel = 0.22f, look = Look.WARM)),
-        Inspiration("p7", "Zero G", "Chrome letters floating behind an astronaut.", null, listOf("Photo", "3D"), Preset("ZERO G", FontChoice.ANTON, material = TextMaterial.CHROME, photo = "astronaut", y = 0.4f, sizeRel = 0.34f, glow = 0.2f)),
-        Inspiration("p8", "Orbit", "Holographic type with a glitchy edge.", null, listOf("Photo", "Neon"), Preset("ORBIT", FontChoice.MONOTON, material = TextMaterial.HOLO, photo = "astronaut", y = 0.55f, sizeRel = 0.26f, glow = 0.4f, glitch = 0.15f)),
-        Inspiration("p9", "Greetings from the coast", "A faded postcard with a Polaroid border.", null, listOf("Photo", "Retro"), Preset("Greetings", FontChoice.LOBSTER, c("#FFF3D6"), behindSubject = false, photo = "lighthouse", y = 0.78f, sizeRel = 0.24f, look = Look.VINTAGE, grain = 0.35f, frame = FrameStyle.POLAROID, shadow = true)),
-        Inspiration("p10", "Last light", "Elegant serif tucked behind the tower.", null, listOf("Photo", "Elegant"), Preset("LAST LIGHT", FontChoice.ABRIL, Color.WHITE, photo = "lighthouse", y = 0.22f, sizeRel = 0.2f, letterSpacing = 0.08f, vignette = 0.35f)),
-        Inspiration("p11", "Up, up", "A gold balloon word behind a hot air balloon.", null, listOf("Photo", "3D"), Preset("UP", FontChoice.BEBAS, material = TextMaterial.GOLD, photo = "balloon", y = 0.3f, sizeRel = 0.55f)),
-        Inspiration("p12", "Sky high", "Bold shaded caps with an HDR boost.", null, listOf("Photo", "Bold"), Preset("SKY HIGH", FontChoice.BUNGEE_SHADE, Color.WHITE, photo = "balloon", y = 0.18f, sizeRel = 0.2f, hdr = 0.35f)),
-        Inspiration("p13", "Surf's up", "Comic caps behind the rider, vivid colour.", null, listOf("Photo", "Fun"), Preset("SURF'S UP", FontChoice.BANGERS, Color.WHITE, strokeWidth = 0.04f, photo = "surfer", y = 0.25f, sizeRel = 0.22f, look = Look.VIVID)),
-        Inspiration("p14", "Wave", "Icy letters lying flat on the water.", null, listOf("Photo", "3D"), Preset("WAVE", FontChoice.ANTON, material = TextMaterial.ICE, perspective = FLOOR, photo = "surfer", y = 0.74f, sizeRel = 0.34f)),
+        // Lifestyle photos (free stock from Freepik, credited in the app and in assets/templates/CREDITS.txt). Every one puts the
+        // text behind the person, each in its own font; a few use perspective.
+        Inspiration("p1", "Boss mode", "Heavy black slab caps standing right behind you.", null, listOf("Photo", "Bold"), Preset("BOSS MODE", FontChoice.ARCHIVO, c("#111111"), photo = "boss", y = 0.19f, sizeRel = 0.26f)),
+        Inspiration("p2", "CEO energy", "Navy caps turned along the wall behind you.", null, listOf("Photo", "3D"), Preset("CEO ENERGY", FontChoice.BLACKOPS, c("#1F3A5F"), photo = "boss", perspective = WALL_R, y = 0.17f, sizeRel = 0.2f)),
+        Inspiration("p3", "Main character", "Gold letters behind the hair flip.", null, listOf("Photo", "3D"), Preset("MAIN CHARACTER", FontChoice.ANTON, material = TextMaterial.GOLD, photo = "flip", y = 0.13f, sizeRel = 0.16f, glow = 0.15f)),
+        Inspiration("p4", "Flip it", "A loose script that the hair flies over.", null, listOf("Photo", "Fun"), Preset("hair flip, life flip", FontChoice.PACIFICO, Color.WHITE, photo = "flip", rotation = -6f, y = 0.24f, sizeRel = 0.14f, look = Look.WARM)),
+        Inspiration("p5", "Soft life", "Elegant serif tucked behind you, soft vignette.", null, listOf("Photo", "Elegant"), Preset("SOFT LIFE", FontChoice.ABRIL, Color.WHITE, photo = "soft", y = 0.16f, sizeRel = 0.2f, letterSpacing = 0.06f, vignette = 0.35f)),
+        Inspiration("p6", "Glow up", "Glossy pink bubble letters behind your best side.", null, listOf("Photo", "Fun"), Preset("GLOW UP", FontChoice.LILITA, c("#FF4081"), bubble = true, photo = "soft", y = 0.14f, sizeRel = 0.26f)),
+        Inspiration("p7", "Work from happy", "Street-sign caps turned along the living-room wall.", null, listOf("Photo", "3D"), Preset("WORK FROM HAPPY", FontChoice.BUNGEE, c("#222222"), photo = "wfh", perspective = WALL_L, y = 0.18f, sizeRel = 0.08f)),
+        Inspiration("p8", "Best co-worker", "A marker note about the real boss of the house.", null, listOf("Photo", "Fun"), Preset("best co-worker ever", FontChoice.MARKER, c("#222222"), photo = "wfh", rotation = -5f, y = 0.27f, sizeRel = 0.082f)),
+        Inspiration("p9", "Plot twist", "Comic caps behind a laugh-out-loud moment.", null, listOf("Photo", "Fun"), Preset("PLOT TWIST", FontChoice.BANGERS, c("#FF4081"), strokeWidth = 0.04f, strokeColor = Color.WHITE, photo = "lol", y = 0.16f, sizeRel = 0.24f)),
+        Inspiration("p10", "No days off", "Loud orange caps to match the sneakers.", null, listOf("Photo", "Bold"), Preset("NO DAYS OFF", FontChoice.PASSION, c("#FF6B35"), strokeWidth = 0.03f, strokeColor = Color.WHITE, photo = "ride", y = 0.17f, sizeRel = 0.22f, hdr = 0.25f)),
+        Inspiration("p11", "Ride or die", "Gold letters turned in space behind the rider.", null, listOf("Photo", "3D"), Preset("RIDE OR DIE", FontChoice.SIGMAR, material = TextMaterial.GOLD, photo = "ride", perspective = WALL_R, y = 0.15f, sizeRel = 0.2f)),
+        Inspiration("p12", "Do not disturb", "A moody cinema title for me-time.", null, listOf("Photo", "Cinematic"), Preset("DO NOT DISTURB", FontChoice.BEBAS, Color.WHITE, photo = "dnd", letterSpacing = 0.06f, y = 0.2f, sizeRel = 0.145f, look = Look.CINEMA, vignette = 0.3f)),
+        Inspiration("p13", "Out of office", "Cream slab caps with a green edge, matching the chair.", null, listOf("Photo", "Bold"), Preset("OUT OF OFFICE", FontChoice.ALFA, c("#F5F0E6"), strokeWidth = 0.04f, strokeColor = c("#1E4D2B"), photo = "chill", y = 0.11f, sizeRel = 0.13f)),
+        Inspiration("p14", "Campus life", "Chunky navy caps behind you on the lawn.", null, listOf("Photo", "Bold"), Preset("CAMPUS LIFE", FontChoice.LUCKIEST, c("#14213D"), photo = "campus", y = 0.17f, sizeRel = 0.2f)),
+        Inspiration("p15", "But first, coffee", "A brush script hiding behind your head.", null, listOf("Photo", "Fun"), Preset("but first, coffee", FontChoice.KAUSHAN, Color.WHITE, photo = "campus", rotation = -5f, y = 0.15f, sizeRel = 0.14f, shadow = true)),
+        Inspiration("p16", "Slow mornings", "Quiet serif painted along the brick wall.", null, listOf("Photo", "3D"), Preset("SLOW MORNINGS", FontChoice.YESEVA, c("#2B2B2B"), photo = "slow", perspective = WALL_R, y = 0.2f, sizeRel = 0.14f)),
+        Inspiration("p17", "Me time", "Handwritten note behind you, on a faded Polaroid.", null, listOf("Photo", "Retro"), Preset("me time", FontChoice.CAVEAT, c("#2B2B2B"), photo = "slow", y = 0.17f, sizeRel = 0.3f, look = Look.VINTAGE, grain = 0.3f, frame = FrameStyle.POLAROID)),
         Inspiration("b1", "Wanderlust", "Big travel energy behind the mountain.", null, listOf("Travel"), Preset("WANDERLUST", FontChoice.BEBAS, Color.WHITE, textCase = TextCase.UPPER, art = Art.DUSK, letterSpacing = 0.08f, sizeRel = 0.26f)),
         Inspiration("b9", "Gold rush", "A gold balloon word lying on the dunes.", null, listOf("3D", "Travel"), Preset("GOLD", FontChoice.BEBAS, material = TextMaterial.GOLD, perspective = FLOOR, y = 0.4f, art = Art.DESERT, sizeRel = 0.3f)),
         Inspiration("b2", "Pop bubble", "Glossy, inflated type that stands out.", null, listOf("Fun", "3D"), Preset("Pop!", FontChoice.LILITA, c("#FF4081"), bubble = true, behindSubject = false, art = Art.SUNRISE, rotation = -6f)),

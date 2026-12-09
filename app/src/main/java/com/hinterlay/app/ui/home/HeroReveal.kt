@@ -46,17 +46,9 @@ private fun smooth(x: Float) = (x * x * (3f - 2f * x)).coerceIn(0f, 1f)
 fun HeroReveal(modifier: Modifier = Modifier) {
     // The demo plays your own photo first, then a few drawn scenes with different text styles (3D gold, chrome, ice...).
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val demos by androidx.compose.runtime.produceState<List<Triple<android.graphics.Bitmap, android.graphics.Bitmap, String>>>(emptyList()) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val all = com.hinterlay.app.cloud.ContentRepo.inspirations.value
-            listOf("p7", "p11", "p1", "p3", "p13", "p5", "p9", "p8").mapNotNull { id -> all.firstOrNull { it.id == id } }.map { item ->
-                Triple(
-                    com.hinterlay.app.ui.screens.TemplateArt.before(ctx, item.preset, 540, 660),
-                    com.hinterlay.app.ui.screens.TemplateArt.preview(ctx, item.preset, 540, 660),
-                    item.title,
-                )
-            }
-        }
+    val demoItems = androidx.compose.runtime.remember {
+        val all = com.hinterlay.app.cloud.ContentRepo.inspirations.value
+        listOf("p3", "p7", "p1", "p9", "p14", "p12", "p6", "p10").mapNotNull { id -> all.firstOrNull { it.id == id } }
     }
     var scene by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var t by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -66,8 +58,17 @@ fun HeroReveal(modifier: Modifier = Modifier) {
             scene++
         }
     }
-    val slots = 1 + demos.size
+    val slots = 1 + demoItems.size
     val current = scene % slots
+    // Only the scene on screen is held in memory, drawn sharp (864 x 1056); the old one stays until the new one is ready.
+    var demo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Pair<android.graphics.Bitmap, android.graphics.Bitmap>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(current) {
+        val item = demoItems.getOrNull(current - 1)
+        demo = if (item == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.hinterlay.app.ui.screens.TemplateArt.before(ctx, item.preset, 864, 1056) to
+                com.hinterlay.app.ui.screens.TemplateArt.preview(ctx, item.preset, 864, 1056)
+        }
+    }
 
     // Timeline: hold the photo, sweep, hold the result, fade back.
     val sweep = smooth(((t - 0.18f) / 0.30f).coerceIn(0f, 1f))   // 0.18 .. 0.48
@@ -78,7 +79,7 @@ fun HeroReveal(modifier: Modifier = Modifier) {
 
     Box(modifier.clip(MaterialTheme.shapes.extraLarge).background(Color.Black)) {
         val align = BiasAlignment(0f, -0.15f)
-        val demo = if (current == 0) null else demos.getOrNull(current - 1)
+        val demo = demo
         if (demo == null) {
             Image(
                 painterResource(R.drawable.hero_before), null, contentScale = ContentScale.Crop, alignment = align,
@@ -113,7 +114,7 @@ fun HeroReveal(modifier: Modifier = Modifier) {
         // Caption chip that swaps with the state.
         val after = revealed > 0.6f
         Text(
-            if (after) (demo?.third ?: "Text behind you") else if (scanning) "Finding the subject" else "Your photo",
+            if (after) (demoItems.getOrNull(current - 1)?.title ?: "Text behind you") else if (scanning) "Finding the subject" else "Your photo",
             style = MaterialTheme.typography.labelLarge,
             color = Color.White,
             modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)

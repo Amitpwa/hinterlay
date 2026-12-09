@@ -13,6 +13,11 @@ import java.io.File
 import java.io.FileOutputStream
 
 object Exporter {
+    /** The public Play Store page (always the release package, also from debug builds). utm_source tells installs from shares apart. */
+    const val STORE_LINK = "https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dshare"
+
+    /** Text that goes with every shared photo or video, so whoever receives it can get the app. */
+    const val SHARE_TEXT = "Made with Hinterlay – put text behind anything. Get it free: $STORE_LINK"
 
     private const val ALBUM = "Hinterlay"
 
@@ -57,6 +62,7 @@ object Exporter {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "image/jpeg"
             putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, SHARE_TEXT)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return Intent.createChooser(send, "Share your photo")
@@ -95,6 +101,7 @@ object Exporter {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "video/mp4"
             putExtra(Intent.EXTRA_STREAM, contentUri(context, file))
+            putExtra(Intent.EXTRA_TEXT, SHARE_TEXT)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return Intent.createChooser(send, "Share your 3D photo")
@@ -132,6 +139,7 @@ object Exporter {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = if (video) "video/mp4" else "image/jpeg"
                 putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, SHARE_TEXT)
                 setPackage(pkg)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }

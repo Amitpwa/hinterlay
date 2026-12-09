@@ -1,9 +1,14 @@
-﻿Photos used for Inspire templates (all CC0 / public domain, from Wikimedia Commons):
-balloon    - Kupono Kuwamura (CC0), "Hot Air Balloon (Unsplash).jpg"
-lighthouse - Holly's Coastal View (CC0), "Coast Lighthouse Architecture.jpg"
-surfer     - Austin Neill (CC0), "Surfer surfing the wave (Unsplash).jpg"
-cat        - Chinda Sam (CC0), "Brown-eyed cat (Unsplash).jpg"
-horse      - Melissa Regina (CC0), "White horse in Iceland (Unsplash).jpg"
-astronaut  - NASA (public domain), "Bruce McCandless II during EVA in 1984.jpg"
-flamingo   - Doug Swinson (CC0), "Flamingo Face (Unsplash).jpg"
-dog        - Rodion Kutsaev (CC0), "Earnest dog in the grass (Unsplash).jpg"
+Photos used for Inspire templates: free stock photos from Freepik / Magnific (free licence, attribution required;
+the app shows "Image by Freepik" on each template). Cropped to 1080x1350 WebP. Subject cut-outs (*_fg.webp) made
+with ML Kit subject segmentation and refined with tools/rebuild_templates.py.
+Source files (as downloaded):
+boss   - 8292112.jpg (portrait-businesswoman)
+flip   - fashionable-girl (1).jpg
+soft   - fashionable-girl.jpg
+wfh    - full-shot-smiley-woman-floor.jpg
+lol    - interested-curly-girl-using-laptop-sitting-sofa-laughing.jpg
+ride   - touching-hair-female-cyclist-with-good-body-shape-sitting-near-her-bike-beach-daytime.jpg
+dnd    - young-business-woman-sitting-cahir-working-computer.jpg
+chill  - young-business-woman-working-computer-home.jpg
+campus - young-pretty-boyfriend-student-sitting-grass-campus.jpg
+slow   - young-woman-enjoying-life-offline.jpg

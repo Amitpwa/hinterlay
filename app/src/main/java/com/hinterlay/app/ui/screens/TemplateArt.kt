@@ -187,13 +187,13 @@ object TemplateArt {
 
     // ---- Template previews ---------------------------------------------------------------------
 
-    private val cache = LruCache<String, Bitmap>(24)
+    /** Finished previews, capped at 32 MB (cards are drawn at their real pixel size, so entries vary a lot). */
+    private val cache = object : LruCache<String, Bitmap>(32 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
 
-    /** Who took each bundled photo (all CC0 or public domain, from Wikimedia Commons). */
-    val credits = mapOf(
-        "balloon" to "Kupono Kuwamura", "lighthouse" to "Holly's Coastal View", "surfer" to "Austin Neill", "cat" to "Chinda Sam",
-        "horse" to "Melissa Regina", "astronaut" to "NASA", "flamingo" to "Doug Swinson", "dog" to "Rodion Kutsaev",
-    )
+    /** Credit line for each bundled photo (free stock; the licence asks for attribution). */
+    fun credit(photo: String): String = "Image by Freepik"
 
     /**
      * A bundled photo and its subject cut-out at [w] x [h]. The cut-out comes from assets (made once with ML Kit), or from a
@@ -201,10 +201,10 @@ object TemplateArt {
      */
     private suspend fun photoScene(context: android.content.Context, name: String, w: Int, h: Int): Pair<Bitmap, Bitmap?> {
         val am = context.assets
-        val raw = am.open("templates/$name.jpg").use { android.graphics.BitmapFactory.decodeStream(it) }
+        val raw = am.open("templates/$name.webp").use { android.graphics.BitmapFactory.decodeStream(it) }
         val bg = Bitmap.createScaledBitmap(raw, w, h, true)
         val fgFile = java.io.File(context.filesDir, "templates/${name}_fg.png")
-        var fgRaw: Bitmap? = runCatching { am.open("templates/${name}_fg.png").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()
+        var fgRaw: Bitmap? = runCatching { am.open("templates/${name}_fg.webp").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()
         if (fgRaw == null && fgFile.exists()) fgRaw = android.graphics.BitmapFactory.decodeFile(fgFile.path)
         if (fgRaw == null) {
             val detector = com.hinterlay.app.render.SubjectDetector()

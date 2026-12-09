@@ -62,10 +62,10 @@
             android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING"
             android:value="true" />
 
-        <!-- Ask Play services to download the on-device subject segmentation model at install time. -->
+        <!-- Ask Play services to download the on-device ML Kit models (subject cut-out, faces, image labels) at install time. -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="subject_segment" />
+            android:value="subject_segment,face,ica" />
 
         <!-- Push (FCM): default look for notification-payload messages shown while the app is closed. -->
         <meta-data

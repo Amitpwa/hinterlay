@@ -123,7 +123,7 @@ object Referral {
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(
                 Intent.EXTRA_TEXT,
-                "Made with Hinterlay - put text behind anything. Get it and use my invite code $code",
+                "Made with Hinterlay – put text behind anything. Get it free: ${com.hinterlay.app.export.Exporter.STORE_LINK} (invite code $code)",
             )
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
