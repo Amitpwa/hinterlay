@@ -249,6 +249,22 @@ object TemplateArt {
         return finished
     }
 
+    /** A template split into its three depth planes, for the Home hero's parallax: photo, text alone, and the cut-out subject. */
+    class Planes(val photo: Bitmap, val text: Bitmap, val subject: Bitmap?)
+
+    /** [preset] as separate planes at [w] x [h]. The photo and subject get the template's look; the photo tools (fx) are left out. */
+    suspend fun planes(context: android.content.Context, preset: Preset, w: Int, h: Int): Planes {
+        val (bg, fg) = if (preset.photo != null) photoScene(context, preset.photo, w, h) else scene(preset.art, w, h)
+        val plain = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        val toned = preset.adjust.paint(plain) ?: plain
+        fun tone(src: Bitmap): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
+            Canvas(it).drawBitmap(src, 0f, 0f, toned); src.recycle()
+        }
+        val text = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        Compositor.drawLayer(Canvas(text), fit(preset.toLayer(1L, fg != null), w), w, h)
+        return Planes(tone(bg), text, fg?.let { tone(it) })
+    }
+
     private fun fit(layer: com.hinterlay.app.editor.TextLayer, w: Int): com.hinterlay.app.editor.TextLayer {
         val m = Compositor.measure(layer, w) ?: return layer
         val limit = w * 0.94f

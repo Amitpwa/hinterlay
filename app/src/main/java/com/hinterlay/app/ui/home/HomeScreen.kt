@@ -13,6 +13,25 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.sp
+import com.hinterlay.app.cloud.Inspiration
+import com.hinterlay.app.cloud.Preset
+import com.hinterlay.app.ui.theme.glass
+import com.hinterlay.app.ui.theme.pressScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,8 +80,7 @@ import com.hinterlay.app.ui.components.PrimaryButton
 import com.hinterlay.app.ui.components.halftone
 import com.hinterlay.app.ui.screens.CreationThumb
 
-/** "Create" tab: live cards from the owner, one clear primary action, and recent work. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** "Create" tab: a depth hero that shows the idea, quick ways in, your recent work and looks to try. */
 @Composable
 fun CreateTab(
     creations: List<HistoryItem>,
@@ -71,99 +89,158 @@ fun CreateTab(
     onSeeAll: () -> Unit,
     onCardAction: (String) -> Unit,
     onDepthClock: () -> Unit,
+    onCamera: () -> Unit,
+    onStickers: () -> Unit,
+    onSeeLooks: () -> Unit,
+    onUseIdea: (Preset, Uri) -> Unit,
 ) {
     // System Photo Picker: user grants access to just the photo they choose. No storage permission.
+    var pendingLook by remember { mutableStateOf<Inspiration?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) { Track.event("photo_selected"); onPhotoPicked(uri) }
+        val look = pendingLook
+        pendingLook = null
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (look != null) { Track.event("inspiration_used", "id" to look.id); onUseIdea(look.preset, uri) }
+        else { Track.event("photo_selected"); onPhotoPicked(uri) }
     }
+    val openPicker = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    val tryLook = { look: Inspiration -> pendingLook = look; openPicker() }
     val cards by ContentRepo.cards.collectAsState()
+    val all by ContentRepo.inspirations.collectAsState()
+    val heroItems = remember(all) {
+        listOf("p1", "p14", "p9", "p5", "p13", "p6", "p16").mapNotNull { id -> all.firstOrNull { it.id == id } }
+            .ifEmpty { all.filter { it.preset.photo != null }.take(6) }
+    }
+    val trending = remember(all) { all.filter { it.preset.photo != null }.filterNot { it in heroItems }.take(8) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Hinterlay") },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-    ) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize()
-                .halftone(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), spacing = 12.dp, maxRadius = 1.7.dp, fromTop = false)
-                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            LiveCards(cards, onCardAction)
-
-            val openPicker = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-            if (creations.isNotEmpty()) {
-                // Returning users land on their work: one tap on the big card opens a photo, one tap on a thumbnail resumes an edit.
-                Box(
-                    Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(24.dp))
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
-                        .clickable(onClick = openPicker),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(30.dp))
-                        Text("Tap to open a photo", style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Continue editing", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    com.hinterlay.app.ui.components.SubtleButton("See all", onClick = onSeeAll)
-                }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
-                    items(creations.take(8), key = { it.id }) { item ->
-                        CreationThumb(
-                            item,
-                            Modifier.size(136.dp, 176.dp).clip(MaterialTheme.shapes.large).clickable { onOpenCreation(item) },
-                        )
-                    }
-                }
-            }
-
-            HeroReveal(Modifier.fillMaxWidth().aspectRatio(0.82f))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Put words behind anything", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Pick a photo and Hinterlay tucks your text behind the subject, right on your phone.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            // Depth-clock wallpaper: a sibling creation mode, kept here on the main screen so it is found.
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
-                    .clickable(onClick = onDepthClock).padding(16.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(28.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Depth clock wallpaper", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "A live clock tucked behind your photo's subject",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            if (creations.isEmpty()) PrimaryButton(
-                text = "Choose a photo",
-                icon = Icons.Outlined.AddPhotoAlternate,
-                onClick = { openPicker() },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            )
+    Column(
+        Modifier.fillMaxSize()
+            .halftone(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), spacing = 12.dp, maxRadius = 1.7.dp, fromTop = false)
+            .verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        // Header: wordmark and a greeting for the time of day.
+        Column(Modifier.padding(top = 12.dp, start = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                "Your photos are processed on this device and are never uploaded.",
+                "HINTERLAY", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 4.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(greeting(), style = MaterialTheme.typography.headlineMedium)
+        }
+
+        LiveCards(cards, onCardAction)
+
+        DepthHero(heroItems, onTry = tryLook, modifier = Modifier.fillMaxWidth().aspectRatio(0.8f))
+
+        // Quick ways in: the main one filled, the rest as hairline glass tiles.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuickTile("Photo", Icons.Outlined.AddPhotoAlternate, filled = true, onClick = { openPicker() }, modifier = Modifier.weight(1f))
+            QuickTile("Camera", Icons.Outlined.PhotoCamera, onClick = onCamera, modifier = Modifier.weight(1f))
+            QuickTile("Clock", Icons.Outlined.Schedule, onClick = onDepthClock, modifier = Modifier.weight(1f))
+            QuickTile("Stickers", Icons.Outlined.EmojiEmotions, onClick = onStickers, modifier = Modifier.weight(1f))
+        }
+
+        if (creations.isNotEmpty()) {
+            SectionHeader("Continue editing", "See all", onSeeAll)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
+                items(creations.take(8), key = { it.id }) { item ->
+                    CreationThumb(
+                        item,
+                        Modifier.size(120.dp, 150.dp).clip(RoundedCornerShape(20.dp)).clickable { onOpenCreation(item) },
+                    )
+                }
+            }
+        }
+
+        if (trending.isNotEmpty()) {
+            SectionHeader("Looks to try", "All looks", onSeeLooks)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
+                items(trending, key = { it.id }) { look -> LookCard(look) { tryLook(look) } }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Outlined.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            Text(
+                "Photos are processed on this phone and never uploaded.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(100.dp)) // clears the floating bar and its raised button
         }
+        Spacer(Modifier.height(100.dp)) // clears the floating bar and its raised button
+    }
+}
+
+private fun greeting(): String = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+    in 5..11 -> "Good morning"
+    in 12..16 -> "Good afternoon"
+    else -> "Good evening"
+}
+
+@Composable
+private fun SectionHeader(title: String, action: String, onAction: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        com.hinterlay.app.ui.components.SubtleButton(action, onClick = onAction)
+    }
+}
+
+/** A square-ish action tile: filled ink for the main action, hairline glass for the rest. Springs a little on press. */
+@Composable
+private fun QuickTile(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = false) {
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(22.dp)
+    val fb = com.hinterlay.app.fx.rememberFeedback()
+    val ink = MaterialTheme.colorScheme.onSurface
+    val base = if (filled) Modifier.clip(shape).background(ink) else Modifier.glass(shape, fill = 0.6f)
+    Column(
+        modifier.pressScale(source).then(base)
+            .clickable(interactionSource = source, indication = null) { fb.select(); onClick() }
+            .padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val tint = if (filled) MaterialTheme.colorScheme.surface else ink
+        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
+    }
+}
+
+/** A small template card: its preview at real pixel size, with the title on a soft scrim. */
+@Composable
+private fun LookCard(look: Inspiration, onClick: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val w = with(density) { 132.dp.roundToPx() }
+    val preview by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, look.preset) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.hinterlay.app.ui.screens.TemplateArt.preview(ctx, look.preset, w, w * 5 / 4)
+        }
+    }
+    val source = remember { MutableInteractionSource() }
+    Box(
+        Modifier.size(132.dp, 165.dp).pressScale(source).clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
+    ) {
+        preview?.let {
+            androidx.compose.foundation.Image(
+                it.asImageBitmap(), look.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Box(
+            Modifier.fillMaxWidth().height(56.dp).align(Alignment.BottomCenter)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))),
+        )
+        Text(
+            look.title, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1,
+            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+        )
     }
 }

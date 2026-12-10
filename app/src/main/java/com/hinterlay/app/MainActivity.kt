@@ -297,6 +297,13 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
                             onSeeAll = { tab = Tab.Library },
                             onCardAction = route,
                             onDepthClock = { editor.pendingClock = true; tab = Tab.Create; pickRequest = true },
+                            onCamera = { screen = Screen.Camera },
+                            onStickers = { screen = Screen.Stickers },
+                            onSeeLooks = { tab = Tab.Inspire },
+                            onUseIdea = { preset: Preset, picked: Uri ->
+                                editor.pendingPreset = preset
+                                editingUri = picked
+                            },
                         )
                         Tab.Inspire -> InspireScreen(onUseIdea = { preset: Preset, picked: Uri ->
                             editor.pendingPreset = preset
