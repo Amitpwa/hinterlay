@@ -4,7 +4,7 @@ Last updated: 12 October 2026
 
 Publisher: Ashutosh Pandey
 
-Contact: ashutosh.pandey@amzbizsol.in
+Contact: ashutoshpandeyies@gmail.com
 
 ## The short version
 - Your photos stay on your phone. They are never uploaded, unless you choose to send one creation with Share with the world (section 9).
@@ -51,7 +51,7 @@ Share with the world (optional): in Inspire you can send one creation of your ch
 - Sent: the one exported image, its text style, an optional line and credit name, and your email only if you tick the optional box about the creator programme. An anonymous sign-in identifier is created for the entry.
 - Used: to review it, to feature it with your credit if it passes, and, if you agreed, to email you about the creator programme. Not sold, not used for advertising.
 - Kept on Google Firebase (Firestore and Cloud Storage). Rejected entries are deleted.
-- Ask us any time to remove a submitted or featured creation and your email: ashutosh.pandey@amzbizsol.in
+- Ask us any time to remove a submitted or featured creation and your email: ashutoshpandeyies@gmail.com
 - Sending starts only after an app update that turns it on and asks you to accept this policy again.
 
 ## 10. Who receives data
@@ -61,7 +61,7 @@ We do not sell your data. Only these services receive information: Google (AdMob
 - Turn off usage data: More, Share anonymous usage data.
 - Change ad consent: More, Ad choices.
 - Delete everything stored by the app: uninstall it or clear its storage in Android settings.
-- Depending on where you live you may have rights to access, correct or delete personal data. We hold only anonymous data, but you are welcome to ask: ashutosh.pandey@amzbizsol.in
+- Depending on where you live you may have rights to access, correct or delete personal data. We hold only anonymous data, but you are welcome to ask: ashutoshpandeyies@gmail.com
 
 ## 12. Retention and security
 Anonymous usage data is kept for the analytics providers' standard retention periods, then deleted. Data in transit is encrypted. Photos and creations never leave your device.
@@ -73,4 +73,4 @@ Hinterlay is not directed at children under 13, and we do not knowingly collect 
 If this policy changes in a meaningful way we will update the date above and ask you to accept it again.
 
 ## 15. Contact
-Ashutosh Pandey, ashutosh.pandey@amzbizsol.in
+Ashutosh Pandey, ashutoshpandeyies@gmail.com

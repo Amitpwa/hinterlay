@@ -48,7 +48,7 @@ PRIVATE BY DESIGN
 FREE, WITH OPTIONS
 Hinterlay is free and shows ads. Prefer none? Go ad-free for life with a one-time purchase, or leave an optional tip to support a solo developer. Tips don't unlock anything.
 
-Questions or ideas? Write to ashutosh.pandey@amzbizsol.in
+Questions or ideas? Write to ashutoshpandeyies@gmail.com
 
 Privacy policy: https://amitpwa.github.io/hinterlay-privacy/
 ```
@@ -73,5 +73,5 @@ First release of Hinterlay.
 
 - Category: Photography
 - Tags: photo editor, text on photo, text behind object, stickers, live wallpaper
-- Contact email: ashutosh.pandey@amzbizsol.in
+- Contact email: ashutoshpandeyies@gmail.com
 - Website: https://amitpwa.github.io/hinterlay-privacy/
