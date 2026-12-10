@@ -202,7 +202,7 @@ object TemplateArt {
     private suspend fun photoScene(context: android.content.Context, name: String, w: Int, h: Int): Pair<Bitmap, Bitmap?> {
         val am = context.assets
         val raw = am.open("templates/$name.webp").use { android.graphics.BitmapFactory.decodeStream(it) }
-        val bg = Bitmap.createScaledBitmap(raw, w, h, true)
+        val bg = cover(raw, w, h)
         val fgFile = java.io.File(context.filesDir, "templates/${name}_fg.png")
         var fgRaw: Bitmap? = runCatching { am.open("templates/${name}_fg.webp").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()
         if (fgRaw == null && fgFile.exists()) fgRaw = android.graphics.BitmapFactory.decodeFile(fgFile.path)
@@ -211,9 +211,18 @@ object TemplateArt {
             fgRaw = try { detector.extract(raw) { } } catch (e: Exception) { null } finally { detector.close() }
             fgRaw?.let { f -> fgFile.parentFile?.mkdirs(); java.io.FileOutputStream(fgFile).use { f.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         }
-        val fg = fgRaw?.let { Bitmap.createScaledBitmap(it, w, h, true) }
+        val fg = fgRaw?.let { f -> cover(f, w, h).also { if (it !== f) f.recycle() } }
         if (raw !== bg) raw.recycle()
         return bg to fg
+    }
+
+    /** [src] scaled to fill [w] x [h], centre-cropped when the shapes differ (taller masonry cards trim the sides). */
+    private fun cover(src: Bitmap, w: Int, h: Int): Bitmap {
+        val scale = maxOf(w.toFloat() / src.width, h.toFloat() / src.height)
+        val cw = (w / scale).toInt().coerceAtMost(src.width)
+        val ch = (h / scale).toInt().coerceAtMost(src.height)
+        val crop = Bitmap.createBitmap(src, (src.width - cw) / 2, (src.height - ch) / 2, cw, ch)
+        return Bitmap.createScaledBitmap(crop, w, h, true).also { if (crop !== src && crop !== it) crop.recycle() }
     }
 
     /** The "before" picture for a template: its photo, or its drawn scene. */

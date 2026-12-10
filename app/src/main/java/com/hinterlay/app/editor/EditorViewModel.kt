@@ -978,6 +978,29 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(layers = s.layers.map { if (it.id == layer.id) it.copy(perspective = p) else it })
     }
 
+    /**
+     * Moves one curve point (0 = start, 1 and 2 = bend handles, 3 = end) to a point given in image pixels. Dragging an end
+     * also carries its handle with it, so the bend keeps its shape while the curve is stretched.
+     */
+    fun dragCurvePoint(index: Int, imgX: Float, imgY: Float) = _state.update { s ->
+        val src = s.source ?: return@update s
+        val layer = s.selected ?: return@update s
+        val curve = layer.curve ?: return@update s
+        val m = Compositor.measure(layer, src.width) ?: return@update s
+        val dx = imgX - layer.x * src.width
+        val dy = imgY - layer.y * src.height
+        val rad = Math.toRadians(-layer.rotation.toDouble())
+        val lx = ((dx * kotlin.math.cos(rad) - dy * kotlin.math.sin(rad)) / m.width).toFloat().coerceIn(-2f, 2f)
+        val ly = ((dx * kotlin.math.sin(rad) + dy * kotlin.math.cos(rad)) / m.width).toFloat().coerceIn(-2f, 2f)
+        val c = curve.toMutableList()
+        val mx = lx - c[index * 2]
+        val my = ly - c[index * 2 + 1]
+        c[index * 2] = lx; c[index * 2 + 1] = ly
+        val handle = when (index) { 0 -> 1; 3 -> 2; else -> -1 }
+        if (handle >= 0) { c[handle * 2] += mx; c[handle * 2 + 1] += my }
+        s.copy(layers = s.layers.map { if (it.id == layer.id) it.copy(curve = c) else it })
+    }
+
     /** Shrinks a layer just enough that its text never runs past the photo's edges. */
     private fun fitToWidth(layer: TextLayer, imageWidth: Int): TextLayer {
         val m = Compositor.measure(layer, imageWidth) ?: return layer

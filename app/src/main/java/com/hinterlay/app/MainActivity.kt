@@ -166,14 +166,8 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
     // "Pick photo" from a shortcut, widget or Assistant: open the system photo picker right away.
     var pickRequest by rememberSaveable { mutableStateOf(false) }
     var createMenuOpen by rememberSaveable { mutableStateOf(false) }
-    // Real-world AR video needs ARCore. Dim the "Video" spoke only on devices that definitively
-    // can't run it; transient/unknown states still open the screen, which gates itself.
-    val arBlocked = remember {
-        try {
-            com.google.ar.core.ArCoreApk.getInstance().checkAvailability(context) ==
-                com.google.ar.core.ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE
-        } catch (e: Exception) { false }
-    }
+    // AR video is parked (left out of the build); when it is built in, its spoke is dimmed on devices without ARCore.
+    val arSupported = remember { com.hinterlay.app.ui.ar.ArFeature.supported(context) }
     val quickPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
     ) { picked -> if (picked != null) editingUri = picked }
@@ -193,7 +187,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
             action == "inspire" -> { screen = Screen.Home; tab = Tab.Inspire }
             action == "wallpaper" -> { screen = Screen.Home; tab = Tab.Library }
             action == "stickers" -> screen = Screen.Stickers
-            action == "arvideo" -> screen = Screen.ArVideo
+            action == "arvideo" && com.hinterlay.app.ui.ar.ArFeature.INCLUDED -> screen = Screen.ArVideo
             action == "clock" -> { editor.pendingClock = true; screen = Screen.Home; tab = Tab.Create; pickRequest = true }
             action == "support" -> screen = Screen.Support
             action.startsWith("url:") -> runCatching {
@@ -258,7 +252,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
         )
         Screen.Privacy -> PrivacyScreen(onBack = { screen = Screen.Home })
         Screen.DepthClock -> DepthClockScreen(onBack = { screen = Screen.Home })
-        Screen.ArVideo -> com.hinterlay.app.ui.ar.ArVideoScreen(onBack = { screen = Screen.Home })
+        Screen.ArVideo -> com.hinterlay.app.ui.ar.ArFeature.Screen(onBack = { screen = Screen.Home })
         Screen.Support -> SupportScreen(onBack = { screen = Screen.Home })
         Screen.Stickers -> StickersScreen(
             onBack = { screen = Screen.Home },
@@ -325,12 +319,12 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
                 }
             }
             if (createMenuOpen) com.hinterlay.app.ui.components.RadialCreateMenu(
-                actions = listOf(
+                actions = listOfNotNull(
                     com.hinterlay.app.ui.components.RadialAction("Photo", Icons.Outlined.AddPhotoAlternate) { route("pick") },
                     com.hinterlay.app.ui.components.RadialAction("Depth clock", Icons.Outlined.Schedule) { route("clock") },
                     com.hinterlay.app.ui.components.RadialAction("Camera", Icons.Outlined.PhotoCamera) { route("camera") },
                     com.hinterlay.app.ui.components.RadialAction("Stickers", Icons.Outlined.EmojiEmotions) { route("stickers") },
-                    com.hinterlay.app.ui.components.RadialAction("Video", Icons.Outlined.Videocam, enabled = !arBlocked) { route("arvideo") },
+                    if (com.hinterlay.app.ui.ar.ArFeature.INCLUDED) com.hinterlay.app.ui.components.RadialAction("Video", Icons.Outlined.Videocam, enabled = arSupported) { route("arvideo") } else null,
                 ),
                 onDismiss = { createMenuOpen = false },
             )

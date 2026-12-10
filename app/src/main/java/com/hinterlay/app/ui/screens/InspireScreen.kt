@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -87,20 +85,21 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+        // Masonry: cards alternate between two heights and each one drops into the shorter column.
+        androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid(
+            columns = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(2),
             modifier = Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalItemSpacing = 12.dp,
         ) {
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            item(span = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan.FullLine) {
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item { com.hinterlay.app.ui.components.Chip(category == null, { category = null }, { Text("All") }) }
                     rowItems(categories) { c -> com.hinterlay.app.ui.components.Chip(category == c, { category = if (category == c) null else c }, { Text(c) }) }
                 }
             }
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            item(span = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan.FullLine) {
                 Column(
                     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large).padding(16.dp),
@@ -114,7 +113,7 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
                     com.hinterlay.app.ui.components.SecondaryButton("Make a cartoon sticker", { stylizeOpen = true }, Modifier.fillMaxWidth())
                 }
             }
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            item(span = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan.FullLine) {
                 Column(
                     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large).padding(16.dp),
@@ -128,8 +127,8 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
                     com.hinterlay.app.ui.components.SecondaryButton("Share with the world", { shareOpen = true }, Modifier.fillMaxWidth())
                 }
             }
-            items(shown, key = { it.id }) { item ->
-                InspirationCard(item, Modifier.clickable { selected = item; Track.event("inspiration_viewed", "id" to item.id) })
+            itemsIndexed(shown, key = { _, it -> it.id }) { i, item ->
+                InspirationCard(item, tall = i % 4 == 0 || i % 4 == 3, modifier = Modifier.clickable { selected = item; Track.event("inspiration_viewed", "id" to item.id) })
             }
         }
     }
@@ -183,13 +182,13 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
  * the picture, so it never covers the template's own text.
  */
 @Composable
-private fun InspirationCard(item: Inspiration, modifier: Modifier = Modifier, large: Boolean = false) {
+private fun InspirationCard(item: Inspiration, modifier: Modifier = Modifier, large: Boolean = false, tall: Boolean = false) {
     if (large) {
         InspirationPicture(item, modifier)
         return
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        InspirationPicture(item, Modifier.fillMaxWidth().aspectRatio(0.8f))
+        InspirationPicture(item, Modifier.fillMaxWidth().aspectRatio(if (tall) 0.68f else 0.8f))
         Text(
             item.title,
             style = MaterialTheme.typography.labelLarge,
@@ -212,9 +211,9 @@ private fun InspirationPicture(item: Inspiration, modifier: Modifier) {
             AsyncImage(item.imageUrl, item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
             val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-            // Drawn at the card's real pixel width (4:5, at most 1080 wide) so it stays sharp; built off the main thread and cached.
+            // Drawn at the card's real pixel size (at most 1080 wide) so it stays sharp; built off the main thread and cached.
             val w = constraints.maxWidth.coerceIn(240, 1080)
-            val h = w * 5 / 4
+            val h = if (constraints.hasBoundedHeight) (w * constraints.maxHeight / constraints.maxWidth.coerceAtLeast(1)) else w * 5 / 4
             val preview by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, item.preset, w) {
                 value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { TemplateArt.preview(ctx, item.preset, w, h) }
             }

@@ -166,7 +166,7 @@ private enum class Tool(val label: String, val icon: ImageVector) {
     STYLE("Style", Icons.Outlined.Tune),
     COLOR("Color", Icons.Outlined.Palette),
     EFFECTS("Effects", Icons.Outlined.AutoAwesome),
-    PERSPECTIVE("Perspective", Icons.Outlined.ViewInAr),
+    PERSPECTIVE("Shape", Icons.Outlined.ViewInAr),
     ERASE("Erase", Icons.Outlined.Brush),
     LAYER("Layer", Icons.Outlined.Layers),
     ADJUST("Adjust", Icons.Outlined.Tune),
@@ -375,6 +375,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                         layers = ui.layers,
                         selectedId = ui.selectedId,
                         onCornerDrag = vm::dragCorner,
+                        onCurveDrag = vm::dragCurvePoint,
                         fgVersion = ui.fgVersion,
                         subjectEdit = ui.subjectEdit,
                         adjust = ui.adjust,
@@ -768,6 +769,7 @@ private fun EditorCanvas(
     layers: List<TextLayer>,
     selectedId: Long?,
     onCornerDrag: (Int, Float, Float) -> Unit,
+    onCurveDrag: (Int, Float, Float) -> Unit,
     subjectEdit: Compositor.SubjectEdit?,
     adjust: com.hinterlay.app.render.PhotoAdjust,
     fxSource: Bitmap?, // the photo with the photo tools applied (same size as source), null when none are used
@@ -826,13 +828,15 @@ private fun EditorCanvas(
     Canvas(
         modifier
             .fillMaxSize()
-            // Perspective handles: runs on the Initial pass so a grabbed corner wins over move/zoom.
+            // Perspective corners and curve points: runs on the Initial pass so a grabbed dot wins over move/zoom.
             .pointerInput(source) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val sel = selectedLayer ?: return@awaitEachGesture
-                    if (sel.perspective == null) return@awaitEachGesture
-                    val corners = Compositor.imageCorners(sel, iw.toInt(), ih.toInt()) ?: return@awaitEachGesture
+                    val curved = sel.curve != null && sel.material == com.hinterlay.app.editor.TextMaterial.NONE
+                    if (sel.perspective == null && !curved) return@awaitEachGesture
+                    val corners = (if (curved) Compositor.curveImagePoints(sel, iw.toInt(), ih.toInt())
+                        else Compositor.imageCorners(sel, iw.toInt(), ih.toInt())) ?: return@awaitEachGesture
                     val p = toImage(size, down.position)
                     val hitRadius = 30.dp.toPx() / (scaleFor(size) * viewZoom)
                     var best = -1
@@ -848,7 +852,7 @@ private fun EditorCanvas(
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         val q = toImage(size, change.position)
-                        onCornerDrag(best, q.x, q.y)
+                        if (curved) onCurveDrag(best, q.x, q.y) else onCornerDrag(best, q.x, q.y)
                         change.consume()
                         if (!change.pressed) break
                     }
@@ -1349,13 +1353,58 @@ private val PerspectivePresets = listOf(
     "Ceiling" to listOf(0f, 0f, 0f, 0f, -0.28f, -0.1f, 0.28f, -0.1f),
 )
 
+/** Starting shapes for curved text, as Bezier points in text widths (see TextLayer.curve). */
+private val CurvePresets = listOf(
+    "Straight" to com.hinterlay.app.editor.STRAIGHT_CURVE,
+    "Arch" to listOf(-0.5f, 0.12f, -0.2f, -0.3f, 0.2f, -0.3f, 0.5f, 0.12f),
+    "Smile" to listOf(-0.5f, -0.12f, -0.2f, 0.3f, 0.2f, 0.3f, 0.5f, -0.12f),
+    "Wave" to listOf(-0.5f, 0f, -0.17f, -0.3f, 0.17f, 0.3f, 0.5f, 0f),
+    "Rise" to listOf(-0.5f, 0.15f, -0.1f, 0.15f, 0.2f, 0f, 0.5f, -0.25f),
+)
+
 @Composable
 private fun PerspectivePanel(layer: TextLayer, onChange: Edit) {
+    // Curve and perspective are two ways of shaping the same text, so turning one on turns the other off.
+    SwitchRow(
+        "Curved text", layer.curve != null,
+        { on ->
+            if (on) com.hinterlay.app.cloud.Track.event("curve_used")
+            onChange {
+                if (on) it.copy(curve = com.hinterlay.app.editor.STRAIGHT_CURVE, perspective = null, material = com.hinterlay.app.editor.TextMaterial.NONE)
+                else it.copy(curve = null)
+            }
+        },
+        subtitle = "Drag the solid dots to move the ends and the hollow dots to bend the line",
+    )
+    if (layer.curve != null) {
+        Text("Shapes", style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CurvePresets.forEach { (name, points) ->
+                Chip(selected = layer.curve == points, onClick = { onChange { it.copy(curve = points) } }, label = { Text(name) })
+            }
+        }
+        // Bend: lifts or drops both handles together, keeping where they sit along the line.
+        val bend = -(layer.curve[3] + layer.curve[5]) / 2f - (-(layer.curve[1] + layer.curve[7]) / 2f)
+        LabeledSlider("Bend", bend, -0.6f..0.6f, "${(bend * 100).roundToInt()}") { v ->
+            onChange { l ->
+                val c = (l.curve ?: return@onChange l).toMutableList()
+                val base = (c[1] + c[7]) / 2f
+                c[3] = base - v; c[5] = base - v
+                l.copy(curve = c)
+            }
+        }
+        if (layer.material != com.hinterlay.app.editor.TextMaterial.NONE) {
+            Text(
+                "3D looks can't follow a curve, so this text is shown flat.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
     SwitchRow(
         "Perspective warp", layer.perspective != null,
         { on ->
             if (on) com.hinterlay.app.cloud.Track.event("perspective_used")
-            onChange { it.copy(perspective = if (on) List(8) { 0f } else null) }
+            onChange { it.copy(perspective = if (on) List(8) { 0f } else null, curve = if (on) null else it.curve) }
         },
         subtitle = "Drag the 4 corner dots to match a wall, sign or floor",
     )

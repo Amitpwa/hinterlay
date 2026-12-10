@@ -22,8 +22,24 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// AR video is parked (2026-12): its code, models and manifest entries live in src/ar and are left out unless you build with
+// -Phinterlay.ar=true. Off = no ARCore / Filament / SceneView libraries and no screen-recording permission in the app.
+val arEnabled = (findProperty("hinterlay.ar") as String?)?.toBoolean() == true
+
 android {
     namespace = "com.hinterlay.app"
+
+    sourceSets {
+        getByName("main") {
+            java.srcDir(if (arEnabled) "src/ar/java" else "src/noar/java")
+            if (arEnabled) assets.srcDir("src/ar/assets")
+        }
+        // Build-type manifests are merged on top of main, so the AR entries only appear when AR is on.
+        if (arEnabled) {
+            getByName("debug").manifest.srcFile("src/ar/AndroidManifest.xml")
+            getByName("release").manifest.srcFile("src/ar/AndroidManifest.xml")
+        }
+    }
 
     signingConfigs {
         if (keystoreProps.containsKey("storeFile")) {
@@ -141,8 +157,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
 
     // AR real-world video (Part B). SceneView = ARCore + Filament + Compose ARScene.
-    implementation(libs.arsceneview)
-    implementation(libs.arcore)
+    if (arEnabled) {
+        implementation(libs.arsceneview)
+        implementation(libs.arcore)
+    }
 }
 
 // Firebase is optional: the app builds and runs without it, and cloud features switch on once

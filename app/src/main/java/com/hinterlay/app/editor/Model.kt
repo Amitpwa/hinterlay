@@ -84,6 +84,9 @@ enum class TextMaterial(val label: String) {
  * One text layer. All geometry is relative to the image so preview and full-resolution
  * export render identically.
  */
+/** A straight line from the left end to the right end of the text: the starting point for a curve. */
+val STRAIGHT_CURVE = listOf(-0.5f, 0f, -0.17f, 0f, 0.17f, 0f, 0.5f, 0f)
+
 data class TextLayer(
     val id: Long,
     val text: String,
@@ -96,6 +99,12 @@ data class TextLayer(
      * Null = flat text.
      */
     val perspective: List<Float>? = null,
+    /**
+     * Text on a curve: a cubic Bezier P0 (start), P1, P2 (the two bend handles), P3 (end) as 8 numbers (x, y pairs) in
+     * layer-local space, measured in widths of the straight text so the shape holds when the text or size changes.
+     * Null = straight text. The text is laid out on a single line along the curve.
+     */
+    val curve: List<Float>? = null,
     // Erase mask in image space (alpha = erased): lets the user rub out parts of the text, e.g. to
     // tuck part of front text behind the subject. maskVersion changes on every stroke so the
     // preview redraws.

@@ -23,6 +23,7 @@ import com.hinterlay.app.editor.TextMaterial
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -194,6 +195,49 @@ object Compositor {
         }
     }
 
+    // ---- Curve ------------------------------------------------------------------------
+
+    /** The curve's 4 points (P0, P1, P2, P3) in layer-local pixels, or null for straight text. */
+    fun curveLocal(layer: TextLayer, m: Measured): FloatArray? {
+        val c = layer.curve ?: return null
+        if (c.size != 8) return null
+        return FloatArray(8) { c[it] * m.width }
+    }
+
+    private fun curvePath(q: FloatArray) = android.graphics.Path().apply {
+        moveTo(q[0], q[1]); cubicTo(q[2], q[3], q[4], q[5], q[6], q[7])
+    }
+
+    /** The curve's 4 points in image pixels (position and rotation applied): the dots the user drags. */
+    fun curveImagePoints(layer: TextLayer, imageWidth: Int, imageHeight: Int): FloatArray? {
+        val m = measure(layer, imageWidth) ?: return null
+        val q = curveLocal(layer, m) ?: return null
+        val rad = Math.toRadians(layer.rotation.toDouble())
+        val c = cos(rad).toFloat()
+        val s = sin(rad).toFloat()
+        return FloatArray(8) { i ->
+            val x = q[i - i % 2]
+            val y = q[i - i % 2 + 1]
+            if (i % 2 == 0) layer.x * imageWidth + x * c - y * s else layer.y * imageHeight + x * s + y * c
+        }
+    }
+
+    /**
+     * Draws the text along its curve, one line, centred on the curve and vertically centred on it. Each look (bubble rims,
+     * outline, fill, gloss) is drawn with the same paint the straight layout uses, so a curved layer keeps its style.
+     */
+    private fun drawOnCurve(canvas: Canvas, layer: TextLayer, m: Measured, q: FloatArray) {
+        val line = layer.textCase.apply(layer.text).replace('\n', ' ')
+        val path = curvePath(q)
+        val length = android.graphics.PathMeasure(path, false).length
+        val fillPaint = m.fill.paint
+        val fm = fillPaint.fontMetrics
+        val v = -(fm.ascent + fm.descent) / 2f
+        val h = (length - fillPaint.measureText(line)) / 2f
+        val paints = m.bubble.map { it.paint } + listOfNotNull(m.stroke?.paint, fillPaint, m.gloss?.paint)
+        for (p in paints) canvas.drawTextOnPath(line, path, h, v, p)
+    }
+
     private val warpCache = object : LinkedHashMap<Pair<TextLayer, Int>, Pair<Bitmap, Float>>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<TextLayer, Int>, Pair<Bitmap, Float>>?) = size > 6
     }
@@ -285,7 +329,10 @@ object Compositor {
         canvas.save()
         canvas.translate(layer.x * imageWidth, layer.y * imageHeight)
         canvas.rotate(layer.rotation)
-        if (layer.perspective != null || layer.material != TextMaterial.NONE) {
+        val curve = if (layer.material == TextMaterial.NONE) curveLocal(layer, m) else null
+        if (curve != null) {
+            drawOnCurve(canvas, layer, m, curve)
+        } else if (layer.perspective != null || layer.material != TextMaterial.NONE) {
             val (bmp, pad) = if (layer.material != TextMaterial.NONE) materialBitmap(layer, m, imageWidth) else flatBitmap(layer, m, imageWidth)
             val dst = localCorners(layer, m.width, m.height)
             val src = floatArrayOf(pad, pad, pad + m.width, pad, pad + m.width, pad + m.height, pad, pad + m.height)
@@ -453,7 +500,23 @@ object Compositor {
         canvas.save()
         canvas.translate(layer.x * imageWidth, layer.y * imageHeight)
         canvas.rotate(layer.rotation)
-        if (layer.perspective == null) {
+        val curve = curveLocal(layer, m)
+        if (curve != null) {
+            // The curve itself, the two handle arms, solid dots on the ends and hollow dots on the bend handles.
+            canvas.drawPath(curvePath(curve), paint)
+            val arm = Paint(paint).apply { pathEffect = null; alpha = 160 }
+            canvas.drawLine(curve[0], curve[1], curve[2], curve[3], arm)
+            canvas.drawLine(curve[6], curve[7], curve[4], curve[5], arm)
+            val r = strokePx * 7f
+            val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; this.color = Color.WHITE }
+            val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; this.color = color }
+            val hollow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = strokePx * 2.5f; this.color = color }
+            for (i in 0 until 4) {
+                canvas.drawCircle(curve[i * 2], curve[i * 2 + 1], r * 1.25f, ring)
+                if (i == 0 || i == 3) canvas.drawCircle(curve[i * 2], curve[i * 2 + 1], r, dot)
+                else canvas.drawCircle(curve[i * 2], curve[i * 2 + 1], r * 0.8f, hollow)
+            }
+        } else if (layer.perspective == null) {
             canvas.drawRect(RectF(-m.width / 2 - pad, -m.height / 2 - pad, m.width / 2 + pad, m.height / 2 + pad), paint)
         } else {
             val q = localCorners(layer, m.width, m.height)
@@ -498,7 +561,18 @@ object Compositor {
             val rad = Math.toRadians(-layer.rotation.toDouble())
             val lx = (dx * cos(rad) - dy * sin(rad)).toFloat()
             val ly = (dx * sin(rad) + dy * cos(rad)).toFloat()
-            if (layer.perspective != null) {
+            val curve = curveLocal(layer, m)
+            if (curve != null) {
+                // Near any point along the curve, within half a line of text.
+                val pm = android.graphics.PathMeasure(curvePath(curve), false)
+                val pos = FloatArray(2)
+                val reach = m.height / 2 + pad
+                val hit = (0..24).any { k ->
+                    pm.getPosTan(pm.length * k / 24f, pos, null)
+                    hypot(pos[0] - lx, pos[1] - ly) <= reach
+                }
+                if (hit) return layer.id
+            } else if (layer.perspective != null) {
                 if (insideQuad(localCorners(layer, m.width, m.height), lx, ly)) return layer.id
             } else if (abs(lx) <= m.width / 2 + pad && abs(ly) <= m.height / 2 + pad) return layer.id
         }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AR video (parked). Merged into the app only when building with -Phinterlay.ar=true; see app/build.gradle.kts. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- ARCore is OPTIONAL: the app installs and runs on devices without AR, and the AR screen gates itself. -->
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
+
+    <!-- Recording the AR scene to video via MediaProjection screen capture (user consents each time). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+
+    <application>
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
+        <service
+            android:name="com.hinterlay.app.ui.ar.ScreenRecordService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+    </application>
+</manifest>
