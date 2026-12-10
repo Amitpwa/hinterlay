@@ -89,6 +89,8 @@ android {
             manifestPlaceholders["quickExported"] = "false"
             isMinifyEnabled = true
             isShrinkResources = true
+            // Bundle native symbol tables so Play can read native crash stacks (clears the console warning).
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             manifestPlaceholders["admobAppId"] = prop("ADMOB_APP_ID", testAppId)
             buildConfigField("String", "AD_BANNER_ID", "\"${prop("ADMOB_BANNER_ID", testBannerId)}\"")

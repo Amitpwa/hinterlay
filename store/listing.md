@@ -8,45 +8,53 @@ Paste each block into Play Console. Character limits: title 30, short descriptio
 Hinterlay: Text Behind Photo
 ```
 
-## Short description (75 / 80)
+## Short description (78 / 80)
 
 ```
-Put text behind the subject of your photos. Private, on-device, no sign-up.
+Add text behind people in photos: depth effect, curved text, fonts & templates
 ```
 
-## Full description
+## Full description (keywords: text behind photo/image, add text to photo, photo editor, curved text, fonts, Instagram, thumbnail)
 
 ```
-Hinterlay puts your text behind the person, pet or object in your photo, the depth effect you see on magazine covers and viral posts. It finds the subject right on your phone, so your photos never leave your device.
+Hinterlay is a photo editor that puts text behind the person, pet or object in your photo: the depth effect you see on magazine covers, YouTube thumbnails and viral Instagram posts. Add text to a photo and it slides behind the subject automatically, right on your phone.
 
-HOW IT WORKS
-1. Pick a photo or take one with the built-in camera.
-2. Type your words. Hinterlay detects the subject and slides the text behind it.
-3. Style it, then save or share.
+HOW TO PUT TEXT BEHIND A PHOTO
+1. Pick a photo, or take one with the built-in camera.
+2. Type your words. Hinterlay finds the subject and places the text behind it.
+3. Style it with fonts, colours, curves and 3D looks, then save or share.
 
-WHAT YOU CAN DO
-• Text behind anything: people, pets, cars, buildings, food
-• Do magic: the app reads your scene and suggests complete text styles. Tap one to use it, or ask for more ideas
-• Lots of fonts, glossy bubble type, shadows with strength and colour control, and letter case options
-• Perspective warp to match the angle of your scene
-• Erase brush: hide just part of a word, or remove part of the subject
-• Crop, photo adjustments and skin smoothing
-• Day, date and place stamps for your photos
+TEXT BEHIND IMAGE, DONE RIGHT
+• Text behind people, pets, cars, buildings and food, with a clean cut-out edge
+• Curved text: bend words into an arch, a smile, a wave, or drag the points to draw your own curve
+• Perspective text that lies on the floor or runs along a wall
+• 30 fonts: bold, script, retro, comic and serif, plus outline, shadow and glossy bubble text
+• 3D text looks: gold, chrome, ice, holo and balloon letters
+• Erase brush to hide part of a word behind a hand or hair
+
+TEMPLATES AND IDEAS
+• Inspire: ready-made looks on real photos (Boss mode, Main character, Plot twist, Soft life and more). Tap one and use it on your own photo
+• Do magic: the app reads your scene and suggests complete text styles
+• Day, date and place stamps for travel and memories
+
+A FULL PHOTO EDITOR
+• Crop, auto enhance, brightness, contrast, warmth, HDR, glow, grain and film looks
+• Skin smoothing, healing brush, selective edits and frames
 • Camera with live filters and face masks
-• Turn any creation into a WhatsApp sticker
-• 3D tilt live wallpaper that moves as you tilt your phone
-• Library of everything you have made, with a simple Inspire tab for ideas
-• Home screen widgets, app shortcuts and a quick camera from the lock screen
+• Make WhatsApp stickers and cartoon stickers from any photo
+• 3D photo videos and a depth clock live wallpaper
+• Export for Instagram story, post, square, or the original size
+
+GREAT FOR
+Instagram stories and posts, YouTube thumbnails, posters, quotes on pictures, birthday and travel photos, and writing names on pictures.
 
 PRIVATE BY DESIGN
-• Subject detection and the AI suggestions run on your phone
+• Subject detection and AI suggestions run on your phone. Your photos are never uploaded
 • No account, no sign-up
-• Your photos and creations are stored only on your device
-• Anonymous usage statistics are optional and can be turned off any time in More
-• Analytics are never recorded on the editor or camera screens
+• Anonymous usage statistics are optional and can be turned off in More
 
 FREE, WITH OPTIONS
-Hinterlay is free and shows ads. Prefer none? Go ad-free for life with a one-time purchase, or leave an optional tip to support a solo developer. Tips don't unlock anything.
+Hinterlay is free with ads. Go ad-free for life with a one-time purchase, or leave an optional tip to support a solo developer.
 
 Questions or ideas? Write to ashutoshpandeyies@gmail.com
 
