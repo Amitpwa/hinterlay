@@ -146,6 +146,8 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.messaging)
     implementation(libs.firebase.storage)
+    implementation(libs.firebase.config) // remote min/recommended version for in-app updates
+    implementation(libs.play.app.update)  // Play In-App Updates (forced and flexible)
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.mlkit.image.labeling)

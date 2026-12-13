@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -40,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -77,6 +80,11 @@ import com.hinterlay.app.ui.theme.HinterlayTheme
 class MainActivity : ComponentActivity() {
 
     private lateinit var consent: ConsentManager
+
+    // Result of Google Play's update screen (forced or soft in-app update).
+    private val updateLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result -> com.hinterlay.app.update.UpdateManager.onFlowResult(this, result.resultCode) }
     private val pendingAction = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,6 +111,7 @@ class MainActivity : ComponentActivity() {
             IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
         } else null
         pendingAction.value = intent?.getStringExtra(Notifier.EXTRA_ACTION)
+        com.hinterlay.app.update.UpdateManager.useTestMode(this, intent?.getStringExtra("hinterlay_test_update"))
 
         setContent {
             HinterlayTheme {
@@ -113,6 +122,14 @@ class MainActivity : ComponentActivity() {
                     onActionHandled = { pendingAction.value = null },
                 )
             }
+        }
+    }
+
+    // Every time the app comes to the front: is a (forced or soft) update waiting on Google Play?
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            com.hinterlay.app.update.UpdateManager.check(this@MainActivity, updateLauncher)
         }
     }
 
@@ -229,6 +246,20 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
         }
     }
     if (showRate) com.hinterlay.app.data.RateDialog(onDismiss = { showRate = false })
+
+    // A soft (flexible) update finished downloading in the background: offer to restart into it.
+    val updateReady by com.hinterlay.app.update.UpdateManager.readyToInstall.collectAsState()
+    var updateLater by rememberSaveable { mutableStateOf(false) }
+    if (updateReady && !updateLater) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { updateLater = true },
+            title = { Text("Update ready") },
+            text = { Text("A new version of Hinterlay has downloaded. Restart now to use it — your creations stay safe.") },
+            confirmButton = { com.hinterlay.app.ui.components.PrimaryButton(text = "Restart", onClick = { com.hinterlay.app.update.UpdateManager.completeUpdate() }) },
+            dismissButton = { com.hinterlay.app.ui.components.SubtleButton("Later", onClick = { updateLater = true }) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        )
+    }
 
     val uri = editingUri
     if (uri != null) {

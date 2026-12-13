@@ -12,6 +12,7 @@ mlkitSubjectSegmentation = "16.0.0-beta1"
 coroutines = "1.10.2"
 billing = "8.0.0"
 firebaseBom = "33.16.0"
+playAppUpdate = "2.1.0"
 googleServices = "4.4.3"
 coil = "3.3.0"
 mlkitLabeling = "16.0.8"
@@ -52,6 +53,8 @@ firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
 firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 firebase-storage = { group = "com.google.firebase", name = "firebase-storage" }
+firebase-config = { group = "com.google.firebase", name = "firebase-config" }
+play-app-update = { group = "com.google.android.play", name = "app-update-ktx", version.ref = "playAppUpdate" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 mlkit-image-labeling = { group = "com.google.android.gms", name = "play-services-mlkit-image-labeling", version.ref = "mlkitLabeling" }
