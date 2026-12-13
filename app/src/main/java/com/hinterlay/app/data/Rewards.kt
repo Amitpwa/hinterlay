@@ -114,6 +114,25 @@ object Referral {
             .replace("-", "").take(8).uppercase().also { prefs.edit().putString("invite_code", it).apply() }
     }
 
+    /**
+     * "Invite friends": a text-only invite with the Play link and the invite code. Earns the same
+     * ad-free session as sharing a photo (at most once a day, see [LocalReferralBackend]).
+     */
+    fun inviteIntent(context: Context): Intent {
+        val code = inviteCode(context)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(
+                Intent.EXTRA_TEXT,
+                "I've been putting text behind people in my photos with Hinterlay – it's free and works on your phone. " +
+                    "Try it: ${com.hinterlay.app.export.Exporter.STORE_LINK} (invite code $code)",
+            )
+        }
+        backend.onInviteShared(code)
+        com.hinterlay.app.cloud.Track.event("invite_tapped")
+        return Intent.createChooser(send, "Invite a friend")
+    }
+
     /** Returns the chooser for sharing [image] with an invite message, and records the share. */
     fun shareIntent(context: Context, image: File): Intent {
         val code = inviteCode(context)

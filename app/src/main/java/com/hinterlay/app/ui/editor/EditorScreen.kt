@@ -71,6 +71,7 @@ import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Schedule
@@ -1651,7 +1652,16 @@ private fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportFormat) -> Unit)
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
+            val markContext = LocalContext.current
+            var mark by remember { mutableStateOf(com.hinterlay.app.render.ExportMark.isOn(markContext)) }
+            com.hinterlay.app.ui.components.SwitchRow(
+                title = "Made with Hinterlay mark",
+                subtitle = "A small corner mark that helps friends find the app",
+                checked = mark,
+                onCheckedChange = { mark = it; com.hinterlay.app.render.ExportMark.setOn(markContext, it) },
+            )
+            Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AdBadge()
                 Spacer(Modifier.width(8.dp))
@@ -1764,10 +1774,12 @@ private fun ExportDialog(
                             "WhatsApp status", onClick = { onWhatsapp(state.file) },
                             icon = Icons.Outlined.Share, modifier = Modifier.fillMaxWidth(),
                         )
-                        Text(
-                            "Sharing with a friend earns you an ad-free session.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        val inviteContext = LocalContext.current
+                        com.hinterlay.app.ui.components.TonalButton(
+                            text = "Invite friends · get an ad-free session",
+                            icon = Icons.Outlined.PersonAdd,
+                            onClick = { inviteContext.safeStart(com.hinterlay.app.data.Referral.inviteIntent(inviteContext)) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         SecondaryButton(
                             "Make WhatsApp sticker", onClick = onSticker,

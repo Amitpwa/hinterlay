@@ -1145,11 +1145,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 if (photo !== source) { photo.recycle(); if (photoFg !== foreground) photoFg?.recycle() }
                 ensureActive()
                 _export.value = ExportState.Running(0.35f, "Placing text behind your subject")
-                val framed = Compositor.frame(composite, format)
+                var framed = Compositor.frame(composite, format)
                 if (framed !== composite) composite.recycle()
+                val app = getApplication<Application>()
+                // Optional "Made with Hinterlay" mark (on by default, off for supporters or by choice).
+                if (com.hinterlay.app.render.ExportMark.isOn(app)) framed = com.hinterlay.app.render.ExportMark.apply(app, framed)
                 ensureActive()
                 _export.value = ExportState.Running(0.6f, "Encoding high-quality JPEG")
-                val app = getApplication<Application>()
                 val file = withContext(Dispatchers.IO) { Exporter.writeJpeg(app, framed) }
                 framed.recycle()
                 ensureActive()

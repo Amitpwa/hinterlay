@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Copyright
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -74,6 +76,9 @@ fun MoreScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
             Row("WhatsApp stickers", "Turn creations into a sticker pack", Icons.Outlined.EmojiEmotions, onStickers)
+            Row("Invite friends", "Share Hinterlay and get an ad-free session", Icons.Outlined.PersonAdd) {
+                runCatching { context.startActivity(com.hinterlay.app.data.Referral.inviteIntent(context)) }
+            }
             Row("Support Hinterlay", "Tip the developer or go ad-free for life", Icons.Outlined.Favorite, onSupport)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
@@ -104,6 +109,13 @@ fun MoreScreen(
                         com.hinterlay.app.cloud.DailyIdeas.setOn(context, on)
                     })
                 },
+            )
+            var mark by remember { mutableStateOf(com.hinterlay.app.render.ExportMark.isOn(context)) }
+            ListItem(
+                headlineContent = { Text("Made with Hinterlay mark") },
+                supportingContent = { Text("A small corner mark on exported photos") },
+                leadingContent = { Icon(Icons.Outlined.Copyright, null) },
+                trailingContent = { com.hinterlay.app.ui.components.ThemedSwitch(checked = mark, onCheckedChange = { mark = it; com.hinterlay.app.render.ExportMark.setOn(context, it) }) },
             )
             var sound by remember { mutableStateOf(com.hinterlay.app.fx.Fx.enabled) }
             ListItem(
