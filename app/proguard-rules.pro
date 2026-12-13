@@ -17,3 +17,8 @@
 -dontwarn com.google.android.filament.**
 -dontwarn com.google.ar.**
 -dontwarn io.github.sceneview.**
+
+# AGP 9 runs R8 in full mode, which drops constructors only reached by reflection.
+# Room (used by WorkManager, which Firebase and AdMob pull in) creates each generated *_Impl database that way:
+# without this the release app crashes at launch ("Failed to create an instance of androidx.work.impl.WorkDatabase").
+-keep class * extends androidx.room.RoomDatabase { <init>(); }

@@ -3,7 +3,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -32,8 +31,10 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDir(if (arEnabled) "src/ar/java" else "src/noar/java")
-            if (arEnabled) assets.srcDir("src/ar/assets")
+            val featureDir = if (arEnabled) "src/ar/java" else "src/noar/java"
+            java.directories.add(featureDir)
+            kotlin.directories.add(featureDir) // AGP 9 built-in Kotlin compiles from the kotlin set
+            if (arEnabled) assets.directories.add("src/ar/assets")
         }
         // Build-type manifests are merged on top of main, so the AR entries only appear when AR is on.
         if (arEnabled) {
@@ -58,8 +59,8 @@ android {
         applicationId = "com.hinterlay.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.5"
+        versionCode = 8
+        versionName = "1.6"
 
         buildConfigField("String", "FACEBOOK_APP_ID", "\"${prop("FACEBOOK_APP_ID", "")}\"")
         // Comma-separated AdMob test device ids (printed in logcat the first time ads load). Blank = none.
@@ -111,6 +112,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true // AGP 9 turned these off by default; app_package uses one
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
