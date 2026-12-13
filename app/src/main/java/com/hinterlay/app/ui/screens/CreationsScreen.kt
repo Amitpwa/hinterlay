@@ -167,7 +167,7 @@ fun CreationsScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(items, key = { it.id }) { item ->
+                val cell: @Composable androidx.compose.foundation.lazy.grid.LazyGridItemScope.(HistoryItem) -> Unit = { item ->
                     var menu by remember { mutableStateOf(false) }
                     com.hinterlay.app.ui.components.PageCurlBox(
                         curling = curling.contains(item.id),
@@ -231,7 +231,16 @@ fun CreationsScreen(
                     }
                     }
                 }
+                // Your first creations come first; the themed ad sits after them as its own full-width card.
+                items(items.take(LIBRARY_AD_AFTER), key = { it.id }) { cell(it) }
+                item(key = "ad", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    com.hinterlay.app.ads.NativeAdCard()
+                }
+                items(items.drop(LIBRARY_AD_AFTER), key = { it.id }) { cell(it) }
             }
         }
     }
 }
+
+/** The themed ad card in Library comes after this many creations. */
+private const val LIBRARY_AD_AFTER = 4

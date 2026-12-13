@@ -25,7 +25,7 @@ fun AdBanner(modifier: Modifier = Modifier, size: AdSize = AdSize.MEDIUM_RECTANG
         AdView(context).apply {
             setAdSize(size)
             adUnitId = AdConfig.BANNER_ID
-            loadAd(AdRequest.Builder().build())
+            loadAd(AdConfig.request())
         }
     }
     DisposableEffect(adView) { onDispose { adView.destroy() } }

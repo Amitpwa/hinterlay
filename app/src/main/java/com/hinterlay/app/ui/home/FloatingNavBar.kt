@@ -42,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.hinterlay.app.ui.components.halftone
@@ -60,6 +62,8 @@ fun FloatingNavBar(
     onSelect: (Int) -> Unit,
     onCamera: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The camera disc's centre in window (root) pixels, so overlays can line up with it exactly. */
+    onCameraCentre: (androidx.compose.ui.geometry.Offset) -> Unit = {},
 ) {
     val half = items.size / 2
     val ink = MaterialTheme.colorScheme.onSurface
@@ -93,7 +97,14 @@ fun FloatingNavBar(
         val pulse = rememberInfiniteTransition(label = "cam")
         val ring by pulse.animateFloat(1f, 1.28f, infiniteRepeatable(tween(2200), RepeatMode.Restart), label = "ring")
         val ringAlpha by pulse.animateFloat(0.35f, 0f, infiniteRepeatable(tween(2200), RepeatMode.Restart), label = "ringA")
-        Box(Modifier.align(Alignment.TopCenter).offset(y = (-24).dp).size(70.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.align(Alignment.TopCenter).offset(y = (-24).dp).size(70.dp)
+                .onGloballyPositioned { c ->
+                    val p = c.positionInRoot()
+                    onCameraCentre(androidx.compose.ui.geometry.Offset(p.x + c.size.width / 2f, p.y + c.size.height / 2f))
+                },
+            contentAlignment = Alignment.Center,
+        ) {
             Box(Modifier.size(70.dp).scale(ring).alpha(ringAlpha).border(1.5.dp, ink, CircleShape))
             Box(
                 Modifier.size(70.dp).clip(CircleShape).background(paper)

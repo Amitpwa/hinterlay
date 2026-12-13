@@ -34,7 +34,7 @@ object Notifier {
     fun canPost(context: Context) = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    fun show(context: Context, title: String, body: String, action: String?) {
+    fun show(context: Context, title: String, body: String, action: String?, picture: android.graphics.Bitmap? = null) {
         if (!canPost(context)) return
         ensureChannel(context)
         val open = Intent(context, MainActivity::class.java).apply {
@@ -49,7 +49,12 @@ object Notifier {
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setStyle(
+                // With a picture: the full-size image style (expands to show it); otherwise long text.
+                if (picture != null) NotificationCompat.BigPictureStyle().bigPicture(picture).setSummaryText(body)
+                else NotificationCompat.BigTextStyle().bigText(body),
+            )
+            .setLargeIcon(picture)
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
@@ -57,13 +62,25 @@ object Notifier {
     }
 }
 
-/** Receives data pushes sent to topic "all" (from the admin panel or Firebase Console). */
+/**
+ * Receives pushes sent to topic "all" (Firebase Console > Messaging, or the admin panel). When the app
+ * is in the background, Android shows Console notifications itself (image included); this handles
+ * the foreground case and data-only pushes. Optional data keys: action (e.g. "inspire", "camera",
+ * "url:https://...") and image (an https image URL, shown full size).
+ */
 class HinterlayMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val data = message.data
         val title = data["title"] ?: message.notification?.title ?: return
         val body = data["body"] ?: message.notification?.body ?: ""
-        Notifier.show(this, title, body, data["action"])
+        val imageUrl = data["image"] ?: message.notification?.imageUrl?.toString()
+        val picture = imageUrl?.takeIf { it.startsWith("https://") }?.let { url ->
+            runCatching {
+                java.net.URL(url).openConnection().apply { connectTimeout = 8000; readTimeout = 8000 }
+                    .getInputStream().use { android.graphics.BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+        Notifier.show(this, title, body, data["action"], picture)
     }
 
     override fun onNewToken(token: String) = Unit // topic subscription survives token refresh

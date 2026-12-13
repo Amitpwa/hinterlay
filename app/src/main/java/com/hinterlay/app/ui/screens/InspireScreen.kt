@@ -127,8 +127,17 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
                     com.hinterlay.app.ui.components.SecondaryButton("Share with the world", { shareOpen = true }, Modifier.fillMaxWidth())
                 }
             }
-            itemsIndexed(shown, key = { _, it -> it.id }) { i, item ->
-                InspirationCard(item, tall = i % 4 == 0 || i % 4 == 3, modifier = Modifier.clickable { selected = item; Track.event("inspiration_viewed", "id" to item.id) })
+            // A themed ad card spans the full width after every 8 looks (never inside a look).
+            shown.chunked(INSPIRE_AD_EVERY).forEachIndexed { chunkIndex, chunk ->
+                itemsIndexed(chunk, key = { _, it -> it.id }) { j, item ->
+                    val i = chunkIndex * INSPIRE_AD_EVERY + j
+                    InspirationCard(item, tall = i % 4 == 0 || i % 4 == 3, modifier = Modifier.clickable { selected = item; Track.event("inspiration_viewed", "id" to item.id) })
+                }
+                if (chunk.size == INSPIRE_AD_EVERY) {
+                    item(key = "ad_$chunkIndex", span = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan.FullLine) {
+                        com.hinterlay.app.ads.NativeAdCard()
+                    }
+                }
             }
         }
     }
@@ -313,3 +322,6 @@ private fun ShareSheet(onDismiss: () -> Unit) {
         }
     }
 }
+
+/** One themed ad after this many looks in the Inspire grid. */
+private const val INSPIRE_AD_EVERY = 8

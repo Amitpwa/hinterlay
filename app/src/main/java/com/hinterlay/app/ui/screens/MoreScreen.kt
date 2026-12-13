@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -89,6 +90,21 @@ fun MoreScreen(
                     })
                 },
             )
+            var daily by remember { mutableStateOf(com.hinterlay.app.cloud.DailyIdeas.isOn(context)) }
+            ListItem(
+                headlineContent = { Text("Daily idea") },
+                supportingContent = { Text("One playful photo idea each evening, made on your phone") },
+                leadingContent = { Icon(Icons.Outlined.AutoAwesome, null) },
+                trailingContent = {
+                    com.hinterlay.app.ui.components.ThemedSwitch(checked = daily, onCheckedChange = { on ->
+                        if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notifier.canPost(context)) {
+                            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        daily = on
+                        com.hinterlay.app.cloud.DailyIdeas.setOn(context, on)
+                    })
+                },
+            )
             var sound by remember { mutableStateOf(com.hinterlay.app.fx.Fx.enabled) }
             ListItem(
                 headlineContent = { Text("Sound effects") },
@@ -110,6 +126,8 @@ fun MoreScreen(
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Row("How it works", "Replay the quick tour", Icons.Outlined.PlayCircleOutline, onHowItWorks)
             Row("Privacy policy", "How your data is handled", Icons.Outlined.PrivacyTip, onPrivacy)
+            // A themed ad below the options, never between them.
+            com.hinterlay.app.ads.NativeAdCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             Text(
                 "Hinterlay ${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.bodySmall,

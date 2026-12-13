@@ -12,6 +12,7 @@ val testAppId = "ca-app-pub-3940256099942544~3347511713"
 val testBannerId = "ca-app-pub-3940256099942544/6300978111"
 val testInterstitialId = "ca-app-pub-3940256099942544/1033173712"
 val testRewardedId = "ca-app-pub-3940256099942544/5224354917"
+val testNativeId = "ca-app-pub-3940256099942544/2247696110"
 
 fun prop(name: String, fallback: String): String =
     (project.findProperty(name) as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
@@ -83,6 +84,7 @@ android {
             buildConfigField("String", "AD_BANNER_ID", "\"$testBannerId\"")
             buildConfigField("String", "AD_INTERSTITIAL_ID", "\"$testInterstitialId\"")
             buildConfigField("String", "AD_REWARDED_ID", "\"$testRewardedId\"")
+            buildConfigField("String", "AD_NATIVE_ID", "\"$testNativeId\"")
         }
         release {
             resValue("string", "app_package", "com.hinterlay.app")
@@ -96,6 +98,8 @@ android {
             buildConfigField("String", "AD_BANNER_ID", "\"${prop("ADMOB_BANNER_ID", testBannerId)}\"")
             buildConfigField("String", "AD_INTERSTITIAL_ID", "\"${prop("ADMOB_INTERSTITIAL_ID", testInterstitialId)}\"")
             buildConfigField("String", "AD_REWARDED_ID", "\"${prop("ADMOB_REWARDED_ID", testRewardedId)}\"")
+            // Native (themed) ads in Inspire, Library, More and the export screen. Blank = those placements stay empty.
+            buildConfigField("String", "AD_NATIVE_ID", "\"${prop("ADMOB_NATIVE_ID", "")}\"")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }

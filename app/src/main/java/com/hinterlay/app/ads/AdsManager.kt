@@ -11,8 +11,10 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
-import com.google.android.gms.ads.rewarded.RewardedAd
-import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdLoader
+import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.nativead.NativeAdOptions
 import com.hinterlay.app.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +31,24 @@ import kotlin.math.min
 object AdConfig {
     val BANNER_ID: String = BuildConfig.AD_BANNER_ID
     val INTERSTITIAL_ID: String = BuildConfig.AD_INTERSTITIAL_ID
-    val REWARDED_ID: String = BuildConfig.AD_REWARDED_ID
+    val NATIVE_ID: String = BuildConfig.AD_NATIVE_ID
+
+    /** How long the export ad stays before the photo is shown (users asked for short ads). */
+    const val EXPORT_AD_SECONDS = 12
+
+    /** After one export ad, further exports within this window show none. */
+    const val EXPORT_AD_MIN_GAP_MS = 180_000L
+
+    /**
+     * Words describing what the app is about. AdMob uses them as hints, so the ads lean towards
+     * photography, design and creative apps instead of random ones.
+     */
+    val KEYWORDS = listOf("photo editor", "photography", "camera", "graphic design", "fonts", "instagram stories", "creative apps")
+
+    fun request(): AdRequest = AdRequest.Builder().apply {
+        KEYWORDS.forEach { addKeyword(it) }
+        setContentUrl("https://play.google.com/store/apps/details?id=com.hinterlay.app")
+    }.build()
 
     /**
      * Minimum gap between "start editing" interstitials. Google discourages showing
@@ -61,9 +80,11 @@ object AdsManager {
     private var interstitialRetries = 0
     private var lastInterstitialShownAt = 0L
 
-    private var rewarded: RewardedAd? = null
-    private var rewardedLoading = false
-    private var rewardedRetries = 0
+    // A themed native ad kept ready for the export screen, so the short ad can show the moment Export is tapped.
+    private var exportNative: NativeAd? = null
+    private var exportNativeLoading = false
+    private var exportNativeRetries = 0
+    private var lastExportAdAt = 0L
 
     fun initializeIfAllowed(context: Context, consent: ConsentManager) {
         if (!consent.canRequestAds) return
@@ -79,8 +100,7 @@ object AdsManager {
             }
             withContext(Dispatchers.IO) { MobileAds.initialize(appContext) }
             _canRequestAds.value = true
-            loadInterstitial()
-            loadRewarded()
+            loadExportNative()
         }
     }
 
@@ -89,7 +109,7 @@ object AdsManager {
     private fun loadInterstitial() {
         if (!_canRequestAds.value || interstitial != null || interstitialLoading) return
         interstitialLoading = true
-        InterstitialAd.load(appContext, AdConfig.INTERSTITIAL_ID, AdRequest.Builder().build(),
+        InterstitialAd.load(appContext, AdConfig.INTERSTITIAL_ID, AdConfig.request(),
             object : InterstitialAdLoadCallback() {
                 override fun onAdLoaded(ad: InterstitialAd) {
                     interstitialLoading = false
@@ -106,24 +126,65 @@ object AdsManager {
             })
     }
 
-    private fun loadRewarded() {
-        if (!_canRequestAds.value || rewarded != null || rewardedLoading) return
-        rewardedLoading = true
-        RewardedAd.load(appContext, AdConfig.REWARDED_ID, AdRequest.Builder().build(),
-            object : RewardedAdLoadCallback() {
-                override fun onAdLoaded(ad: RewardedAd) {
-                    rewardedLoading = false
-                    rewardedRetries = 0
-                    rewarded = ad
-                }
-
+    /** Loads one native ad (the caller destroys it). [onLoaded] gets null when none was filled. */
+    fun loadNative(onLoaded: (NativeAd?) -> Unit) {
+        if (!_canRequestAds.value || AdConfig.NATIVE_ID.isBlank() || com.hinterlay.app.data.AdFree.sessionActive.value) {
+            onLoaded(null); return
+        }
+        var delivered = false
+        AdLoader.Builder(appContext, AdConfig.NATIVE_ID)
+            .forNativeAd { ad -> delivered = true; onLoaded(ad) }
+            .withAdListener(object : AdListener() {
                 override fun onAdFailedToLoad(error: LoadAdError) {
-                    rewardedLoading = false
-                    Log.w(TAG, "Rewarded failed: ${error.message}")
-                    scope.launch { delay(backoff(rewardedRetries++)); loadRewarded() }
+                    Log.w(TAG, "Native failed: ${error.message}")
+                    if (!delivered) onLoaded(null)
                 }
             })
+            .withNativeAdOptions(
+                NativeAdOptions.Builder()
+                    .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_RIGHT)
+                    .setMediaAspectRatio(com.google.android.gms.ads.nativead.NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_LANDSCAPE)
+                    .build(),
+            )
+            .build()
+            .loadAd(AdConfig.request())
     }
+
+    private fun loadExportNative() {
+        if (!_canRequestAds.value || exportNative != null || exportNativeLoading || AdConfig.NATIVE_ID.isBlank()) return
+        exportNativeLoading = true
+        loadNative { ad ->
+            exportNativeLoading = false
+            Log.d(TAG, "Export native preloaded: ${ad != null}")
+            if (ad != null) { exportNative = ad; exportNativeRetries = 0 }
+            else scope.launch { delay(backoff(exportNativeRetries++)); loadExportNative() }
+        }
+    }
+
+    /**
+     * The ad for this export, or null when none should show: ad-free, nothing loaded yet, or an
+     * export ad was already shown in the last few minutes. The caller owns (and destroys) it.
+     */
+    fun takeExportAd(): NativeAd? {
+        if (com.hinterlay.app.data.AdFree.sessionActive.value) return null
+        val now = SystemClock.elapsedRealtime()
+        if (lastExportAdAt != 0L && now - lastExportAdAt < AdConfig.EXPORT_AD_MIN_GAP_MS) { Log.d(TAG, "Export ad skipped: shown recently"); return null }
+        val ad = exportNative ?: run { Log.d(TAG, "Export ad not ready (loading=$exportNativeLoading)"); loadExportNative(); return null }
+        exportNative = null
+        lastExportAdAt = now
+        loadExportNative()
+        return ad
+    }
+
+    /** True when an export ad may show now (not ad-free, not shown in the last few minutes). */
+    fun exportAdAllowed(): Boolean {
+        if (com.hinterlay.app.data.AdFree.sessionActive.value || !_canRequestAds.value || AdConfig.NATIVE_ID.isBlank()) return false
+        val now = SystemClock.elapsedRealtime()
+        return lastExportAdAt == 0L || now - lastExportAdAt >= AdConfig.EXPORT_AD_MIN_GAP_MS
+    }
+
+    /** Counts a just-in-time export ad (loaded on the spot because none was ready) towards the cap. */
+    fun markExportAdShown() { lastExportAdAt = SystemClock.elapsedRealtime() }
 
     /** Interstitial shown when an editing session starts. Returns false if nothing was shown. */
     fun showStartInterstitial(activity: Activity, onClosed: () -> Unit = {}): Boolean {
@@ -146,29 +207,6 @@ object AdsManager {
             }
         }
         ad.show(activity)
-        return true
-    }
-
-    /**
-     * Rewarded ad that unlocks an export. [onResult] gets true when the user earned the
-     * reward (or the ad failed to show, so we don't punish the user), false when they
-     * closed it early. Returns false immediately if no ad was ready - continue without one.
-     */
-    fun showRewarded(activity: Activity, onResult: (earned: Boolean) -> Unit): Boolean {
-        if (com.hinterlay.app.data.AdFree.sessionActive.value) return false
-        val ad = rewarded ?: run { loadRewarded(); return false }
-        rewarded = null
-        var earned = false
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdDismissedFullScreenContent() {
-                loadRewarded(); onResult(earned)
-            }
-
-            override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                loadRewarded(); onResult(true)
-            }
-        }
-        ad.show(activity) { earned = true }
         return true
     }
 }

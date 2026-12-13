@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.IntentCompat
@@ -89,6 +91,7 @@ class MainActivity : ComponentActivity() {
         Insights.init(application)
         ContentRepo.start()
         Notifier.ensureChannel(applicationContext)
+        com.hinterlay.app.cloud.DailyIdeas.ensureScheduled(applicationContext)
 
         consent = ConsentManager(applicationContext)
         // Ask for consent first (EEA/UK etc.); only then initialise and request ads.
@@ -124,7 +127,7 @@ private fun Modifier.com_halftone(): Modifier = composed {
     this.halftone(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), spacing = 12.dp, maxRadius = 1.7.dp, fromTop = false)
 }
 
-private enum class Screen { Home, Stickers, Support, Privacy, Onboarding, Camera, DepthClock, ArVideo }
+private enum class Screen { Home, Stickers, Support, Privacy, Onboarding, Camera, DepthClock, ArVideo, Video }
 private enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     Create("Create", Icons.Outlined.Home, Icons.Filled.Home),
     Inspire("Inspire", Icons.Outlined.AutoAwesome, Icons.Filled.AutoAwesome),
@@ -166,6 +169,8 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
     // "Pick photo" from a shortcut, widget or Assistant: open the system photo picker right away.
     var pickRequest by rememberSaveable { mutableStateOf(false) }
     var createMenuOpen by rememberSaveable { mutableStateOf(false) }
+    // Where the centre camera disc is on screen, so the radial menu opens exactly around it.
+    var cameraCentre by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     // AR video is parked (left out of the build); when it is built in, its spoke is dimmed on devices without ARCore.
     val arSupported = remember { com.hinterlay.app.ui.ar.ArFeature.supported(context) }
     val quickPicker = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -187,6 +192,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
             action == "inspire" -> { screen = Screen.Home; tab = Tab.Inspire }
             action == "wallpaper" -> { screen = Screen.Home; tab = Tab.Library }
             action == "stickers" -> screen = Screen.Stickers
+            action == "video" -> screen = Screen.Video
             action == "arvideo" && com.hinterlay.app.ui.ar.ArFeature.INCLUDED -> screen = Screen.ArVideo
             action == "clock" -> { editor.pendingClock = true; screen = Screen.Home; tab = Tab.Create; pickRequest = true }
             action == "support" -> screen = Screen.Support
@@ -254,6 +260,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
         Screen.DepthClock -> DepthClockScreen(onBack = { screen = Screen.Home })
         Screen.ArVideo -> com.hinterlay.app.ui.ar.ArFeature.Screen(onBack = { screen = Screen.Home })
         Screen.Support -> SupportScreen(onBack = { screen = Screen.Home })
+        Screen.Video -> com.hinterlay.app.ui.video.VideoEditorScreen(onBack = { screen = Screen.Home })
         Screen.Stickers -> StickersScreen(
             onBack = { screen = Screen.Home },
             onOpenCreations = { screen = Screen.Home; tab = Tab.Library },
@@ -263,13 +270,17 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
             if (tab != Tab.Create) BackHandler { tab = Tab.Create }
             if (createMenuOpen) BackHandler { createMenuOpen = false }
             androidx.compose.foundation.layout.Box {
+            // Frosted glass: the app behind the radial menu softly blurs (Android 12+) instead of going black.
+            val menuBlur by androidx.compose.animation.core.animateDpAsState(if (createMenuOpen) 18.dp else 0.dp, androidx.compose.animation.core.tween(260), label = "menuBlur")
             Scaffold(
+                modifier = Modifier.then(if (menuBlur > 0.dp) Modifier.blur(menuBlur) else Modifier),
                 bottomBar = {
                     com.hinterlay.app.ui.home.FloatingNavBar(
                         items = Tab.entries.map { com.hinterlay.app.ui.home.NavItem(it.label, it.icon, it.selectedIcon) },
                         selected = tab.ordinal,
                         onSelect = { i -> if (tab.ordinal != i) fb.select(); tab = Tab.entries[i] },
                         onCamera = { fb.toggle(); createMenuOpen = true },
+                        onCameraCentre = { cameraCentre = it },
                     )
                 },
                 containerColor = MaterialTheme.colorScheme.background,
@@ -331,8 +342,10 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
                     com.hinterlay.app.ui.components.RadialAction("Depth clock", Icons.Outlined.Schedule) { route("clock") },
                     com.hinterlay.app.ui.components.RadialAction("Camera", Icons.Outlined.PhotoCamera) { route("camera") },
                     com.hinterlay.app.ui.components.RadialAction("Stickers", Icons.Outlined.EmojiEmotions) { route("stickers") },
-                    if (com.hinterlay.app.ui.ar.ArFeature.INCLUDED) com.hinterlay.app.ui.components.RadialAction("Video", Icons.Outlined.Videocam, enabled = arSupported) { route("arvideo") } else null,
+                    com.hinterlay.app.ui.components.RadialAction("Video", Icons.Outlined.Movie) { route("video") },
+                    if (com.hinterlay.app.ui.ar.ArFeature.INCLUDED) com.hinterlay.app.ui.components.RadialAction("AR video", Icons.Outlined.Videocam, enabled = arSupported) { route("arvideo") } else null,
                 ),
+                anchor = cameraCentre,
                 onDismiss = { createMenuOpen = false },
             )
             }

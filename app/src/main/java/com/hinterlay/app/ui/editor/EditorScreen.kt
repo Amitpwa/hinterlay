@@ -303,19 +303,36 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
         if (inTool) { vm.cancelTool(); inTool = false } else toolsOpen = false
     }
 
+    // Export ad: one short themed ad (about 12 s) with a visible countdown, at most once every few minutes.
+    var exportAd by remember { mutableStateOf<com.google.android.gms.ads.nativead.NativeAd?>(null) }
+    var adSecondsLeft by remember { mutableIntStateOf(0) }
+    LaunchedEffect(exportAd) {
+        while (exportAd != null && adSecondsLeft > 0) { kotlinx.coroutines.delay(1000); adSecondsLeft-- }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { exportAd?.destroy() } }
     val startExport: (ExportFormat) -> Unit = { format ->
         showExportSheet = false
         vm.beginExport(format) // rendering starts now, in parallel with the ad
-        val activity = context.findActivity()
-        val adShown = activity != null && AdsManager.showRewarded(activity) { earned ->
-            if (earned) {
-                vm.revealExport()
-            } else {
-                vm.cancelExport()
-                Toast.makeText(context, "Watch the full ad to export", Toast.LENGTH_SHORT).show()
+        exportAd?.destroy()
+        exportAd = AdsManager.takeExportAd()
+        adSecondsLeft = if (exportAd != null) com.hinterlay.app.ads.AdConfig.EXPORT_AD_SECONDS else 0
+        if (exportAd == null && AdsManager.exportAdAllowed()) {
+            // None was ready: fetch one now. It only shows if it arrives while the photo is still being prepared.
+            AdsManager.loadNative { ad ->
+                if (ad != null && vm.export.value is ExportState.Running && exportAd == null) {
+                    AdsManager.markExportAdShown()
+                    exportAd = ad
+                    adSecondsLeft = com.hinterlay.app.ads.AdConfig.EXPORT_AD_SECONDS
+                } else ad?.destroy()
             }
         }
-        if (!adShown) vm.revealExport() // No ad available: never block the user.
+        vm.revealExport() // No ad available: never block the user.
+    }
+    val closeExport: () -> Unit = {
+        if (adSecondsLeft <= 0) {
+            vm.dismissExport()
+            exportAd?.destroy(); exportAd = null
+        }
     }
 
     Scaffold(
@@ -661,6 +678,8 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
     if (exportVisible && export != ExportState.Idle) {
         ExportDialog(
             state = export,
+            ad = exportAd,
+            adSecondsLeft = adSecondsLeft,
             onShare = { file ->
                 context.safeStart(Referral.shareIntent(context, file))
             },
@@ -679,7 +698,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                     context.safeStart(send)
                 } else Toast.makeText(context, "WhatsApp isn't installed", Toast.LENGTH_SHORT).show()
             },
-            onDismiss = vm::dismissExport,
+            onDismiss = closeExport,
         )
     }
 
@@ -1620,15 +1639,15 @@ private fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportFormat) -> Unit)
                 AdBadge()
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Watch a short ad to export. Your photo is prepared while the ad plays.",
+                    "A short ad (about ${com.hinterlay.app.ads.AdConfig.EXPORT_AD_SECONDS} seconds) shows while your photo is prepared. No more than one every few minutes.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.height(8.dp))
             PrimaryButton(
-                text = "Watch ad & export",
-                icon = Icons.Outlined.PlayCircleOutline,
+                text = "Export",
+                icon = Icons.Outlined.Share,
                 onClick = { onExport(format) },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             )
@@ -1639,6 +1658,8 @@ private fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportFormat) -> Unit)
 @Composable
 private fun ExportDialog(
     state: ExportState,
+    ad: com.google.android.gms.ads.nativead.NativeAd?,
+    adSecondsLeft: Int,
     onShare: (java.io.File) -> Unit,
     onStory: (java.io.File) -> Unit,
     onWhatsapp: (java.io.File) -> Unit,
@@ -1646,7 +1667,8 @@ private fun ExportDialog(
     onSticker: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val running = state is ExportState.Running
+    val adRunning = ad != null && adSecondsLeft > 0
+    val running = state is ExportState.Running || adRunning
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -1662,11 +1684,36 @@ private fun ExportDialog(
             modifier = Modifier.padding(20.dp).fillMaxWidth(),
         ) {
             Column(
-                Modifier.padding(20.dp),
+                Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                when (state) {
+                if (adRunning) {
+                    // The ad's own progress: how long until it ends and the photo appears.
+                    val total = com.hinterlay.app.ads.AdConfig.EXPORT_AD_SECONDS
+                    val target = 1f - (adSecondsLeft - 1).coerceAtLeast(0) / total.toFloat()
+                    val adProgress by animateFloatAsState(target, tween(1000, easing = androidx.compose.animation.core.LinearEasing), label = "adTimer")
+                    Text(
+                        if (state is ExportState.Running) "Preparing your photo" else "Your photo is ready",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    com.hinterlay.app.ui.components.HairlineProgress(progress = adProgress, modifier = Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        AdBadge()
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Ad ends in ${adSecondsLeft}s",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            "Thanks for keeping Hinterlay free",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else when (state) {
                     is ExportState.Running -> {
                         val progress by animateFloatAsState(state.progress, tween(500), label = "export")
                         Text("Exporting your photo", style = MaterialTheme.typography.titleMedium)
@@ -1718,8 +1765,8 @@ private fun ExportDialog(
                     }
                     ExportState.Idle -> Unit
                 }
-                // Banner sits beside the progress, never over it, and is labelled by the SDK.
-                AdBanner(Modifier.padding(top = 4.dp))
+                // The themed ad sits below the progress (never over it) and stays, smaller, once the photo is ready.
+                if (ad != null) com.hinterlay.app.ads.ThemedNativeAd(ad, Modifier.padding(top = 4.dp))
             }
         }
     }
