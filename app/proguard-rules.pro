@@ -22,3 +22,9 @@
 # Room (used by WorkManager, which Firebase and AdMob pull in) creates each generated *_Impl database that way:
 # without this the release app crashes at launch ("Failed to create an instance of androidx.work.impl.WorkDatabase").
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# ML Kit (subject segmentation, labels, faces) wires its internal components together by reflection;
+# full-mode R8 strips fields they need ("Attempt to read from field ... on a null object" in SubjectDetector).
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_** { *; }
+-keep class com.google.android.gms.internal.mlkit_common.** { *; }
