@@ -23,6 +23,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -310,10 +311,19 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
         while (exportAd != null && adSecondsLeft > 0) { kotlinx.coroutines.delay(1000); adSecondsLeft-- }
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { exportAd?.destroy() } }
-    val startExport: (ExportFormat) -> Unit = { format ->
+    val startExport: (ExportFormat) -> Unit = startExport@{ format ->
         showExportSheet = false
         vm.beginExport(format) // rendering starts now, in parallel with the ad
         exportAd?.destroy()
+        exportAd = null
+        adSecondsLeft = 0
+        // 1) Full-screen interstitial (best revenue). The photo renders underneath and is ready when it closes.
+        val activity = context.findActivity()
+        if (activity != null && AdsManager.showExportInterstitial(activity) { }) {
+            vm.revealExport()
+            return@startExport
+        }
+        // 2) Otherwise a full-screen themed native ad for 10 seconds with a countdown.
         exportAd = AdsManager.takeExportAd()
         adSecondsLeft = if (exportAd != null) com.hinterlay.app.ads.AdConfig.EXPORT_AD_SECONDS else 0
         if (exportAd == null && AdsManager.exportAdAllowed()) {
@@ -1639,7 +1649,7 @@ private fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportFormat) -> Unit)
                 AdBadge()
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "A short ad (about ${com.hinterlay.app.ads.AdConfig.EXPORT_AD_SECONDS} seconds) shows while your photo is prepared. No more than one every few minutes.",
+                    "A short full-screen ad (about ${com.hinterlay.app.ads.AdConfig.EXPORT_AD_SECONDS} seconds) plays while your photo is prepared.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1669,6 +1679,10 @@ private fun ExportDialog(
 ) {
     val adRunning = ad != null && adSecondsLeft > 0
     val running = state is ExportState.Running || adRunning
+    if (adRunning) {
+        FullScreenExportAd(ad!!, adSecondsLeft, ready = state !is ExportState.Running)
+        return
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -1767,6 +1781,51 @@ private fun ExportDialog(
                 }
                 // The themed ad sits below the progress (never over it) and stays, smaller, once the photo is ready.
                 if (ad != null) com.hinterlay.app.ads.ThemedNativeAd(ad, Modifier.padding(top = 4.dp))
+                else if (state is ExportState.Done) com.hinterlay.app.ads.NativeAdCard(Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+
+/**
+ * The full-screen export ad (used when no interstitial is ready): the themed native ad large, with
+ * how long is left on top. Back does nothing until it ends; then the normal export result appears.
+ */
+@Composable
+private fun FullScreenExportAd(ad: com.google.android.gms.ads.nativead.NativeAd, secondsLeft: Int, ready: Boolean) {
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+            Column(
+                Modifier.fillMaxSize().systemBarsPadding().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                val total = com.hinterlay.app.ads.AdConfig.EXPORT_AD_SECONDS
+                val target = 1f - (secondsLeft - 1).coerceAtLeast(0) / total.toFloat()
+                val p by animateFloatAsState(target, tween(1000, easing = androidx.compose.animation.core.LinearEasing), label = "adFull")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AdBadge()
+                    Spacer(Modifier.width(8.dp))
+                    Text("Ad ends in ${secondsLeft}s", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(
+                        if (ready) "Your photo is ready" else "Preparing your photo",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                com.hinterlay.app.ui.components.HairlineProgress(progress = p, modifier = Modifier.fillMaxWidth())
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    com.hinterlay.app.ads.ThemedNativeAd(ad, mediaHeightDp = 320)
+                }
+                Text(
+                    "Thanks for keeping Hinterlay free",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
             }
         }
     }

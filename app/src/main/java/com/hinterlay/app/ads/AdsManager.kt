@@ -33,11 +33,14 @@ object AdConfig {
     val INTERSTITIAL_ID: String = BuildConfig.AD_INTERSTITIAL_ID
     val NATIVE_ID: String = BuildConfig.AD_NATIVE_ID
 
-    /** How long the export ad stays before the photo is shown (users asked for short ads). */
-    const val EXPORT_AD_SECONDS = 12
+    /** How long the full-screen native export ad stays (the fallback when no interstitial is ready). */
+    const val EXPORT_AD_SECONDS = 10
 
-    /** After one export ad, further exports within this window show none. */
-    const val EXPORT_AD_MIN_GAP_MS = 180_000L
+    /**
+     * After one full-screen export ad, further exports within this window get only the small native
+     * card. Short enough for revenue, long enough that quick re-exports are not punished.
+     */
+    const val EXPORT_AD_MIN_GAP_MS = 90_000L
 
     /**
      * Words describing what the app is about. AdMob uses them as hints, so the ads lean towards
@@ -100,6 +103,7 @@ object AdsManager {
             }
             withContext(Dispatchers.IO) { MobileAds.initialize(appContext) }
             _canRequestAds.value = true
+            loadInterstitial()
             loadExportNative()
         }
     }
@@ -176,9 +180,29 @@ object AdsManager {
         return ad
     }
 
+    /**
+     * Full-screen interstitial on export (the best-paying format; image ads close after a few seconds,
+     * video ads become skippable after about 5). Respects the export cap. Returns false if nothing
+     * showed, so the caller falls back to the full-screen native ad.
+     */
+    fun showExportInterstitial(activity: Activity, onClosed: () -> Unit): Boolean {
+        if (!exportAdAllowed()) return false
+        val ad = interstitial ?: run { loadInterstitial(); return false }
+        interstitial = null
+        _interstitialReady.value = false
+        lastExportAdAt = SystemClock.elapsedRealtime()
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() { loadInterstitial(); onClosed() }
+            override fun onAdFailedToShowFullScreenContent(error: AdError) { loadInterstitial(); onClosed() }
+        }
+        ad.show(activity)
+        Log.d(TAG, "Export interstitial shown")
+        return true
+    }
+
     /** True when an export ad may show now (not ad-free, not shown in the last few minutes). */
     fun exportAdAllowed(): Boolean {
-        if (com.hinterlay.app.data.AdFree.sessionActive.value || !_canRequestAds.value || AdConfig.NATIVE_ID.isBlank()) return false
+        if (com.hinterlay.app.data.AdFree.sessionActive.value || !_canRequestAds.value) return false
         val now = SystemClock.elapsedRealtime()
         return lastExportAdAt == 0L || now - lastExportAdAt >= AdConfig.EXPORT_AD_MIN_GAP_MS
     }

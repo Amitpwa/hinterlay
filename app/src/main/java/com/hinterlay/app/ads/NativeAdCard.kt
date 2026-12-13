@@ -58,10 +58,10 @@ fun NativeAdCard(modifier: Modifier = Modifier, showMedia: Boolean = true) {
 
 /** Renders an already-loaded [ad] (the caller owns it) in the themed layout. */
 @Composable
-fun ThemedNativeAd(ad: NativeAd, modifier: Modifier = Modifier, showMedia: Boolean = true) {
+fun ThemedNativeAd(ad: NativeAd, modifier: Modifier = Modifier, showMedia: Boolean = true, mediaHeightDp: Int = 170) {
     val colors = rememberAdColors()
     AndroidView(
-        factory = { ctx -> buildAdView(ctx, colors, showMedia) },
+        factory = { ctx -> buildAdView(ctx, colors, showMedia, mediaHeightDp) },
         update = { view -> bind(view, ad) },
         modifier = modifier.fillMaxWidth(),
     )
@@ -70,7 +70,7 @@ fun ThemedNativeAd(ad: NativeAd, modifier: Modifier = Modifier, showMedia: Boole
 private fun Context.dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
 private fun Context.px(v: Int) = dp(v.toFloat()).toInt()
 
-private fun buildAdView(ctx: Context, c: AdColors, showMedia: Boolean): NativeAdView {
+private fun buildAdView(ctx: Context, c: AdColors, showMedia: Boolean, mediaHeightDp: Int = 170): NativeAdView {
     val root = NativeAdView(ctx)
     val card = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
@@ -112,7 +112,7 @@ private fun buildAdView(ctx: Context, c: AdColors, showMedia: Boolean): NativeAd
     card.addView(header)
 
     val media = MediaView(ctx).apply {
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ctx.px(170)).apply { topMargin = ctx.px(12) }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ctx.px(mediaHeightDp)).apply { topMargin = ctx.px(12) }
         clipToOutline = true
         background = GradientDrawable().apply { cornerRadius = ctx.dp(14f); setColor(c.line) }
         visibility = if (showMedia) View.VISIBLE else View.GONE
