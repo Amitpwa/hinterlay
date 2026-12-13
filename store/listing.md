@@ -8,49 +8,50 @@ Paste each block into Play Console. Character limits: title 30, short descriptio
 Hinterlay: Text Behind Photo
 ```
 
-## Short description (78 / 80)
+## Short description (73 / 80)
 
 ```
-Add text behind people in photos: depth effect, curved text, fonts & templates
+Photo editor: put text behind people, name art, 3D text, fonts & stickers
 ```
 
-## Full description (keywords: text behind photo/image, add text to photo, photo editor, curved text, fonts, Instagram, thumbnail)
+## Full description (2026-12-13, keywords: photo editor, picture editor, text on photo, add text to photo, text behind image, name art, name on pic, 3D text, fonts, curved text, sticker maker, selfie editor, story maker, thumbnail maker, quotes on photos, WhatsApp status)
 
 ```
-Hinterlay is a photo editor that puts text behind the person, pet or object in your photo: the depth effect you see on magazine covers, YouTube thumbnails and viral Instagram posts. Add text to a photo and it slides behind the subject automatically, right on your phone.
+Hinterlay is a free photo editor that puts text behind the person, pet or object in your photo – the depth effect from magazine covers, YouTube thumbnails and viral Instagram posts. Add text to photos, write names on pictures and make name art in seconds. It finds the subject right on your phone and slides your words behind it.
 
 HOW TO PUT TEXT BEHIND A PHOTO
-1. Pick a photo, or take one with the built-in camera.
-2. Type your words. Hinterlay finds the subject and places the text behind it.
-3. Style it with fonts, colours, curves and 3D looks, then save or share.
+1. Pick a photo from your gallery, or take a selfie with the built-in camera.
+2. Type your words. Hinterlay cuts out the subject and places the text behind it.
+3. Style it with fonts, colours, curved text and 3D text, then save in HD or share.
 
-TEXT BEHIND IMAGE, DONE RIGHT
-• Text behind people, pets, cars, buildings and food, with a clean cut-out edge
-• Curved text: bend words into an arch, a smile, a wave, or drag the points to draw your own curve
+TEXT ON PHOTO, DONE RIGHT
+• Text behind image: people, pets, cars, buildings and food, with a clean cut-out edge
+• Name art and name on pic: write any name huge behind a friend, a couple or a pet
+• Curved text: bend words into an arch, a smile or a wave, or drag the points to draw your own curve
+• 3D text: gold, chrome, ice, holo and balloon letters
+• 30 stylish fonts: bold, script, retro, comic and serif, plus outline, shadow and neon-style glow
 • Perspective text that lies on the floor or runs along a wall
-• 30 fonts: bold, script, retro, comic and serif, plus outline, shadow and glossy bubble text
-• 3D text looks: gold, chrome, ice, holo and balloon letters
 • Erase brush to hide part of a word behind a hand or hair
 
 TEMPLATES AND IDEAS
-• Inspire: ready-made looks on real photos (Boss mode, Main character, Plot twist, Soft life and more). Tap one and use it on your own photo
-• Do magic: the app reads your scene and suggests complete text styles
-• Day, date and place stamps for travel and memories
+• Inspire: ready-made looks on real photos (Boss mode, Main character, Plot twist, Soft life and more). Tap one and use it on your own picture
+• Do magic: smart caption ideas that match your photo
+• Quotes on photos, birthday wishes, travel captions, day and date stamps
 
-A FULL PHOTO EDITOR
-• Crop, auto enhance, brightness, contrast, warmth, HDR, glow, grain and film looks
-• Skin smoothing, healing brush, selective edits and frames
-• Camera with live filters and face masks
-• Make WhatsApp stickers and cartoon stickers from any photo
+A FULL PHOTO EDITOR AND PICTURE EDITOR
+• Crop, auto enhance, brightness, contrast, warmth, HDR, glow, grain, glitch and film filters
+• Selfie editor: skin smoothing, healing brush and face masks
+• Camera with live filters
+• Sticker maker: turn any photo into WhatsApp stickers or cartoon stickers
 • 3D photo videos and a depth clock live wallpaper
-• Export for Instagram story, post, square, or the original size
+• Story maker and thumbnail maker sizes: Instagram story 9:16, post 4:5, square 1:1, or the original size
 
 GREAT FOR
-Instagram stories and posts, YouTube thumbnails, posters, quotes on pictures, birthday and travel photos, and writing names on pictures.
+Instagram stories and reels covers, YouTube thumbnails, posters and flyers, WhatsApp status, quotes on pictures, birthday and anniversary photos, couple photos, travel memories and writing names on photos.
 
 PRIVATE BY DESIGN
-• Subject detection and AI suggestions run on your phone. Your photos are never uploaded
-• No account, no sign-up
+• The subject cut-out and caption ideas run on your phone. Your photos are never uploaded
+• No account, no sign-up, no watermark you can't remove
 • Anonymous usage statistics are optional and can be turned off in More
 
 FREE, WITH OPTIONS
