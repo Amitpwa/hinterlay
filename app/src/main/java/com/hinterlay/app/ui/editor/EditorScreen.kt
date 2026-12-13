@@ -338,8 +338,14 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
         }
         vm.revealExport() // No ad available: never block the user.
     }
+    var showRate by remember { mutableStateOf(false) }
     val closeExport: () -> Unit = {
         if (adSecondsLeft <= 0) {
+            // After a successful export (and not on top of the notification question), ask for a Play rating.
+            if (vm.export.value is ExportState.Done && !showPushAsk && com.hinterlay.app.data.RatePrompt.onExported(context)) {
+                com.hinterlay.app.data.RatePrompt.markShown()
+                showRate = true
+            }
             vm.dismissExport()
             exportAd?.destroy(); exportAd = null
         }
@@ -713,6 +719,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
     }
 
     if (magicOpen) MagicSheet(vm, onDismiss = { magicOpen = false })
+    if (showRate) com.hinterlay.app.data.RateDialog(onDismiss = { showRate = false })
 
     if (showPushAsk) {
         AlertDialog(

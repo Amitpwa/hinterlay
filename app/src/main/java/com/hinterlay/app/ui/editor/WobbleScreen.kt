@@ -85,6 +85,8 @@ fun WobbleDialog(planes: Wobble.Planes, onClose: () -> Unit) {
     var ty by remember { mutableFloatStateOf(0f) }
     var progress by remember { mutableStateOf<Float?>(null) }
     var saved by remember { mutableStateOf<File?>(null) }
+    var showRate by remember { mutableStateOf(false) }
+    if (showRate) com.hinterlay.app.data.RateDialog(onDismiss = { showRate = false })
     var music by remember { mutableStateOf<MusicChoice>(MusicChoice.None) }
     var startSec by remember { mutableLongStateOf(0L) }
     var sound by remember { mutableStateOf<android.media.AudioTrack?>(null) }
@@ -179,6 +181,7 @@ fun WobbleDialog(planes: Wobble.Planes, onClose: () -> Unit) {
             if (ok) {
                 val inGallery = withContext(Dispatchers.IO) { Exporter.saveVideoToGallery(context, file) }
                 saved = file
+                if (com.hinterlay.app.data.RatePrompt.onExported(context)) { com.hinterlay.app.data.RatePrompt.markShown(); showRate = true }
                 fb.success()
                 Toast.makeText(context, if (inGallery) "Saved to Movies/Hinterlay" else "Video ready", Toast.LENGTH_SHORT).show()
             } else {

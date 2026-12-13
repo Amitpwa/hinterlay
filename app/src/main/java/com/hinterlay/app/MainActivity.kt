@@ -217,6 +217,19 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
     }
     LaunchedEffect(screenName) { Insights.screen(screenName) }
 
+    // Returning users who have exported before and not rated yet: ask once per visit, on Home.
+    var showRate by remember { mutableStateOf(false) }
+    LaunchedEffect(screen, editingUri) {
+        if (screen == Screen.Home && editingUri == null && com.hinterlay.app.data.RatePrompt.shouldAskOnLaunch(context)) {
+            kotlinx.coroutines.delay(1200) // let Home settle first
+            if (com.hinterlay.app.data.RatePrompt.shouldAskOnLaunch(context)) {
+                com.hinterlay.app.data.RatePrompt.markShown()
+                showRate = true
+            }
+        }
+    }
+    if (showRate) com.hinterlay.app.data.RateDialog(onDismiss = { showRate = false })
+
     val uri = editingUri
     if (uri != null) {
         EditorScreen(uri = uri, vm = editor, onExit = {
