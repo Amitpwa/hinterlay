@@ -54,7 +54,7 @@ object Exporter {
         }
     }
 
-    private fun contentUri(context: Context, file: File): Uri =
+    fun contentUri(context: Context, file: File): Uri =
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 
     fun shareIntent(context: Context, file: File): Intent {

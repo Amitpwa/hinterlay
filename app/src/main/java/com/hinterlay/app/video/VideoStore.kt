@@ -1,22 +1,153 @@
 package com.hinterlay.app.video
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import com.hinterlay.app.audio.Music
 import com.hinterlay.app.data.HistoryStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.max
+import kotlin.math.min
+
+/** A video that hasn't been exported yet. [thumb] is the last preview picture (may be missing). */
+class VideoDraft(val id: String, val file: File, val updatedAt: Long, val durationMs: Long, val clipCount: Int) {
+    val thumb: File get() = File(file.parentFile, "$id.jpg")
+}
+
+/** An exported video kept in Library: the MP4, its cover, and the project it was made from (for "Edit again"). */
+class SavedVideo(val id: String, val dir: File, val createdAt: Long, val durationMs: Long) {
+    val video: File get() = File(dir, "video.mp4")
+    val thumb: File get() = File(dir, "thumb.jpg")
+    val project: File get() = File(dir, "project.json")
+}
 
 /**
- * Keeps the video in progress on the phone (filesDir/video/current.json) so closing the app never loses
- * work. Clips are referenced by their content Uri; the editor takes a persistable read permission when
- * they are picked.
+ * Videos on this phone. Every video being made is a draft (filesDir/video/drafts/<id>.json + <id>.jpg) so
+ * closing the app never loses work and several can be in progress; an export moves it to Library
+ * (filesDir/video/library/<id>/). Clips are referenced by their content Uri; the editor takes a
+ * persistable read permission when they are picked.
  */
 object VideoStore {
-    private fun file(context: Context) = File(File(context.filesDir, "video").apply { mkdirs() }, "current.json")
+    private fun root(context: Context) = File(context.filesDir, "video").apply { mkdirs() }
+    private fun draftsDir(context: Context) = File(root(context), "drafts").apply { mkdirs() }
+    private fun libraryDir(context: Context) = File(root(context), "library").apply { mkdirs() }
+    private fun draftFile(context: Context, id: String) = File(draftsDir(context), "$id.json")
 
-    fun save(context: Context, p: VideoProject) = runCatching {
+    fun newId(): String = System.currentTimeMillis().toString()
+
+    /** Saves a draft. A draft with no clips is not worth keeping, so it is removed instead. */
+    fun save(context: Context, id: String, p: VideoProject) = runCatching {
+        migrate(context)
+        if (p.clips.isEmpty()) { deleteDraft(context, id); return@runCatching }
+        writeSafely(draftFile(context, id), toJson(p).toString())
+    }
+
+    fun load(context: Context, id: String): VideoProject? { migrate(context); return read(draftFile(context, id)) }
+
+    /** Drafts, most recently edited first. */
+    fun drafts(context: Context): List<VideoDraft> {
+        migrate(context)
+        return draftsDir(context).listFiles { f -> f.name.endsWith(".json") }.orEmpty().mapNotNull { f ->
+            val p = read(f) ?: run {
+                // Unreadable (an empty file left by a crash before saves were made safe): nothing to keep.
+                if (f.length() == 0L) { f.delete(); File(f.parentFile, f.nameWithoutExtension + ".jpg").delete() }
+                return@mapNotNull null
+            }
+            VideoDraft(f.nameWithoutExtension, f, f.lastModified(), p.durationMs, p.clips.size).also { d ->
+                // No cover yet (an older draft, or the editor was closed before one was taken): the first clip's frame.
+                if (d.thumb.length() == 0L) p.clips.firstOrNull()?.let { c -> clipThumb(context, c.uri, c.trimStartMs, d.thumb) }
+            }
+        }.sortedByDescending { it.updatedAt }
+    }
+
+    fun deleteDraft(context: Context, id: String) {
+        draftFile(context, id).delete(); File(draftsDir(context), "$id.jpg").delete()
+    }
+
+    /** The preview picture shown on the draft's card in Library. */
+    fun saveThumb(context: Context, id: String, picture: Bitmap) = runCatching {
+        val s = 360f / max(picture.width, picture.height)
+        val small = Bitmap.createScaledBitmap(picture, (picture.width * s).toInt().coerceAtLeast(1), (picture.height * s).toInt().coerceAtLeast(1), true)
+        val tmp = File(draftsDir(context), "$id.jpg.tmp")
+        tmp.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+        tmp.renameTo(File(draftsDir(context), "$id.jpg"))
+        if (small !== picture) small.recycle()
+    }
+
+    /**
+     * After an export: the MP4 [mp4] (moved, not copied) and the project go to Library, with a cover taken
+     * from the video, and the draft [draftId] is removed.
+     */
+    fun addToLibrary(context: Context, draftId: String, p: VideoProject, mp4: File): SavedVideo? = runCatching {
+        val id = newId()
+        val dir = File(libraryDir(context), id).apply { mkdirs() }
+        val video = File(dir, "video.mp4")
+        if (!mp4.renameTo(video)) { mp4.copyTo(video, overwrite = true); mp4.delete() }
+        File(dir, "project.json").writeText(toJson(p).toString())
+        MediaMetadataRetriever().let { r ->
+            try {
+                r.setDataSource(video.path)
+                r.getScaledFrameAtTime(min(1_000_000L, p.durationMs * 500L), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 360, 640)
+                    ?.let { b -> File(dir, "thumb.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 82, it) }; b.recycle() }
+            } finally { runCatching { r.release() } }
+        }
+        File(dir, "meta.json").writeText(JSONObject().put("createdAt", System.currentTimeMillis()).put("durationMs", p.durationMs).toString())
+        deleteDraft(context, draftId)
+        library(context).first { it.id == id }
+    }.onFailure { android.util.Log.w("VideoStore", "library add failed: ${it.message}") }.getOrNull()
+
+    /** Exported videos, newest first. */
+    fun library(context: Context): List<SavedVideo> = libraryDir(context).listFiles().orEmpty().mapNotNull { dir ->
+        if (!File(dir, "video.mp4").exists()) return@mapNotNull null
+        val meta = runCatching { JSONObject(File(dir, "meta.json").readText()) }.getOrNull()
+        SavedVideo(dir.name, dir, meta?.optLong("createdAt") ?: dir.lastModified(), meta?.optLong("durationMs") ?: 0L)
+    }.sortedByDescending { it.createdAt }
+
+    fun deleteSaved(v: SavedVideo) { v.dir.deleteRecursively() }
+
+    /** "Edit again": the exported video's project becomes a new draft. Returns its id. */
+    fun draftFrom(context: Context, v: SavedVideo): String? {
+        val p = read(v.project) ?: return null
+        val id = newId()
+        writeSafely(draftFile(context, id), toJson(p).toString())
+        v.thumb.takeIf { it.exists() }?.copyTo(File(draftsDir(context), "$id.jpg"), overwrite = true)
+        return id
+    }
+
+    /**
+     * Writes a whole file or nothing: the text goes to a temporary file that then replaces [f], so a phone that
+     * dies mid-save keeps the previous version instead of an empty draft.
+     */
+    private fun writeSafely(f: File, text: String) {
+        val tmp = File(f.parentFile, f.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+    }
+
+    private fun clipThumb(context: Context, uri: Uri, atMs: Long, out: File) = runCatching {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(context, uri)
+            r.getScaledFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 360, 640)?.let { b ->
+                out.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 80, it) }; b.recycle()
+            }
+        } finally { runCatching { r.release() } }
+        out.setLastModified(System.currentTimeMillis())
+    }
+
+    /** Before drafts, there was one video in progress (video/current.json): it becomes the first draft. */
+    private fun migrate(context: Context) {
+        val old = File(root(context), "current.json")
+        if (!old.exists()) return
+        val dest = draftFile(context, old.lastModified().toString())
+        if (read(old)?.clips?.isNotEmpty() == true && !dest.exists()) old.copyTo(dest).setLastModified(old.lastModified())
+        old.delete()
+    }
+
+    private fun toJson(p: VideoProject): JSONObject {
         val o = JSONObject()
             .put("v", 1).put("ratio", p.ratio.name).put("fill", p.fill)
             .put("clips", JSONArray(p.clips.map { c ->
@@ -32,11 +163,11 @@ object VideoStore {
                     .put("enter", t.enter.name).put("exit", t.exit.name).put("enterMs", t.enterMs).put("exitMs", t.exitMs)
             }))
         p.music?.let { m -> o.put("music", JSONObject().put("uri", m.uri?.toString() ?: JSONObject.NULL).put("builtIn", m.builtIn?.name ?: JSONObject.NULL).put("name", m.name).put("volume", m.volume.toDouble())) }
-        file(context).writeText(o.toString())
+        return o
     }
 
-    fun load(context: Context): VideoProject? = runCatching {
-        val f = file(context).takeIf { it.exists() } ?: return null
+    private fun read(f: File): VideoProject? = runCatching {
+        if (!f.exists()) return null
         val o = JSONObject(f.readText())
         val clips = o.getJSONArray("clips").let { a -> List(a.length()) { i ->
             val c = a.getJSONObject(i)
@@ -66,8 +197,6 @@ object VideoStore {
         }
         VideoProject(clips, texts, enumOr(o.optString("ratio"), VideoRatio.Story), music, o.optBoolean("fill", true))
     }.getOrNull()
-
-    fun clear(context: Context) { file(context).delete() }
 
     private fun animJson(a: Animated) = JSONObject().put("base", a.base.toDouble())
         .put("keys", JSONArray(a.keys.map { JSONObject().put("t", it.timeMs).put("v", it.value.toDouble()).put("e", it.easing.name) }))

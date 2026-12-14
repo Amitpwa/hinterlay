@@ -60,11 +60,25 @@ sealed interface ExportUi {
  * and the preview picture. Preview frames come from the same [VideoRenderer] as the export, at a smaller
  * size, so text behind people, transitions and keyframes look exactly as they will in the file.
  */
-class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
+/** Builds the editor for a draft id from Library, or null for a new video. */
+fun videoEditorFactory(app: Application, draftId: String?) = object : androidx.lifecycle.ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T = VideoEditorViewModel(app, draftId) as T
+}
+
+class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewModel(app) {
     private val ctx get() = getApplication<Application>()
 
-    private val _project = MutableStateFlow(VideoStore.load(app)?.let { p -> p.copy(clips = p.clips.filter { canRead(it.uri) }) } ?: VideoProject())
+    /** The draft being edited: the one opened from Library, or a new one (saved once it has a clip). */
+    private val draftId = openDraft ?: VideoStore.newId()
+    /** True for a brand-new video (the screen opens the clip picker straight away). */
+    val isNew = openDraft == null
+    /** The project as last exported: closing right after an export doesn't turn it back into a draft. */
+    private var exported: VideoProject? = null
+
+    private val _project = MutableStateFlow(openDraft?.let { VideoStore.load(app, it) }?.let { p -> p.copy(clips = p.clips.filter { canRead(it.uri) }) } ?: VideoProject())
     val project: StateFlow<VideoProject> = _project.asStateFlow()
+    @Volatile private var saved: VideoProject? = _project.value
     private val undo = ArrayDeque<VideoProject>()
     private val redo = ArrayDeque<VideoProject>()
     private val _canUndo = MutableStateFlow(false); val canUndo = _canUndo.asStateFlow()
@@ -126,7 +140,19 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
     private fun afterHistory() { _canUndo.value = undo.isNotEmpty(); _canRedo.value = redo.isNotEmpty(); renderer?.sync(_project.value); syncProxies(); requestStill(); scheduleSave() }
 
     private var saveJob: Job? = null
-    private fun scheduleSave() { saveJob?.cancel(); saveJob = viewModelScope.launch(Dispatchers.IO) { delay(600); VideoStore.save(ctx, _project.value) } }
+    private fun scheduleSave() { saveJob?.cancel(); saveJob = viewModelScope.launch(Dispatchers.IO) { delay(600); saveDraft() } }
+
+    private var thumbAt = 0L
+    /** Saves the draft, and now and then its card picture (the current preview) for Library. */
+    private suspend fun saveDraft(withThumb: Boolean = false) {
+        val p = _project.value
+        if (p == exported) return
+        if (p != saved) { VideoStore.save(ctx, draftId, p); saved = p } // unchanged: keep its "edited" time
+        if (p.clips.isNotEmpty() && (withThumb || System.currentTimeMillis() - thumbAt > 4000)) {
+            thumbAt = System.currentTimeMillis()
+            renderLock.withLock { _frame.value?.takeIf { !it.isRecycled }?.let { VideoStore.saveThumb(ctx, draftId, it) } }
+        }
+    }
 
     fun select(s: Selection) { _selection.value = s }
 
@@ -375,17 +401,18 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
         val p = _project.value
         viewModelScope.launch(Dispatchers.Default) {
             val res = runCatching { VideoExport.export(ctx, p, quality) { _export.value = ExportUi.Running(it) } }.getOrNull()
-            _export.value = if (res != null) ExportUi.Done(res.file, res.savedToGallery) else ExportUi.Failed
+            // The finished video goes to Library and this draft leaves Drafts (it comes back if edited further).
+            val kept = res?.let { saveJob?.cancel(); VideoStore.addToLibrary(ctx, draftId, p, it.file) }
+            if (kept != null) exported = p
+            _export.value = if (res != null) ExportUi.Done(kept?.video ?: res.file, res.savedToGallery) else ExportUi.Failed
         }
     }
 
     fun dismissExport() { _export.value = ExportUi.Idle }
 
-    fun newProject() { pause(); edit { VideoProject(ratio = it.ratio) }; _selection.value = Selection.None; mixCache = null }
-
     override fun onCleared() {
         pause()
-        VideoStore.save(ctx, _project.value)
+        kotlinx.coroutines.runBlocking { saveDraft(withThumb = true) }
         renderer?.close(); buffers.forEach { it?.recycle() }
         proxies.close()
     }

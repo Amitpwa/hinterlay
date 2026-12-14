@@ -12,12 +12,17 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EmojiEmotions
@@ -52,6 +57,9 @@ import androidx.compose.ui.unit.dp
 import com.hinterlay.app.data.HistoryItem
 import com.hinterlay.app.data.HistoryStore
 import com.hinterlay.app.data.Referral
+import com.hinterlay.app.video.SavedVideo
+import com.hinterlay.app.video.VideoDraft
+import com.hinterlay.app.video.VideoStore
 import com.hinterlay.app.ui.safeStart
 import com.hinterlay.app.wallpaper.WallpaperStore
 import kotlinx.coroutines.Dispatchers
@@ -91,8 +99,17 @@ fun CreationsScreen(
     onOpen: (HistoryItem) -> Unit,
     onOpenStickers: () -> Unit,
     onPick: ((android.net.Uri) -> Unit)? = null,
+    onOpenDraft: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    // Videos: drafts (not exported yet) on top, exported ones mixed in with the photos below, newest first.
+    val drafts = remember { mutableStateListOf<VideoDraft>() }
+    val videos = remember { mutableStateListOf<SavedVideo>() }
+    LaunchedEffect(Unit) {
+        val (d, v) = withContext(Dispatchers.IO) { VideoStore.drafts(context) to VideoStore.library(context) }
+        drafts.clear(); drafts.addAll(d); videos.clear(); videos.addAll(v)
+    }
+    val entries = (items.map { LibEntry.Photo(it) } + videos.map { LibEntry.Video(it) }).sortedByDescending { it.time }
     val scope = rememberCoroutineScope()
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     var stickerTarget by remember { mutableStateOf<HistoryItem?>(null) }
@@ -146,7 +163,7 @@ fun CreationsScreen(
             )
         },
     ) { padding ->
-        if (items.isEmpty()) {
+        if (items.isEmpty() && videos.isEmpty() && drafts.isEmpty()) {
             val picker = androidx.activity.compose.rememberLauncherForActivityResult(
                 androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
             ) { uri -> if (uri != null) onPick?.invoke(uri) }
@@ -167,6 +184,31 @@ fun CreationsScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (drafts.isNotEmpty() && onOpenDraft != null) {
+                    item(key = "drafts", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        DraftsRow(drafts, onOpenDraft, onDelete = { d ->
+                            drafts.remove(d); scope.launch(Dispatchers.IO) { VideoStore.deleteDraft(context, d.id) }
+                        })
+                    }
+                    item(key = "creations-title", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Creations", style = MaterialTheme.typography.titleMedium)
+                            if (entries.isEmpty()) Text("Photos and videos you export appear here.", style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                val videoCell: @Composable androidx.compose.foundation.lazy.grid.LazyGridItemScope.(SavedVideo) -> Unit = { v ->
+                    VideoCard(v,
+                        curling = curling.contains(v.id),
+                        onCurled = { scope.launch(Dispatchers.IO) { VideoStore.deleteSaved(v) }; curling.remove(v.id); videos.remove(v) },
+                        onDelete = { if (!curling.contains(v.id)) curling.add(v.id) },
+                        onEditAgain = if (onOpenDraft != null) ({
+                            scope.launch { withContext(Dispatchers.IO) { VideoStore.draftFrom(context, v) }?.let(onOpenDraft) }
+                        }) else null,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
                 val cell: @Composable androidx.compose.foundation.lazy.grid.LazyGridItemScope.(HistoryItem) -> Unit = { item ->
                     var menu by remember { mutableStateOf(false) }
                     com.hinterlay.app.ui.components.PageCurlBox(
@@ -232,11 +274,14 @@ fun CreationsScreen(
                     }
                 }
                 // Your first creations come first; the themed ad sits after them as its own full-width card.
-                items(items.take(LIBRARY_AD_AFTER), key = { it.id }) { cell(it) }
-                item(key = "ad", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                val entry: @Composable androidx.compose.foundation.lazy.grid.LazyGridItemScope.(LibEntry) -> Unit = { e ->
+                    when (e) { is LibEntry.Photo -> cell(e.item); is LibEntry.Video -> videoCell(e.video) }
+                }
+                items(entries.take(LIBRARY_AD_AFTER), key = { it.key }) { entry(it) }
+                if (entries.isNotEmpty()) item(key = "ad", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     com.hinterlay.app.ads.NativeAdCard()
                 }
-                items(items.drop(LIBRARY_AD_AFTER), key = { it.id }) { cell(it) }
+                items(entries.drop(LIBRARY_AD_AFTER), key = { it.key }) { entry(it) }
             }
         }
     }
@@ -244,3 +289,99 @@ fun CreationsScreen(
 
 /** The themed ad card in Library comes after this many creations. */
 private const val LIBRARY_AD_AFTER = 4
+
+/** One card in the Library grid: a photo creation or an exported video. */
+private sealed class LibEntry(val key: String, val time: Long) {
+    class Photo(val item: HistoryItem) : LibEntry("p" + item.id, item.createdAt)
+    class Video(val video: SavedVideo) : LibEntry("v" + video.id, video.createdAt)
+}
+
+private fun clock(ms: Long): String { val s = (ms + 500) / 1000; return "%d:%02d".format(s / 60, s % 60) }
+
+@Composable
+private fun FileThumb(file: java.io.File, modifier: Modifier) {
+    var thumb by remember(file.path) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(file.path, file.lastModified()) { thumb = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.path)?.asImageBitmap() } }
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+    }
+}
+
+/** Videos still being made, newest first; tap one to carry on. */
+@Composable
+private fun DraftsRow(drafts: List<VideoDraft>, onOpen: (String) -> Unit, onDelete: (VideoDraft) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Drafts", style = MaterialTheme.typography.titleMedium)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(drafts.size, key = { drafts[it].id }) { i ->
+                val d = drafts[i]
+                var menu by remember { mutableStateOf(false) }
+                Column(Modifier.width(112.dp).clip(MaterialTheme.shapes.medium).clickable { onOpen(d.id) }) {
+                    Box {
+                        FileThumb(d.thumb, Modifier.fillMaxWidth().aspectRatio(9f / 14f).clip(MaterialTheme.shapes.medium))
+                        Text(clock(d.durationMs), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f), MaterialTheme.shapes.small).padding(horizontal = 5.dp, vertical = 1.dp))
+                        Box(Modifier.align(Alignment.TopEnd)) {
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Draft options", tint = androidx.compose.ui.graphics.Color.White) }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text("Delete draft") }, leadingIcon = { Icon(Icons.Outlined.Delete, null) }, onClick = { menu = false; onDelete(d) })
+                            }
+                        }
+                    }
+                    Text(
+                        android.text.format.DateUtils.getRelativeTimeSpanString(d.updatedAt, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString(),
+                        style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                        modifier = Modifier.padding(top = 6.dp, start = 2.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** An exported video: tap to play it, menu to share, edit again or delete. */
+@Composable
+private fun VideoCard(
+    v: SavedVideo, curling: Boolean, onCurled: () -> Unit, onDelete: () -> Unit, onEditAgain: (() -> Unit)?, modifier: Modifier,
+) {
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    com.hinterlay.app.ui.components.PageCurlBox(curling = curling, onCurled = onCurled, modifier = modifier) {
+        Card(border = com.hinterlay.app.ui.components.hairline(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            modifier = Modifier.clickable {
+                val uri = com.hinterlay.app.export.Exporter.contentUri(context, v.video)
+                context.safeStart(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4")
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            },
+        ) {
+            Box {
+                FileThumb(v.thumb, Modifier.fillMaxWidth().aspectRatio(0.8f))
+                Icon(Icons.Filled.PlayArrow, "Play", tint = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier.align(Alignment.Center).size(44.dp)
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f), androidx.compose.foundation.shape.CircleShape).padding(8.dp))
+                Text(clock(v.durationMs), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f), MaterialTheme.shapes.small).padding(horizontal = 5.dp, vertical = 1.dp))
+                Box(Modifier.align(Alignment.TopEnd)) {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Options", tint = androidx.compose.ui.graphics.Color.White) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Share") }, leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                            onClick = { menu = false; context.safeStart(com.hinterlay.app.export.Exporter.shareVideoIntent(context, v.video)) })
+                        if (onEditAgain != null) DropdownMenuItem(text = { Text("Edit again") }, leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                            onClick = { menu = false; onEditAgain() })
+                        DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Outlined.Delete, null) },
+                            onClick = { menu = false; onDelete() })
+                    }
+                }
+            }
+            Text(
+                DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(v.createdAt)),
+                style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                modifier = Modifier.padding(12.dp),
+            )
+        }
+    }
+}

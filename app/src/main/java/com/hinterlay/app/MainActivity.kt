@@ -162,6 +162,8 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
     var tab by rememberSaveable { mutableStateOf(Tab.Create) }
     var editingUri by rememberSaveable { mutableStateOf(initialUri) }
     val editor: EditorViewModel = viewModel()
+    // Which video draft the video editor opens (null = a new video).
+    var videoDraft by rememberSaveable { mutableStateOf<String?>(null) }
     val creations = rememberCreations(reloadKey = editingUri == null) // refresh after returning from the editor
     val fb = com.hinterlay.app.fx.rememberFeedback()
 
@@ -209,7 +211,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
             action == "inspire" -> { screen = Screen.Home; tab = Tab.Inspire }
             action == "wallpaper" -> { screen = Screen.Home; tab = Tab.Library }
             action == "stickers" -> screen = Screen.Stickers
-            action == "video" -> screen = Screen.Video
+            action == "video" -> { videoDraft = null; screen = Screen.Video } // always a new video
             action == "arvideo" && com.hinterlay.app.ui.ar.ArFeature.INCLUDED -> screen = Screen.ArVideo
             action == "clock" -> { editor.pendingClock = true; screen = Screen.Home; tab = Tab.Create; pickRequest = true }
             action == "support" -> screen = Screen.Support
@@ -254,7 +256,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { updateLater = true },
             title = { Text("Update ready") },
-            text = { Text("A new version of Hinterlay has downloaded. Restart now to use it — your creations stay safe.") },
+            text = { Text("A new version of Hinterlay has downloaded. Restart now to use it â€” your creations stay safe.") },
             confirmButton = { com.hinterlay.app.ui.components.PrimaryButton(text = "Restart", onClick = { com.hinterlay.app.update.UpdateManager.completeUpdate() }) },
             dismissButton = { com.hinterlay.app.ui.components.SubtleButton("Later", onClick = { updateLater = true }) },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -304,7 +306,9 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
         Screen.DepthClock -> DepthClockScreen(onBack = { screen = Screen.Home })
         Screen.ArVideo -> com.hinterlay.app.ui.ar.ArFeature.Screen(onBack = { screen = Screen.Home })
         Screen.Support -> SupportScreen(onBack = { screen = Screen.Home })
-        Screen.Video -> com.hinterlay.app.ui.video.VideoEditorScreen(onBack = { screen = Screen.Home })
+        Screen.Video -> androidx.compose.runtime.key(videoDraft) {
+            com.hinterlay.app.ui.video.VideoEditorScreen(draftId = videoDraft, onBack = { screen = Screen.Home })
+        }
         Screen.Stickers -> StickersScreen(
             onBack = { screen = Screen.Home },
             onOpenCreations = { screen = Screen.Home; tab = Tab.Library },
@@ -368,6 +372,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
                             creations, onBack = null, onOpen = openCreation,
                             onOpenStickers = { screen = Screen.Stickers },
                             onPick = { editingUri = it },
+                            onOpenDraft = { id -> videoDraft = id; screen = Screen.Video },
                         )
                         Tab.More -> MoreScreen(
                             consent = consent,

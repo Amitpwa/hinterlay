@@ -131,8 +131,21 @@ private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, SPEED, VOLUME,
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VideoEditorScreen(onBack: () -> Unit) {
-    val vm: VideoEditorViewModel = viewModel()
+fun VideoEditorScreen(draftId: String?, onBack: () -> Unit) {
+    // The editor lives only while this screen is shown: leaving it saves the draft and frees the preview,
+    // and the next visit (a new video, or another draft) starts clean.
+    val owner = remember { object : androidx.lifecycle.ViewModelStoreOwner { override val viewModelStore = androidx.lifecycle.ViewModelStore() } }
+    androidx.compose.runtime.DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+    val app = LocalContext.current.applicationContext as android.app.Application
+    val vm: VideoEditorViewModel = viewModel(viewModelStoreOwner = owner, factory = videoEditorFactory(app, draftId))
+    androidx.compose.runtime.CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides owner) {
+        VideoEditorContent(vm, onBack)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val project by vm.project.collectAsState()
     val playhead by vm.playhead.collectAsState()
@@ -158,6 +171,9 @@ fun VideoEditorScreen(onBack: () -> Unit) {
 
     val clipPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris: List<Uri> -> if (uris.isNotEmpty()) vm.addClips(uris) }
     val pickClips = { clipPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
+    // A new video starts by choosing its clips.
+    var askedForClips by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (vm.isNew && !askedForClips && project.clips.isEmpty()) { askedForClips = true; pickClips() } }
     val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.pickedMusic(uri, "Your song")
     }
