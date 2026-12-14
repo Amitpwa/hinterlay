@@ -1,0 +1,214 @@
+package com.hinterlay.app.video
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
+import android.graphics.RectF
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.util.Log
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.hinterlay.app.render.Compositor
+import java.io.Closeable
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Reads frames of one video file, scaled so the long side is at most [maxDim].
+ * Sequential reads (playback, export) decode in small batches with getFramesAtIndex, which is much
+ * faster than seeking for every frame; random reads (scrubbing) seek to the closest frame.
+ */
+class ClipFrames(context: Context, uri: Uri, private val maxDim: Int) : Closeable {
+    private val r = MediaMetadataRetriever().apply { setDataSource(context, uri) }
+    private val durationUs = (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 1L) * 1000
+    private val frameCount = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toIntOrNull() ?: 0
+    private val cache = LinkedHashMap<Int, Bitmap>()
+    private var lastIndex = -10
+
+    fun frameAt(sourceMs: Long): Bitmap? {
+        val us = (sourceMs * 1000).coerceIn(0, durationUs - 1)
+        if (frameCount <= 0) return seek(us)
+        val idx = ((us.toDouble() / durationUs) * frameCount).toInt().coerceIn(0, frameCount - 1)
+        cache[idx]?.let { lastIndex = idx; return it }
+        val sequential = idx in (lastIndex + 1)..(lastIndex + 6)
+        lastIndex = idx
+        if (!sequential) return seek(us)
+        val count = min(BATCH, frameCount - idx)
+        val frames = runCatching { r.getFramesAtIndex(idx, count) }.getOrNull() ?: return seek(us)
+        evict()
+        frames.forEachIndexed { i, f -> cache[idx + i] = scaled(f) }
+        return cache[idx]
+    }
+
+    private fun seek(us: Long): Bitmap? = runCatching {
+        val w0 = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: maxDim
+        val h0 = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: maxDim
+        val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+        val (w, h) = if (rot % 180 != 0) h0 to w0 else w0 to h0
+        val s = min(1f, maxDim.toFloat() / max(w, h))
+        r.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST, (w * s).toInt().coerceAtLeast(2), (h * s).toInt().coerceAtLeast(2))
+    }.getOrNull()
+
+    private fun scaled(b: Bitmap): Bitmap {
+        val s = maxDim.toFloat() / max(b.width, b.height)
+        if (s >= 1f) return b
+        return Bitmap.createScaledBitmap(b, (b.width * s).toInt().coerceAtLeast(2), (b.height * s).toInt().coerceAtLeast(2), true).also { if (it !== b) b.recycle() }
+    }
+
+    private fun evict() { while (cache.size > BATCH * 2) cache.remove(cache.keys.first())?.recycle() }
+
+    override fun close() { cache.values.forEach { it.recycle() }; cache.clear(); runCatching { r.release() } }
+
+    companion object { private const val BATCH = 6 }
+}
+
+/**
+ * Subject cut-out for video frames, using the same Play-services ML Kit subject segmentation as photos
+ * (people, pets, objects; no extra app size). Returns a soft mask, white where the subject is, at a
+ * small working size; the renderer scales it up. With [reuseFrames] > 0 (preview playback) the last mask
+ * is reused for that many frames to keep playback smooth; export computes every frame.
+ */
+class PeopleMask : Closeable {
+    private val segmenter = com.google.mlkit.vision.segmentation.subject.SubjectSegmentation.getClient(
+        // Same mode as the photo editor (foreground cut-out); its alpha is the mask. The confidence-mask
+        // mode fails on some Play-services versions ("Tensor should have 2, 3, or 4 dims").
+        com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions.Builder().enableForegroundBitmap().build(),
+    )
+    private var maskBmp: Bitmap? = null
+    private var pixels = IntArray(0)
+    private var sinceLast = Int.MAX_VALUE
+    var reuseFrames = 0
+
+    /** Blocks (call off the main thread). Null if nothing could be found. */
+    fun mask(frame: Bitmap): Bitmap? {
+        maskBmp?.let { if (sinceLast < reuseFrames) { sinceLast++; return it } }
+        return runCatching {
+            val s = WORK / max(frame.width, frame.height).toFloat()
+            val small = if (s < 1f) Bitmap.createScaledBitmap(frame, (frame.width * s).toInt().coerceAtLeast(2), (frame.height * s).toInt().coerceAtLeast(2), true) else frame
+            val res = Tasks.await(segmenter.process(InputImage.fromBitmap(small, 0)))
+            val w = small.width; val h = small.height
+            if (small !== frame) small.recycle()
+            val fg = res.foregroundBitmap ?: return@runCatching null
+            if (pixels.size != w * h) pixels = IntArray(w * h)
+            val scaledFg = if (fg.width != w || fg.height != h) Bitmap.createScaledBitmap(fg, w, h, true) else fg
+            scaledFg.getPixels(pixels, 0, w, 0, 0, w, h)
+            if (scaledFg !== fg) scaledFg.recycle()
+            fg.recycle()
+            for (i in pixels.indices) pixels[i] = (pixels[i] and 0xFF000000.toInt()) or 0x00FFFFFF // keep only alpha
+            val bmp = maskBmp?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { maskBmp?.recycle(); maskBmp = it }
+            bmp.setPixels(pixels, 0, w, 0, 0, w, h)
+            sinceLast = 0
+            bmp
+        }.onFailure { Log.w("PeopleMask", "segmentation failed: ${it.message}") }.getOrNull()
+    }
+
+    override fun close() { runCatching { segmenter.close() }; maskBmp?.recycle(); maskBmp = null }
+
+    private companion object { const val WORK = 384f }
+}
+
+/**
+ * Draws any moment of a [VideoProject] into a [width] x [height] canvas: the clip frame (cover or fit
+ * with soft blurred bars), the incoming transition, text behind people, the people on top, then text in
+ * front. The same renderer feeds the preview and the export, so what you see is what you get.
+ */
+class VideoRenderer(private val context: Context, val width: Int, val height: Int) : Closeable {
+    private val readers = HashMap<Long, ClipFrames>()
+    private val people = PeopleMask()
+
+    /** Preview playback: reuse the subject mask for a couple of frames (the cut-out is the slow part). */
+    var fastPreview: Boolean = false
+        set(v) { field = v; people.reuseFrames = if (v) 2 else 0 }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val frameBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val fromBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val toBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val subjectBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val dstIn = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+    private val maxDim = max(width, height)
+
+    private fun reader(clip: VideoClip): ClipFrames? = readers[clip.id] ?: runCatching { ClipFrames(context, clip.uri, maxDim) }.getOrNull()?.also { readers[clip.id] = it }
+
+    /** Drops readers of clips no longer in the project. */
+    fun sync(project: VideoProject) {
+        val ids = project.clips.map { it.id }.toSet()
+        readers.keys.filter { it !in ids }.forEach { readers.remove(it)?.close() }
+    }
+
+    /** Renders [project] at [timeMs] into [out] (must be [width] x [height]). Blocking; call off the main thread. */
+    fun render(project: VideoProject, timeMs: Long, out: Canvas) {
+        out.drawColor(Color.BLACK)
+        val at = project.clipAt(timeMs) ?: return drawTexts(project, timeMs, out, behind = null)
+        val (i, local) = at
+        val clip = project.clips[i]
+        drawClip(project, clip, clip.sourceTimeMs(local), toBmp)
+        val frame = Canvas(frameBmp)
+        if (i > 0 && clip.transition != Transition.NONE && local < clip.transitionMs) {
+            val prev = project.clips[i - 1]
+            drawClip(project, prev, prev.trimEndMs - 1, fromBmp)
+            TransitionPainter.draw(frame, fromBmp, toBmp, clip.transition, local / clip.transitionMs.toFloat())
+        } else frame.drawBitmap(toBmp, 0f, 0f, null)
+
+        val active = project.texts.mapNotNull { t -> t.layerAt(timeMs)?.let { t to it } }
+        out.drawBitmap(frameBmp, 0f, 0f, null)
+        val behind = active.filter { it.second.behindSubject }
+        if (behind.isNotEmpty()) {
+            behind.forEach { (_, layer) -> Compositor.drawLayer(out, layer, width, height) }
+            // People back on top of the text behind them.
+            people.mask(frameBmp)?.let { mask ->
+                val c = Canvas(subjectBmp)
+                c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                c.drawBitmap(frameBmp, 0f, 0f, null)
+                c.drawBitmap(mask, Rect(0, 0, mask.width, mask.height), RectF(0f, 0f, width.toFloat(), height.toFloat()), dstIn)
+                out.drawBitmap(subjectBmp, 0f, 0f, paint)
+            }
+        }
+        active.filter { !it.second.behindSubject }.forEach { (_, layer) -> Compositor.drawLayer(out, layer, width, height) }
+    }
+
+    private fun drawTexts(project: VideoProject, timeMs: Long, out: Canvas, behind: Boolean?) {
+        project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (behind == null || it.behindSubject == behind) Compositor.drawLayer(out, it, width, height) } }
+    }
+
+    /** One clip frame into [target], covering the frame or fitted on soft blurred bars. */
+    private fun drawClip(project: VideoProject, clip: VideoClip, sourceMs: Long, target: Bitmap) {
+        val c = Canvas(target)
+        c.drawColor(Color.BLACK)
+        val f = reader(clip)?.frameAt(sourceMs) ?: return
+        val w = width.toFloat(); val h = height.toFloat()
+        val cover = max(w / f.width, h / f.height)
+        if (project.fill) {
+            val dw = f.width * cover; val dh = f.height * cover
+            c.drawBitmap(f, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), paint)
+        } else {
+            // Blurred bars: a tiny copy stretched over the frame, dimmed, then the whole clip on top.
+            val tiny = Bitmap.createScaledBitmap(f, 12, (12f * f.height / f.width).toInt().coerceAtLeast(2), true)
+            val dw = tiny.width * (max(w / tiny.width, h / tiny.height)); val dh = tiny.height * (max(w / tiny.width, h / tiny.height))
+            c.drawBitmap(tiny, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), paint)
+            tiny.recycle()
+            c.drawColor(Color.argb(90, 0, 0, 0))
+            val fit = min(w / f.width, h / f.height)
+            val fw = f.width * fit; val fh = f.height * fit
+            c.drawBitmap(f, null, RectF((w - fw) / 2, (h - fh) / 2, (w + fw) / 2, (h + fh) / 2), paint)
+        }
+    }
+
+    override fun close() {
+        readers.values.forEach { it.close() }; readers.clear(); people.close()
+        frameBmp.recycle(); fromBmp.recycle(); toBmp.recycle(); subjectBmp.recycle()
+    }
+
+    companion object {
+        /** Output size for a ratio with the given short side (even numbers for the encoder). */
+        fun sizeFor(ratio: VideoRatio, shortSide: Int): Pair<Int, Int> {
+            val (w, h) = if (ratio.w <= ratio.h) shortSide to shortSide * ratio.h / ratio.w else shortSide * ratio.w / ratio.h to shortSide
+            return (w and 1.inv()) to (h and 1.inv())
+        }
+    }
+}

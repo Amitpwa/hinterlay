@@ -192,7 +192,7 @@ object HistoryStore {
         item.dir.deleteRecursively()
     }
 
-    private fun layersToJson(layers: List<TextLayer>) = JSONArray().also { arr ->
+    internal fun layersToJson(layers: List<TextLayer>) = JSONArray().also { arr ->
         layers.forEach { l ->
             arr.put(
                 JSONObject()
@@ -211,7 +211,7 @@ object HistoryStore {
     private inline fun <reified E : Enum<E>> JSONObject.enum(key: String, default: E): E =
         runCatching { enumValueOf<E>(getString(key)) }.getOrDefault(default)
 
-    private fun layerFromJson(o: JSONObject, id: Long) = TextLayer(
+    internal fun layerFromJson(o: JSONObject, id: Long) = TextLayer(
         id = id,
         text = o.getString("text"),
         font = o.enum("font", FontChoice.SANS),

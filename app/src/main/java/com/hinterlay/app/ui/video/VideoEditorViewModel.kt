@@ -1,0 +1,338 @@
+package com.hinterlay.app.ui.video
+
+import android.app.Application
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.net.Uri
+import android.os.SystemClock
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.hinterlay.app.audio.Music
+import com.hinterlay.app.editor.DEFAULT_TEXT
+import com.hinterlay.app.editor.TextLayer
+import com.hinterlay.app.video.AudioMix
+import com.hinterlay.app.video.Easing
+import com.hinterlay.app.video.PathShape
+import com.hinterlay.app.video.TextAnim
+import com.hinterlay.app.video.Transition
+import com.hinterlay.app.video.VideoClip
+import com.hinterlay.app.video.VideoExport
+import com.hinterlay.app.video.VideoMusic
+import com.hinterlay.app.video.VideoProbe
+import com.hinterlay.app.video.VideoProject
+import com.hinterlay.app.video.VideoRatio
+import com.hinterlay.app.video.VideoRenderer
+import com.hinterlay.app.video.VideoStore
+import com.hinterlay.app.video.VideoText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** What is selected on the timeline. */
+sealed interface Selection {
+    data object None : Selection
+    data class Clip(val id: Long) : Selection
+    data class Text(val id: Long) : Selection
+}
+
+sealed interface ExportUi {
+    data object Idle : ExportUi
+    data class Running(val progress: Float) : ExportUi
+    data class Done(val file: java.io.File, val saved: Boolean) : ExportUi
+    data object Failed : ExportUi
+}
+
+/**
+ * All state of the video editor: the project (with undo / redo and autosave), the playhead, playback
+ * and the preview picture. Preview frames come from the same [VideoRenderer] as the export, at a smaller
+ * size, so text behind people, transitions and keyframes look exactly as they will in the file.
+ */
+class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
+    private val ctx get() = getApplication<Application>()
+
+    private val _project = MutableStateFlow(VideoStore.load(app)?.let { p -> p.copy(clips = p.clips.filter { canRead(it.uri) }) } ?: VideoProject())
+    val project: StateFlow<VideoProject> = _project.asStateFlow()
+    private val undo = ArrayDeque<VideoProject>()
+    private val redo = ArrayDeque<VideoProject>()
+    private val _canUndo = MutableStateFlow(false); val canUndo = _canUndo.asStateFlow()
+    private val _canRedo = MutableStateFlow(false); val canRedo = _canRedo.asStateFlow()
+
+    private val _playhead = MutableStateFlow(0L); val playhead = _playhead.asStateFlow()
+    private val _playing = MutableStateFlow(false); val playing = _playing.asStateFlow()
+    private val _selection = MutableStateFlow<Selection>(Selection.None); val selection = _selection.asStateFlow()
+    private val _frame = MutableStateFlow<Bitmap?>(null); val frame = _frame.asStateFlow()
+    private val _frameVersion = MutableStateFlow(0); val frameVersion = _frameVersion.asStateFlow()
+    private val _export = MutableStateFlow<ExportUi>(ExportUi.Idle); val export = _export.asStateFlow()
+    private val _busy = MutableStateFlow<String?>(null); val busy = _busy.asStateFlow()
+
+    private var renderer: VideoRenderer? = null
+    private val renderLock = Mutex()
+    private var stillJob: Job? = null
+    private var playJob: Job? = null
+    private var audio: AudioTrack? = null
+    private var mixCache: Pair<VideoProject, ShortArray?>? = null
+    private var buffers = arrayOfNulls<Bitmap>(2)
+    private var bufIndex = 0
+
+    init { requestStill() }
+
+    private fun canRead(uri: Uri) = runCatching { ctx.contentResolver.openFileDescriptor(uri, "r")?.close(); true }.getOrDefault(false)
+
+    // ---- Editing -----------------------------------------------------------------------------------------
+
+    /** Applies an edit. [record] = false for live drags (one undo step is recorded when the drag starts). */
+    fun edit(record: Boolean = true, change: (VideoProject) -> VideoProject) {
+        val before = _project.value
+        val after = change(before)
+        if (after == before) return
+        if (record) { undo.addLast(before); if (undo.size > 60) undo.removeFirst(); redo.clear() }
+        _project.value = after.copy(texts = after.texts.sortedBy { it.startMs })
+        _playhead.value = _playhead.value.coerceIn(0, (after.durationMs - 1).coerceAtLeast(0))
+        _canUndo.value = undo.isNotEmpty(); _canRedo.value = redo.isNotEmpty()
+        renderer?.sync(after)
+        requestStill()
+        scheduleSave()
+    }
+
+    /** Call when a drag starts so the whole drag is one undo step. */
+    fun beginGesture() { undo.addLast(_project.value); if (undo.size > 60) undo.removeFirst(); redo.clear(); _canUndo.value = true; _canRedo.value = false }
+
+    fun undo() { val p = undo.removeLastOrNull() ?: return; redo.addLast(_project.value); _project.value = p; afterHistory() }
+    fun redo() { val p = redo.removeLastOrNull() ?: return; undo.addLast(_project.value); _project.value = p; afterHistory() }
+    private fun afterHistory() { _canUndo.value = undo.isNotEmpty(); _canRedo.value = redo.isNotEmpty(); renderer?.sync(_project.value); requestStill(); scheduleSave() }
+
+    private var saveJob: Job? = null
+    private fun scheduleSave() { saveJob?.cancel(); saveJob = viewModelScope.launch(Dispatchers.IO) { delay(600); VideoStore.save(ctx, _project.value) } }
+
+    fun select(s: Selection) { _selection.value = s }
+
+    fun addClips(uris: List<Uri>) {
+        viewModelScope.launch {
+            _busy.value = "Adding clips…"
+            val clips = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    val d = VideoProbe.duration(ctx, uri)
+                    if (d <= 0) null else VideoClip(newId(), uri, d)
+                }
+            }
+            _busy.value = null
+            if (clips.isEmpty()) return@launch
+            val firstNew = _project.value.durationMs
+            edit { p -> p.copy(clips = p.clips + clips) }
+            if (_project.value.clips.size == clips.size) seek(0) else seek(firstNew)
+        }
+    }
+
+    fun clip(id: Long) = _project.value.clips.firstOrNull { it.id == id }
+    fun text(id: Long) = _project.value.texts.firstOrNull { it.id == id }
+
+    fun updateClip(id: Long, record: Boolean = true, f: (VideoClip) -> VideoClip) = edit(record) { p -> p.copy(clips = p.clips.map { if (it.id == id) f(it) else it }) }
+    fun updateText(id: Long, record: Boolean = true, f: (VideoText) -> VideoText) = edit(record) { p -> p.copy(texts = p.texts.map { if (it.id == id) f(it) else it }) }
+
+    fun deleteSelected() {
+        when (val s = _selection.value) {
+            is Selection.Clip -> edit { p -> p.copy(clips = p.clips.filterNot { it.id == s.id }) }
+            is Selection.Text -> edit { p -> p.copy(texts = p.texts.filterNot { it.id == s.id }) }
+            Selection.None -> return
+        }
+        _selection.value = Selection.None
+    }
+
+    fun duplicateSelected() {
+        when (val s = _selection.value) {
+            is Selection.Clip -> edit { p -> val i = p.clips.indexOfFirst { it.id == s.id }; if (i < 0) p else p.copy(clips = p.clips.toMutableList().apply { add(i + 1, p.clips[i].copy(id = newId())) }) }
+            is Selection.Text -> { val t = text(s.id) ?: return; val id = newId(); edit { p -> p.copy(texts = p.texts + t.copy(id = id, style = t.style.copy(id = id, y = (t.style.y + 0.08f).coerceAtMost(0.9f)), position = t.position.copy(baseY = (t.position.baseY + 0.08f).coerceAtMost(0.9f)))) }; _selection.value = Selection.Text(id) }
+            Selection.None -> Unit
+        }
+    }
+
+    /** Splits the clip under the playhead in two. */
+    fun splitAtPlayhead() {
+        val p = _project.value
+        val (i, local) = p.clipAt(_playhead.value) ?: return
+        val c = p.clips[i]
+        val cut = c.sourceTimeMs(local)
+        if (cut - c.trimStartMs < 200 || c.trimEndMs - cut < 200) return
+        val second = c.copy(id = newId(), trimStartMs = cut, transition = Transition.NONE)
+        edit { it.copy(clips = it.clips.toMutableList().apply { set(i, c.copy(trimEndMs = cut)); add(i + 1, second) }) }
+        _selection.value = Selection.Clip(second.id)
+    }
+
+    fun moveClip(id: Long, by: Int) = edit { p ->
+        val i = p.clips.indexOfFirst { it.id == id }; val j = (i + by).coerceIn(0, p.clips.lastIndex)
+        if (i < 0 || i == j) p else p.copy(clips = p.clips.toMutableList().apply { add(j, removeAt(i)) })
+    }
+
+    fun addText() {
+        val p = _project.value
+        val id = newId()
+        val start = _playhead.value.coerceAtMost((p.durationMs - 500).coerceAtLeast(0))
+        val style = TextLayer(id = id, text = DEFAULT_TEXT, sizeRel = 0.2f, y = 0.3f, behindSubject = true)
+        val t = VideoText(id, style, start, (start + 3000).coerceAtMost(p.durationMs.coerceAtLeast(start + 1000)))
+        edit { it.copy(texts = it.texts + t) }
+        _selection.value = Selection.Text(id)
+    }
+
+    fun setRatio(r: VideoRatio) { edit { it.copy(ratio = r) }; rebuildRenderer() }
+    fun setFill(fill: Boolean) = edit { it.copy(fill = fill) }
+    fun setMusic(m: VideoMusic?) { edit { it.copy(music = m) }; mixCache = null }
+    fun builtInMusic(track: Music.Track) = setMusic(VideoMusic(null, track, track.label))
+    fun pickedMusic(uri: Uri, name: String) { runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; setMusic(VideoMusic(uri, null, name)) }
+
+    // ---- Keyframes (all at the playhead) -----------------------------------------------------------------
+
+    /** The ◆ button: removes keyframes at the playhead if there are any, otherwise keys every property. */
+    fun toggleKeyframe(id: Long) {
+        val t = text(id) ?: return
+        val at = _playhead.value.coerceIn(t.startMs, t.endMs - 1)
+        val hasKey = t.keyTimes.any { kotlin.math.abs(it - at) <= com.hinterlay.app.video.KEY_SNAP_MS }
+        updateText(id) { v ->
+            if (hasKey) v.copy(position = v.position.removeKey(at), scale = v.scale.removeKey(at), rotation = v.rotation.removeKey(at), opacity = v.opacity.removeKey(at), bend = v.bend.removeKey(at), spacing = v.spacing.removeKey(at))
+            else v.copy(position = v.position.addKey(at), scale = v.scale.addKey(at), rotation = v.rotation.addKey(at), opacity = v.opacity.addKey(at), bend = v.bend.addKey(at), spacing = v.spacing.addKey(at))
+        }
+    }
+
+    fun setEasingAtPlayhead(id: Long, e: Easing) {
+        val at = _playhead.value
+        updateText(id) { v -> v.copy(position = v.position.setEasing(at, e), scale = v.scale.setEasing(at, e), rotation = v.rotation.setEasing(at, e), opacity = v.opacity.setEasing(at, e), bend = v.bend.setEasing(at, e), spacing = v.spacing.setEasing(at, e)) }
+    }
+
+    fun setPath(id: Long, shape: PathShape) = updateText(id) { it.copy(position = it.position.copy(path = shape)) }
+
+    /** Moves the text on the preview. With keyframes this edits/creates the key at the playhead (auto-key). */
+    fun moveText(id: Long, x: Float, y: Float, record: Boolean) = updateText(id, record) { v -> v.copy(position = v.position.set(_playhead.value, x.coerceIn(-0.2f, 1.2f), y.coerceIn(-0.2f, 1.2f), v.hasKeys)) }
+    fun scaleText(id: Long, s: Float, record: Boolean) = updateText(id, record) { v -> v.copy(scale = v.scale.set(_playhead.value, s.coerceIn(0.1f, 6f), v.hasKeys)) }
+    fun rotateText(id: Long, deg: Float, record: Boolean) = updateText(id, record) { v -> v.copy(rotation = v.rotation.set(_playhead.value, deg, v.hasKeys)) }
+    fun opacityText(id: Long, a: Float, record: Boolean) = updateText(id, record) { v -> v.copy(opacity = v.opacity.set(_playhead.value, a.coerceIn(0f, 1f), v.hasKeys)) }
+    fun bendText(id: Long, b: Float, record: Boolean) = updateText(id, record) { v -> v.copy(bend = v.bend.set(_playhead.value, b.coerceIn(-1f, 1f), v.hasKeys)) }
+    fun spacingText(id: Long, s: Float, record: Boolean) = updateText(id, record) { v -> v.copy(spacing = v.spacing.set(_playhead.value, s.coerceIn(-0.1f, 0.8f), v.hasKeys)) }
+    fun setAnims(id: Long, enter: TextAnim? = null, exit: TextAnim? = null) = updateText(id) { it.copy(enter = enter ?: it.enter, exit = exit ?: it.exit) }
+
+    // ---- Playback & preview --------------------------------------------------------------------------
+
+    fun seek(timeMs: Long) {
+        if (_playing.value) pause()
+        _playhead.value = timeMs.coerceIn(0, (_project.value.durationMs - 1).coerceAtLeast(0))
+        requestStill()
+    }
+
+    private fun previewSize(): Pair<Int, Int> = VideoRenderer.sizeFor(_project.value.ratio, PREVIEW_SHORT)
+
+    private fun rebuildRenderer() {
+        // Old buffers may still be on screen: drop them and let GC take them, never recycle.
+        viewModelScope.launch(Dispatchers.Default) { renderLock.withLock { renderer?.close(); renderer = null; buffers = arrayOfNulls(2) } }
+        requestStill()
+    }
+
+    private fun ensureRenderer(): VideoRenderer {
+        val (w, h) = previewSize()
+        renderer?.takeIf { it.width == w && it.height == h }?.let { return it }
+        renderer?.close()
+        return VideoRenderer(ctx, w, h).also { renderer = it; buffers = arrayOfNulls(2) }
+    }
+
+    private fun renderInto(project: VideoProject, t: Long) {
+        val r = ensureRenderer()
+        val b = buffers[bufIndex]?.takeIf { it.width == r.width && it.height == r.height } ?: Bitmap.createBitmap(r.width, r.height, Bitmap.Config.ARGB_8888).also { buffers[bufIndex] = it }
+        r.render(project, t, Canvas(b))
+        _frame.value = b
+        _frameVersion.value++
+        bufIndex = 1 - bufIndex // draw the next frame into the other buffer while this one is on screen
+    }
+
+    fun requestStill() {
+        if (_playing.value) return
+        stillJob?.cancel()
+        stillJob = viewModelScope.launch(Dispatchers.Default) {
+            delay(16) // coalesce bursts of edits
+            renderLock.withLock { if (isActive) renderInto(_project.value, _playhead.value) }
+        }
+    }
+
+    fun togglePlay() = if (_playing.value) pause() else play()
+
+    fun play() {
+        val p = _project.value
+        if (p.clips.isEmpty()) return
+        if (_playhead.value >= p.durationMs - 50) _playhead.value = 0
+        _playing.value = true
+        stillJob?.cancel()
+        playJob = viewModelScope.launch(Dispatchers.Default) {
+            val startT = _playhead.value
+            startAudio(p, startT)
+            val wall = SystemClock.elapsedRealtime()
+            renderLock.withLock { ensureRenderer().fastPreview = true }
+            while (isActive && _playing.value) {
+                val t = startT + (SystemClock.elapsedRealtime() - wall)
+                if (t >= p.durationMs) { _playhead.value = (p.durationMs - 1).coerceAtLeast(0); break }
+                _playhead.value = t
+                renderLock.withLock { renderInto(_project.value, t) } // frames drop automatically when rendering is slow
+            }
+            stopAudio()
+            renderLock.withLock { renderer?.fastPreview = false }
+            _playing.value = false
+            requestStill()
+        }
+    }
+
+    fun pause() { _playing.value = false; playJob?.cancel(); playJob = null; stopAudio(); requestStill() }
+
+    private suspend fun startAudio(p: VideoProject, fromMs: Long) {
+        val mix = mixCache?.takeIf { it.first.clips == p.clips && it.first.music == p.music }?.second
+            ?: withContext(Dispatchers.IO) { AudioMix.mix(ctx, p) }.also { mixCache = p to it }
+        mix ?: return
+        val start = ((fromMs * Music.RATE / 1000).toInt() * Music.CHANNELS).coerceIn(0, mix.size)
+        if (start >= mix.size) return
+        val data = mix.copyOfRange(start, mix.size)
+        audio = runCatching {
+            AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(Music.RATE).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(data.size * 2).build()
+                .also { it.write(data, 0, data.size); it.play() }
+        }.getOrNull()
+    }
+
+    private fun stopAudio() { audio?.let { runCatching { it.stop(); it.release() } }; audio = null }
+
+    // ---- Export -----------------------------------------------------------------------------------------
+
+    fun exportVideo(quality: VideoExport.Quality) {
+        if (_export.value is ExportUi.Running) return
+        pause()
+        _export.value = ExportUi.Running(0f)
+        val p = _project.value
+        viewModelScope.launch(Dispatchers.Default) {
+            val res = runCatching { VideoExport.export(ctx, p, quality) { _export.value = ExportUi.Running(it) } }.getOrNull()
+            _export.value = if (res != null) ExportUi.Done(res.file, res.savedToGallery) else ExportUi.Failed
+        }
+    }
+
+    fun dismissExport() { _export.value = ExportUi.Idle }
+
+    fun newProject() { pause(); edit { VideoProject(ratio = it.ratio) }; _selection.value = Selection.None; mixCache = null }
+
+    override fun onCleared() {
+        pause()
+        VideoStore.save(ctx, _project.value)
+        renderer?.close(); buffers.forEach { it?.recycle() }
+    }
+
+    private var lastId = System.currentTimeMillis()
+    private fun newId(): Long { lastId = maxOf(lastId + 1, System.currentTimeMillis()); return lastId }
+
+    companion object { const val PREVIEW_SHORT = 480 }
+}
