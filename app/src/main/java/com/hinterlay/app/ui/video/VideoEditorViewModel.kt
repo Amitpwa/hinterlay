@@ -237,24 +237,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     fun addPicture(uri: Uri?, file: java.io.File?, cutOut: Boolean, label: String) {
         viewModelScope.launch {
             _busy.value = if (cutOut) "Cutting out the subject…" else "Adding…"
-            val saved = withContext(Dispatchers.Default) {
-                runCatching {
-                    val src = when {
-                        file != null -> android.graphics.BitmapFactory.decodeFile(file.path)
-                        uri != null -> com.hinterlay.app.render.ImageLoader.decode(ctx, uri).let { b ->
-                            val k = 1600f / maxOf(b.width, b.height)
-                            if (k < 1f) Bitmap.createScaledBitmap(b, (b.width * k).toInt(), (b.height * k).toInt(), true) else b
-                        }
-                        else -> null
-                    } ?: return@runCatching null
-                    val img = if (cutOut) com.hinterlay.app.render.SubjectDetector().let { d ->
-                        try { d.extract(src) {} ?: src } finally { d.close() }
-                    }.let { trimTransparent(it) } else src
-                    val out = java.io.File(java.io.File(ctx.filesDir, "video/media").apply { mkdirs() }, "${newId()}.png")
-                    out.outputStream().use { img.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    out to img.height.toFloat() / img.width
-                }.getOrNull()
-            }
+            val saved = withContext(Dispatchers.Default) { com.hinterlay.app.render.PictureImport.prepare(ctx, uri, file, cutOut, "video/media") }
             _busy.value = null
             val (f, aspect) = saved ?: return@launch
             val p = _project.value
@@ -266,16 +249,6 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
             edit { it.copy(texts = it.texts + t) }
             _selection.value = Selection.Text(id)
         }
-    }
-
-    /** Crops a cut-out to its visible part, so the layer's box hugs the subject. */
-    private fun trimTransparent(b: Bitmap): Bitmap {
-        val w = b.width; val h = b.height
-        val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h)
-        var l = w; var t = h; var r = -1; var btm = -1
-        for (y in 0 until h) for (x in 0 until w) if ((px[y * w + x] ushr 24) > 16) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > btm) btm = y }
-        if (r < l || btm < t) return b
-        return Bitmap.createBitmap(b, l, t, r - l + 1, btm - t + 1)
     }
 
     // ---- Reverse ------------------------------------------------------------------------------------------

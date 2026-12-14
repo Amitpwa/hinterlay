@@ -67,6 +67,11 @@ import com.hinterlay.app.ui.theme.pressScale
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Palette
@@ -175,6 +180,9 @@ private enum class Tool(val label: String, val icon: ImageVector) {
     STAMP("Stamp", Icons.Outlined.AutoAwesome),
 }
 
+/** Text-only tabs: with a picture selected they show the picture's own controls instead. */
+private val PictureTools = setOf(Tool.TEXT, Tool.FONT, Tool.STYLE, Tool.COLOR, Tool.EFFECTS)
+
 private val Swatches = listOf(
     0xFFFFFFFF, 0xFF000000, 0xFF242424, 0xFF0F6CBD, 0xFF479EF5, 0xFF00B7C3,
     0xFF13A10E, 0xFFFFC83D, 0xFFF7630C, 0xFFC50F1F, 0xFFE3008C, 0xFF8764B8,
@@ -187,6 +195,13 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
     val ui by vm.state.collectAsStateWithLifecycle()
     val export by vm.export.collectAsStateWithLifecycle()
     val exportVisible by vm.exportVisible.collectAsStateWithLifecycle()
+    // Pictures and stickers: picked from the gallery, whole or cut out on the phone, or from My stickers.
+    var showPictureSheet by remember { mutableStateOf(false) }
+    var showStickerSheet by remember { mutableStateOf(false) }
+    var pictureCutOut by remember { mutableStateOf(true) }
+    val picturePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.addPicture(uri, null, pictureCutOut, if (pictureCutOut) "Sticker" else "Picture")
+    }
 
     var tool by rememberSaveable { mutableStateOf(Tool.TEXT) }
     var showExportSheet by rememberSaveable { mutableStateOf(false) }
@@ -558,7 +573,14 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                 onSelect = vm::select,
                 onAdd = { vm.addLayer(); tool = Tool.TEXT },
                 onStamp = { text -> vm.addStamp(text); tool = Tool.TEXT },
+                onPicture = { fb.select(); showPictureSheet = true },
             )
+            ui.pictureBusy?.let { busy ->
+                Text(
+                    busy, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                )
+            }
 
             val selected = ui.selected
             val clockCfg = ui.clock
@@ -618,10 +640,11 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                             tool == Tool.ADJUST -> AdjustPanel(ui.adjust, vm::setAdjust)
                             tool == Tool.STAMP -> StampPanel(onStamp = { text, big -> vm.addStamp(text, big); tool = Tool.TEXT })
                             selected == null -> Text(
-                                "Tap a text on the photo to edit it, or add a new one. With nothing selected, pinch to zoom the photo and drag to pan (double-tap to reset).",
+                                "Tap a text or picture on the photo to edit it, or add a new one. With nothing selected, pinch to zoom the photo and drag to pan (double-tap to reset).",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            selected.isImage && tool in PictureTools -> PicturePanel(selected, vm::updateSelected)
                             else -> when (tool) {
                                 Tool.TEXT -> TextPanel(selected, vm::updateSelected, ui.suggestions)
                                 Tool.FONT -> FontPanel(selected, vm::updateSelected)
@@ -646,6 +669,19 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                 }
             }
             }
+        }
+    }
+
+    if (showPictureSheet) {
+        PictureSheet(
+            onDismiss = { showPictureSheet = false },
+            onPick = { cut -> showPictureSheet = false; pictureCutOut = cut; picturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onStickers = { showPictureSheet = false; showStickerSheet = true },
+        )
+    }
+    if (showStickerSheet) {
+        com.hinterlay.app.ui.video.StickerSheet(onDismiss = { showStickerSheet = false }) { f ->
+            showStickerSheet = false; vm.addPicture(null, f, false, "Sticker"); tool = Tool.LAYER
         }
     }
 
@@ -1117,6 +1153,7 @@ private fun LayerStrip(
     onSelect: (Long) -> Unit,
     onAdd: () -> Unit,
     onStamp: (String) -> Unit,
+    onPicture: () -> Unit,
 ) {
     val stamps = rememberStampActions(onStamp)
     LazyRow(
@@ -1130,6 +1167,14 @@ private fun LayerStrip(
                 onClick = onAdd,
                 enabled = enabled,
                 icon = Icons.Filled.Add,
+            )
+        }
+        item {
+            com.hinterlay.app.ui.components.TonalButton(
+                "Picture",
+                onClick = onPicture,
+                enabled = enabled,
+                icon = Icons.Outlined.Image,
             )
         }
         // One-tap capsules: today's day, date and your place. Action chips, so never "selected".
@@ -1148,7 +1193,7 @@ private fun LayerStrip(
                 },
                 leadingIcon = {
                     Icon(
-                        if (layer.behindSubject) Icons.Outlined.Layers else Icons.Outlined.TextFields,
+                        if (layer.isImage) Icons.Outlined.Image else if (layer.behindSubject) Icons.Outlined.Layers else Icons.Outlined.TextFields,
                         contentDescription = if (layer.behindSubject) "Behind subject" else "In front",
                         modifier = Modifier.size(16.dp),
                     )
@@ -1402,7 +1447,8 @@ private val CurvePresets = listOf(
 @Composable
 private fun PerspectivePanel(layer: TextLayer, onChange: Edit) {
     // Curve and perspective are two ways of shaping the same text, so turning one on turns the other off.
-    SwitchRow(
+    // A picture can't follow a curve, so it only gets the perspective warp.
+    if (!layer.isImage) SwitchRow(
         "Curved text", layer.curve != null,
         { on ->
             if (on) com.hinterlay.app.cloud.Track.event("curve_used")
@@ -1593,7 +1639,7 @@ private fun LayerPanel(layer: TextLayer, subjectFound: Boolean, vm: EditorViewMo
         title = "Behind subject",
         checked = layer.behindSubject && subjectFound,
         onCheckedChange = { on -> vm.updateSelected { it.copy(behindSubject = on) } },
-        subtitle = if (subjectFound) "Text tucks behind the detected subject" else "No subject was detected in this photo",
+        subtitle = if (subjectFound) (if (layer.isImage) "The picture tucks behind the detected subject" else "Text tucks behind the detected subject") else "No subject was detected in this photo",
         enabled = subjectFound,
     )
     SwitchRow("Visible", layer.visible, { on -> vm.updateSelected { it.copy(visible = on) } })
@@ -1848,4 +1894,45 @@ private fun FullScreenExportAd(ad: com.google.android.gms.ads.nativead.NativeAd,
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------
+// Pictures and stickers
+// ---------------------------------------------------------------------------------------
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PictureSheet(onDismiss: () -> Unit, onPick: (cutOut: Boolean) -> Unit, onStickers: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Add a picture", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Pictures and stickers sit behind the subject like text does. Move, pinch and turn them on the photo.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton("Cut-out sticker", { onPick(true) }, icon = Icons.Outlined.ContentCut)
+                SecondaryButton("Whole picture", { onPick(false) }, icon = Icons.Outlined.Image)
+            }
+            SecondaryButton("My stickers", onStickers, icon = Icons.Outlined.EmojiEmotions)
+        }
+    }
+}
+
+/** Size, turn and fade for a picture layer (it has no font, colour or text effects). */
+@Composable
+private fun PicturePanel(layer: TextLayer, onChange: Edit) {
+    LabeledSlider("Size", layer.sizeRel, 0.05f..0.98f, "${(layer.sizeRel * 100).roundToInt()}") { v ->
+        onChange { it.copy(sizeRel = v) }
+    }
+    LabeledSlider("Rotation", layer.rotation, -180f..180f, "${layer.rotation.roundToInt()}°") { v ->
+        onChange { it.copy(rotation = v) }
+    }
+    LabeledSlider("Opacity", layer.opacity, 0.1f..1f, "${(layer.opacity * 100).roundToInt()}%") { v ->
+        onChange { it.copy(opacity = v) }
+    }
+    Text(
+        "Shape bends it onto a wall or floor, Erase rubs parts out, Layer puts it in front of or behind the subject.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

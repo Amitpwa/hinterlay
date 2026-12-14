@@ -670,7 +670,7 @@ private fun RecordingBar(vm: VideoEditorViewModel) {
 /** The stickers the user already made in Hinterlay (WhatsApp pack). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StickerSheet(onDismiss: () -> Unit, onPick: (java.io.File) -> Unit) {
+internal fun StickerSheet(onDismiss: () -> Unit, onPick: (java.io.File) -> Unit) {
     val context = LocalContext.current
     val files = remember { com.hinterlay.app.sticker.StickerStore.list(context) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {

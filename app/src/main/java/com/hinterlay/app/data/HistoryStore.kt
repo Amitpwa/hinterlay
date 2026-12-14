@@ -204,6 +204,7 @@ object HistoryStore {
                     .put("strokeColor", l.strokeColor).put("shadow", l.shadow).put("shadowStrength", l.shadowStrength.toDouble()).put("shadowColor", l.shadowColor).put("bubble", l.bubble)
                     .put("material", l.material.name).put("materialLight", l.materialLight.toDouble())
                     .put("behindSubject", l.behindSubject).put("visible", l.visible)
+                    .put("image", l.image ?: JSONObject.NULL).put("imageAspect", l.imageAspect.toDouble())
             )
         }
     }
@@ -238,5 +239,7 @@ object HistoryStore {
         curve = o.optJSONArray("curve")?.let { a -> if (a.length() == 8) List(8) { a.getDouble(it).toFloat() } else null },
         behindSubject = o.optBoolean("behindSubject", true),
         visible = o.optBoolean("visible", true),
+        image = o.optString("image").takeIf { it.isNotEmpty() && it != "null" && java.io.File(it).exists() },
+        imageAspect = o.optDouble("imageAspect", 1.0).toFloat(),
     )
 }

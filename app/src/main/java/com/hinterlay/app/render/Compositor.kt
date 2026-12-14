@@ -77,6 +77,11 @@ object Compositor {
     )
 
     fun measure(layer: TextLayer, imageWidth: Int): Measured? {
+        // A picture layer: its box is simply the picture's size, so selection, hit tests and corners work as for text.
+        if (layer.image != null) {
+            val w = max(1f, layer.sizeRel * imageWidth)
+            return Measured(emptyLayout, null, w, w * layer.imageAspect)
+        }
         if (layer.text.isBlank()) return null
         // A 3D material is shaded from the plain letter shapes, so colour, outline, shadow and bubble are left out here.
         val isMat = layer.material != TextMaterial.NONE
@@ -325,6 +330,7 @@ object Compositor {
     }
 
     private fun drawLayerContent(canvas: Canvas, layer: TextLayer, imageWidth: Int, imageHeight: Int) {
+        if (layer.image != null) return drawPicture(canvas, layer, imageWidth, imageHeight)
         val m = measure(layer, imageWidth) ?: return
         canvas.save()
         canvas.translate(layer.x * imageWidth, layer.y * imageHeight)
@@ -346,6 +352,36 @@ object Compositor {
             m.stroke?.draw(canvas)
             m.fill.draw(canvas)
             m.gloss?.draw(canvas)
+        }
+        canvas.restore()
+    }
+
+    private val emptyLayout: StaticLayout by lazy { StaticLayout.Builder.obtain("", 0, 0, TextPaint(), 1).build() }
+    private val pictures = object : LinkedHashMap<String, Bitmap>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>) = size > 8
+    }
+
+    /** A picture layer's bitmap (decoded once, kept for the 8 most recent pictures). */
+    fun picture(path: String): Bitmap? = synchronized(pictures) {
+        pictures[path] ?: android.graphics.BitmapFactory.decodeFile(path)?.also { pictures[path] = it }
+    }
+
+    private val picturePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    /** Draws a picture layer: its box at the layer's place and turn, warped to its perspective corners if any. */
+    private fun drawPicture(canvas: Canvas, layer: TextLayer, imageWidth: Int, imageHeight: Int) {
+        val bmp = picture(layer.image ?: return) ?: return
+        val w = max(1f, layer.sizeRel * imageWidth); val h = w * layer.imageAspect
+        picturePaint.alpha = (255 * layer.opacity).roundToInt().coerceIn(0, 255)
+        canvas.save()
+        canvas.translate(layer.x * imageWidth, layer.y * imageHeight)
+        canvas.rotate(layer.rotation)
+        if (layer.perspective == null) {
+            canvas.drawBitmap(bmp, null, RectF(-w / 2, -h / 2, w / 2, h / 2), picturePaint)
+        } else {
+            val src = floatArrayOf(0f, 0f, bmp.width.toFloat(), 0f, bmp.width.toFloat(), bmp.height.toFloat(), 0f, bmp.height.toFloat())
+            val matrix = android.graphics.Matrix()
+            if (matrix.setPolyToPoly(src, 0, localCorners(layer, w, h), 0, 4)) canvas.drawBitmap(bmp, matrix, picturePaint)
         }
         canvas.restore()
     }

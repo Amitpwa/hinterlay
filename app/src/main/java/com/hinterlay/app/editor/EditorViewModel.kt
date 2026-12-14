@@ -68,6 +68,8 @@ data class EditorUiState(
     // Faces found in the photo (null until the Faces tool is first used), and the end time of the running face scan.
     val faces: List<com.hinterlay.app.camera.FacePose>? = null,
     val faceScanStart: Long = 0L,
+    // Shown while a picture is being cut out or added (null = nothing running).
+    val pictureBusy: String? = null,
     val faceScanning: Boolean = false,
     // Undo and redo of applied photo tools (see applyTool / undoTools).
     val canUndoTools: Boolean = false,
@@ -765,6 +767,30 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             shadow = true,
         )
         _state.update { it.copy(layers = it.layers + layer, selectedId = layer.id) }
+    }
+
+    /**
+     * Adds a picture or sticker as a layer behind the subject. With [cutOut] only the picture's own subject is
+     * kept (cut out on the phone), so it looks like a sticker; stickers from the pack keep their transparency.
+     */
+    fun addPicture(uri: android.net.Uri?, file: File?, cutOut: Boolean, label: String) {
+        val src = _state.value.source ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(pictureBusy = if (cutOut) "Cutting out the subject…" else "Adding…") }
+            val saved = withContext(Dispatchers.Default) {
+                com.hinterlay.app.render.PictureImport.prepare(getApplication(), uri, file, cutOut, "pictures")
+            }
+            _state.update { it.copy(pictureBusy = null) }
+            val (f, aspect) = saved ?: return@launch
+            // Half the photo's width, but never taller than 60% of it.
+            val size = minOf(0.5f, 0.6f * src.height / src.width / aspect)
+            val offset = (_state.value.layers.size % 5) * 0.05f
+            val layer = TextLayer(
+                id = nextId++, text = label, sizeRel = size, y = (0.45f + offset).coerceAtMost(0.8f),
+                behindSubject = true, image = f.path, imageAspect = aspect,
+            )
+            _state.update { it.copy(layers = it.layers + layer, selectedId = layer.id) }
+        }
     }
 
     fun select(id: Long?) = _state.update { it.copy(selectedId = id) }

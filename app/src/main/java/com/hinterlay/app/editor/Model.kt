@@ -137,7 +137,16 @@ data class TextLayer(
     /** Drawn between the background and the detected subject. */
     val behindSubject: Boolean = true,
     val visible: Boolean = true,
-)
+    /**
+     * A picture or sticker instead of words: path of a PNG in the app's files. Its width is [sizeRel] x the photo
+     * width and its height that times [imageAspect]. It moves, rotates, fades, warps (perspective), erases and sits
+     * behind the subject like text; the text styling fields are ignored. [text] is just its label.
+     */
+    val image: String? = null,
+    val imageAspect: Float = 1f,
+) {
+    val isImage get() = image != null
+}
 
 enum class ExportFormat(val label: String, val detail: String, val ratioW: Int, val ratioH: Int, val longSide: Int) {
     ORIGINAL("Original", "Same shape as your photo", 0, 0, 0),
