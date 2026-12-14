@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Voice-overs in the video editor; recorded on the phone and kept there. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Voice-over is optional: devices without a mic must still be able to install the app. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <queries>
