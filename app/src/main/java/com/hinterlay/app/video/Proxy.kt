@@ -37,7 +37,8 @@ class ProxyStore(context: Context) : Closeable {
 
     /** Frames / masks ready from the start of each clip (contiguous), by clip key. */
     private val framesReady = ConcurrentHashMap<String, Int>()
-    private val masksReady = ConcurrentHashMap<String, Int>()
+    /** Which stored cut-outs exist, by clip key (built coarse to fine, so not contiguous). Guarded by itself. */
+    private val masksHave = ConcurrentHashMap<String, java.util.BitSet>()
 
     private val _status = MutableStateFlow<Status?>(null)
     /** What is being prepared now, for the small badge on the preview. Null when everything is ready. */
@@ -78,7 +79,7 @@ class ProxyStore(context: Context) : Closeable {
     private fun loadMarkers(key: String) {
         if (framesReady.containsKey(key)) return
         File(dir(key), "frames.done").takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull()?.let { framesReady[key] = it }
-        File(dir(key), "masks.done").takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull()?.let { masksReady[key] = it }
+        File(dir(key), "masks.done").takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull()?.let { masksHave[key] = java.util.BitSet().apply { set(0, it) } }
     }
 
     private fun buildAll() {
@@ -143,18 +144,28 @@ class ProxyStore(context: Context) : Closeable {
         val key = key(uri)
         val n = framesReady[key] ?: return
         val count = (n + MASK_EVERY - 1) / MASK_EVERY
-        masksReady[key] = 0
+        val have = masksHave.getOrPut(key) { java.util.BitSet() }
+        // Coarse to fine: every 4th cut-out first, then every 2nd, then the rest. After the first pass (a
+        // quarter of the work) the whole clip already has a cut-out near every frame, so playback can use
+        // stored ones instead of running segmentation live. Files from an interrupted run are kept.
+        synchronized(have) { for (m in 0 until count) if (maskFile(key, m).exists()) have.set(m) }
+        val order = (0 until count).sortedBy { m -> if (m % 4 == 0) 0 else if (m % 2 == 0) 1 else 2 }
+        var done = synchronized(have) { have.cardinality() }
         PeopleMask().use { seg ->
-            for (m in 0 until count) {
+            for (m in order) {
                 if (!stillWanted(uri)) return
+                if (synchronized(have) { have[m] }) continue
                 val f = BitmapFactory.decodeFile(frameFile(key, m * MASK_EVERY).path) ?: continue
                 val res = seg.alpha(f, MASK_LONG.toFloat())
                 f.recycle()
-                DataOutputStream(maskFile(key, m).outputStream().buffered()).use { o ->
+                val tmp = File(dir(key), "m%05d.tmp".format(m))
+                DataOutputStream(tmp.outputStream().buffered()).use { o ->
                     if (res == null) { o.writeInt(0); o.writeInt(0) } else { o.writeInt(res.first); o.writeInt(res.second); o.write(res.third) }
                 }
-                masksReady[key] = m + 1
-                if (m % 3 == 0) _status.value = Status(if (of > 1) "Preparing text behind people ${pos + 1}/$of" else "Preparing text behind people", (m + 1f) / count)
+                tmp.renameTo(maskFile(key, m)) // whole files only, so a half-written mask is never read
+                synchronized(have) { have.set(m) }
+                done++
+                if (done % 3 == 0) _status.value = Status(if (of > 1) "Preparing text behind people ${pos + 1}/$of" else "Preparing text behind people", done.toFloat() / count)
             }
         }
         File(dir(key), "masks.done").writeText(count.toString())
@@ -187,9 +198,13 @@ class ProxyStore(context: Context) : Closeable {
     /** The stored people cut-out (white = person) nearest [sourceMs], or null when not prepared. */
     fun mask(uri: Uri, sourceMs: Long): Bitmap? {
         val key = key(uri)
-        val ready = masksReady[key] ?: return null
-        val m = ((index(sourceMs) + MASK_EVERY / 2) / MASK_EVERY)
-        if (m >= ready) return null
+        val have = masksHave[key] ?: return null
+        val want = ((index(sourceMs) + MASK_EVERY / 2) / MASK_EVERY)
+        // The stored cut-out for this moment, or while the rest is still being made the nearest one
+        // (at most NEAREST apart, about a quarter second); none near: null, and the renderer works it out live.
+        val m = synchronized(have) {
+            (0..NEAREST).firstNotNullOfOrNull { d -> listOf(want - d, want + d).firstOrNull { it >= 0 && have[it] } }
+        } ?: return null
         val id = "$key/$m"
         synchronized(maskLru) { maskLru[id]?.let { return it } }
         val bmp = runCatching {
@@ -223,6 +238,7 @@ class ProxyStore(context: Context) : Closeable {
         const val FRAME_LONG = 640
         const val MASK_LONG = 256
         const val MASK_EVERY = 2
+        private const val NEAREST = 4
         private const val FRAME_CACHE = 24
         private const val MASK_CACHE = 12
         private const val PREFETCH = 4
