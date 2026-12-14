@@ -200,6 +200,7 @@ fun VideoEditorScreen(onBack: () -> Unit) {
                     frame?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
                     PreviewGestures(vm, project.texts, selText, playhead)
                     selText?.let { MotionPathOverlay(it, playhead) }
+                    ProxyBadge(vm, Modifier.align(Alignment.BottomStart).padding(8.dp))
                 }
             }
             // ---- Transport ----
@@ -377,6 +378,7 @@ private fun ChipRow(content: @Composable () -> Unit) {
 @Composable
 private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, c: VideoClip?, playhead: Long, onPickMusic: () -> Unit) {
     val project by vm.project.collectAsState()
+    val clock = rememberIconClock()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (panel) {
             Panel.TEXT -> if (t != null) {
@@ -416,11 +418,28 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                     Spacer(Modifier.width(8.dp))
                     Text("${t.keyTimes.size} keyframe${if (t.keyTimes.size == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall)
                 }
-                Text("Easing (leaving the keyframe at the playhead)", style = MaterialTheme.typography.labelLarge)
+                Text(if (onKey) "Easing from this keyframe · tap to see it play" else "Easing · move the playhead onto a keyframe ◆ to choose", style = MaterialTheme.typography.labelLarge)
                 val current = t.position.keyAt(playhead)?.easing ?: t.scale.keyAt(playhead)?.easing
-                ChipRow { Easing.entries.forEach { e -> Chip(current == e, { vm.setEasingAtPlayhead(t.id, e) }, { Text(e.label) }, enabled = onKey) } }
+                TileRow {
+                    Easing.entries.forEach { e ->
+                        EasingTile(e, current == e, onKey, clock) {
+                            vm.setEasingAtPlayhead(t.id, e)
+                            // Play from this keyframe to the next one, so the easing can be seen.
+                            val next = t.keyTimes.firstOrNull { it > playhead + KEY_SNAP_MS }
+                            if (next != null) vm.previewRange(playhead, next + 250)
+                        }
+                    }
+                }
                 Text("Path between positions", style = MaterialTheme.typography.labelLarge)
-                ChipRow { PathShape.entries.forEach { s -> Chip(t.position.path == s, { vm.setPath(t.id, s) }, { Text(s.label) }) } }
+                TileRow {
+                    PathShape.entries.forEach { s ->
+                        PathTile(s, t.position.path == s, clock) {
+                            vm.setPath(t.id, s)
+                            val keys = t.position.keys
+                            if (keys.size > 1) vm.previewRange(keys.first().timeMs, keys.last().timeMs + 250)
+                        }
+                    }
+                }
                 LabeledSlider("Size", t.scale.at(playhead), 0.2f..4f, "%.2f×".format(t.scale.at(playhead))) { vm.scaleText(t.id, it, record = false) }
                 LabeledSlider("Rotation", t.rotation.at(playhead), -180f..180f, "%.0f°".format(t.rotation.at(playhead))) { vm.rotateText(t.id, it, record = false) }
                 LabeledSlider("Opacity", t.opacity.at(playhead), 0f..1f, "%.0f%%".format(t.opacity.at(playhead) * 100)) { vm.opacityText(t.id, it, record = false) }
@@ -429,18 +448,40 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
             Panel.BEND -> if (t != null) {
                 Text("Bend the words into an arch (right) or a smile (left). With keyframes the bend animates too.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LabeledSlider("Bend", t.bend.at(playhead), -1f..1f, "%.0f%%".format(t.bend.at(playhead) * 100)) { vm.bendText(t.id, it, record = false) }
-                ChipRow {
-                    listOf("Straight" to 0f, "Arch" to 0.7f, "Big arch" to 1f, "Smile" to -0.7f).forEach { (n, v) -> Chip(kotlin.math.abs(t.bend.at(playhead) - v) < 0.02f, { vm.bendText(t.id, v, record = true) }, { Text(n) }) }
+                TileRow {
+                    listOf("Straight" to 0f, "Arch" to 0.7f, "Big arch" to 1f, "Smile" to -0.7f, "Big smile" to -1f).forEach { (n, v) ->
+                        BendTile(n, v, kotlin.math.abs(t.bend.at(playhead) - v) < 0.02f) { vm.bendText(t.id, v, record = true) }
+                    }
                 }
             }
             Panel.MOTION -> if (t != null) {
-                Text("Enter", style = MaterialTheme.typography.labelLarge)
-                ChipRow { TextAnim.entries.forEach { a -> Chip(t.enter == a, { vm.setAnims(t.id, enter = a) }, { Text(a.label) }) } }
+                Text("Enter · tap to see it play", style = MaterialTheme.typography.labelLarge)
+                TileRow {
+                    TextAnim.entries.forEach { a ->
+                        TextAnimTile(a, leaving = false, selected = t.enter == a, clock = clock) {
+                            vm.setAnims(t.id, enter = a); vm.previewRange(t.startMs, t.startMs + t.enterMs + 700)
+                        }
+                    }
+                }
                 Text("Exit", style = MaterialTheme.typography.labelLarge)
-                ChipRow { TextAnim.entries.forEach { a -> Chip(t.exit == a, { vm.setAnims(t.id, exit = a) }, { Text(a.label) }) } }
+                TileRow {
+                    TextAnim.entries.forEach { a ->
+                        TextAnimTile(a, leaving = true, selected = t.exit == a, clock = clock) {
+                            vm.setAnims(t.id, exit = a); vm.previewRange(t.endMs - t.exitMs - 700, t.endMs + 200)
+                        }
+                    }
+                }
             }
             Panel.SPEED -> if (c != null) {
-                ChipRow { listOf(0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f, 3f, 4f).forEach { s -> Chip(c.speed == s, { vm.updateClip(c.id) { it.copy(speed = s) } }, { Text("${s}×") }) } }
+                ChipRow {
+                    listOf(0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f, 3f, 4f).forEach { s ->
+                        Chip(c.speed == s, {
+                            vm.updateClip(c.id) { it.copy(speed = s) }
+                            val p = vm.project.value; val i = p.clips.indexOfFirst { it.id == c.id }
+                            if (i >= 0) { val start = p.clipStarts()[i]; vm.previewRange(start, start + minOf(p.clips[i].playedMs, 3000L)) }
+                        }, { Text("${s}×") })
+                    }
+                }
                 Text("Speed changes the clip's length and the pitch of its sound.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Panel.VOLUME -> if (c != null) {
@@ -450,7 +491,16 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                 val idx = project.clips.indexOfFirst { it.id == c.id }
                 if (idx <= 0) Text("Transitions play where this clip starts, so the first clip has none. Select a later clip.", style = MaterialTheme.typography.bodySmall)
                 else {
-                    ChipRow { Transition.entries.forEach { tr -> Chip(c.transition == tr, { vm.updateClip(c.id) { it.copy(transition = tr) } }, { Text(tr.label) }) } }
+                    val start = project.clipStarts()[idx]
+                    val playIt = { ms: Long -> vm.previewRange(start - 700, start + ms + 600) }
+                    TileRow {
+                        Transition.entries.forEach { tr ->
+                            TransitionTile(tr, c.transition == tr, clock) {
+                                vm.updateClip(c.id) { it.copy(transition = tr) }
+                                if (tr != Transition.NONE) playIt(c.transitionMs)
+                            }
+                        }
+                    }
                     // Always laid out (dimmed for None) so picking None doesn't shrink the panel and shift the timeline under the finger.
                     val on = c.transition != Transition.NONE
                     Box(Modifier.alpha(if (on) 1f else 0.38f)) {
@@ -458,10 +508,11 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                             if (on) vm.updateClip(c.id, record = false) { it.copy(transitionMs = (v * 1000).toLong().coerceAtMost(it.playedMs)) }
                         }
                     }
+                    SecondaryButton("Play transition", { playIt(c.transitionMs) }, enabled = on, icon = Icons.Filled.PlayArrow)
                 }
             }
             Panel.RATIO -> {
-                ChipRow { VideoRatio.entries.forEach { r -> Chip(project.ratio == r, { vm.setRatio(r) }, { Text(r.label) }) } }
+                TileRow { VideoRatio.entries.forEach { r -> RatioTile(r, project.ratio == r) { vm.setRatio(r) } } }
                 SwitchRow("Fill the frame", project.fill, { vm.setFill(it) }, subtitle = "Off shows the whole clip on soft blurred bars")
             }
             Panel.MUSIC -> {
@@ -536,5 +587,21 @@ private fun ExportDialog(state: ExportUi, onDismiss: () -> Unit) {
             confirmButton = { SubtleButton("OK", onDismiss) },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         )
+    }
+}
+
+/** "Preparing smooth preview 40%" while clips are being readied in the background; gone when ready. */
+@Composable
+private fun ProxyBadge(vm: VideoEditorViewModel, modifier: Modifier) {
+    val st by vm.proxyStatus.collectAsState()
+    val s = st ?: return
+    Column(
+        modifier.clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 6.dp).width(190.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("${(s.progress * 100).toInt()}% · ${s.label}", style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+        Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.25f))) {
+            Box(Modifier.fillMaxWidth(s.progress.coerceIn(0f, 1f)).height(2.dp).background(Color.White))
+        }
     }
 }

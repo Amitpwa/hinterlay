@@ -15,9 +15,11 @@ import kotlin.math.sin
  * frame) at progress [p] 0..1. Both bitmaps are already the size of the canvas.
  */
 object TransitionPainter {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    // One Paint per thread: the transition icons draw on the UI thread while the preview renders elsewhere.
+    private val paints = ThreadLocal.withInitial { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
 
     fun draw(canvas: Canvas, from: Bitmap, to: Bitmap, type: Transition, pIn: Float) {
+        val paint = paints.get()!!
         val w = canvas.width.toFloat(); val h = canvas.height.toFloat()
         val p = pIn.coerceIn(0f, 1f)
         val e = Easing.EASE_IN_OUT.apply(p)

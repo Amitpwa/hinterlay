@@ -108,6 +108,21 @@ class PeopleMask : Closeable {
         }.onFailure { Log.w("PeopleMask", "segmentation failed: ${it.message}") }.getOrNull()
     }
 
+    /** The cut-out's alpha at long side [work]: width, height, one byte per pixel. Blocking. */
+    fun alpha(frame: Bitmap, work: Float): Triple<Int, Int, ByteArray>? = runCatching {
+        val s = work / max(frame.width, frame.height).toFloat()
+        val small = if (s < 1f) Bitmap.createScaledBitmap(frame, (frame.width * s).toInt().coerceAtLeast(2), (frame.height * s).toInt().coerceAtLeast(2), true) else frame
+        val res = Tasks.await(segmenter.process(InputImage.fromBitmap(small, 0)))
+        val w = small.width; val h = small.height
+        if (small !== frame) small.recycle()
+        val fg = res.foregroundBitmap ?: return@runCatching null
+        val scaledFg = if (fg.width != w || fg.height != h) Bitmap.createScaledBitmap(fg, w, h, true) else fg
+        val px = IntArray(w * h); scaledFg.getPixels(px, 0, w, 0, 0, w, h)
+        if (scaledFg !== fg) scaledFg.recycle()
+        fg.recycle()
+        Triple(w, h, ByteArray(w * h) { (px[it] ushr 24).toByte() })
+    }.onFailure { Log.w("PeopleMask", "segmentation failed: ${it.message}") }.getOrNull()
+
     override fun close() { runCatching { segmenter.close() }; maskBmp?.recycle(); maskBmp = null }
 
     private companion object { const val WORK = 384f }
@@ -118,19 +133,21 @@ class PeopleMask : Closeable {
  * with soft blurred bars), the incoming transition, text behind people, the people on top, then text in
  * front. The same renderer feeds the preview and the export, so what you see is what you get.
  */
-class VideoRenderer(private val context: Context, val width: Int, val height: Int) : Closeable {
+class VideoRenderer(private val context: Context, val width: Int, val height: Int, private val proxies: ProxyStore? = null) : Closeable {
     private val readers = HashMap<Long, ClipFrames>()
     private val people = PeopleMask()
 
     /** Preview playback: reuse the subject mask for a couple of frames (the cut-out is the slow part). */
     var fastPreview: Boolean = false
-        set(v) { field = v; people.reuseFrames = if (v) 2 else 0 }
+        set(v) { field = v; people.reuseFrames = if (v) 6 else 0 }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val frameBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val fromBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val toBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val subjectBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val dstIn = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+    private val srcIn = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN) }
+    private val full = RectF(0f, 0f, width.toFloat(), height.toFloat())
     private val maxDim = max(width, height)
 
     private fun reader(clip: VideoClip): ClipFrames? = readers[clip.id] ?: runCatching { ClipFrames(context, clip.uri, maxDim) }.getOrNull()?.also { readers[clip.id] = it }
@@ -147,12 +164,18 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
         val at = project.clipAt(timeMs) ?: return drawTexts(project, timeMs, out, behind = null)
         val (i, local) = at
         val clip = project.clips[i]
-        drawClip(project, clip, clip.sourceTimeMs(local), toBmp)
+        val toSrc = clip.sourceTimeMs(local)
+        val toRect = drawClip(project, clip, toSrc, toBmp)
         val frame = Canvas(frameBmp)
+        // Which clip's stored cut-out lines up with the picture (preview only): the incoming one, or during the
+        // first half of a transition the outgoing one.
+        var maskClip = clip; var maskSrc = toSrc; var maskRect = toRect
         if (i > 0 && clip.transition != Transition.NONE && local < clip.transitionMs) {
             val prev = project.clips[i - 1]
-            drawClip(project, prev, prev.trimEndMs - 1, fromBmp)
-            TransitionPainter.draw(frame, fromBmp, toBmp, clip.transition, local / clip.transitionMs.toFloat())
+            val fromRect = drawClip(project, prev, prev.trimEndMs - 1, fromBmp)
+            val p = local / clip.transitionMs.toFloat()
+            TransitionPainter.draw(frame, fromBmp, toBmp, clip.transition, p)
+            if (p < 0.5f) { maskClip = prev; maskSrc = prev.trimEndMs - 1; maskRect = fromRect }
         } else frame.drawBitmap(toBmp, 0f, 0f, null)
 
         val active = project.texts.mapNotNull { t -> t.layerAt(timeMs)?.let { t to it } }
@@ -160,13 +183,16 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
         val behind = active.filter { it.second.behindSubject }
         if (behind.isNotEmpty()) {
             behind.forEach { (_, layer) -> Compositor.drawLayer(out, layer, width, height) }
-            // People back on top of the text behind them.
-            people.mask(frameBmp)?.let { mask ->
+            // People back on top of the text behind them. Preview: the clip's stored cut-out (instant) placed
+            // where the clip is drawn; otherwise (export, or not prepared yet) worked out on this very frame.
+            val stored = if (proxies != null && maskRect != null) proxies.mask(maskClip.uri, maskSrc) else null
+            val (mask, rect) = if (stored != null) stored to maskRect!! else (people.mask(frameBmp) to full)
+            if (mask != null && mask !== ProxyStore.EMPTY) {
                 val c = Canvas(subjectBmp)
                 c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                c.drawBitmap(frameBmp, 0f, 0f, null)
-                c.drawBitmap(mask, Rect(0, 0, mask.width, mask.height), RectF(0f, 0f, width.toFloat(), height.toFloat()), dstIn)
-                out.drawBitmap(subjectBmp, 0f, 0f, paint)
+                c.drawBitmap(mask, Rect(0, 0, mask.width, mask.height), rect, paint) // person = opaque
+                c.drawBitmap(frameBmp, 0f, 0f, srcIn)                             // keep the picture only there
+                out.drawBitmap(subjectBmp, 0f, 0f, null)
             }
         }
         active.filter { !it.second.behindSubject }.forEach { (_, layer) -> Compositor.drawLayer(out, layer, width, height) }
@@ -176,16 +202,19 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
         project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (behind == null || it.behindSubject == behind) Compositor.drawLayer(out, it, width, height) } }
     }
 
-    /** One clip frame into [target], covering the frame or fitted on soft blurred bars. */
-    private fun drawClip(project: VideoProject, clip: VideoClip, sourceMs: Long, target: Bitmap) {
+    /**
+     * One clip frame into [target], covering the frame or fitted on soft blurred bars. Returns where the
+     * picture was drawn (so a stored cut-out can be placed on it), or null if there was no frame.
+     */
+    private fun drawClip(project: VideoProject, clip: VideoClip, sourceMs: Long, target: Bitmap): RectF? {
         val c = Canvas(target)
         c.drawColor(Color.BLACK)
-        val f = reader(clip)?.frameAt(sourceMs) ?: return
+        val f = proxies?.frame(clip.uri, sourceMs) ?: reader(clip)?.frameAt(sourceMs) ?: return null
         val w = width.toFloat(); val h = height.toFloat()
         val cover = max(w / f.width, h / f.height)
         if (project.fill) {
             val dw = f.width * cover; val dh = f.height * cover
-            c.drawBitmap(f, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), paint)
+            return RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2).also { c.drawBitmap(f, null, it, paint) }
         } else {
             // Blurred bars: a tiny copy stretched over the frame, dimmed, then the whole clip on top.
             val tiny = Bitmap.createScaledBitmap(f, 12, (12f * f.height / f.width).toInt().coerceAtLeast(2), true)
@@ -195,7 +224,7 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
             c.drawColor(Color.argb(90, 0, 0, 0))
             val fit = min(w / f.width, h / f.height)
             val fw = f.width * fit; val fh = f.height * fit
-            c.drawBitmap(f, null, RectF((w - fw) / 2, (h - fh) / 2, (w + fw) / 2, (h + fh) / 2), paint)
+            return RectF((w - fw) / 2, (h - fh) / 2, (w + fw) / 2, (h + fh) / 2).also { c.drawBitmap(f, null, it, paint) }
         }
     }
 

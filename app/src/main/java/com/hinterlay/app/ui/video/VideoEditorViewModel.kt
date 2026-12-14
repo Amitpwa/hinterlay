@@ -17,6 +17,7 @@ import com.hinterlay.app.editor.TextLayer
 import com.hinterlay.app.video.AudioMix
 import com.hinterlay.app.video.Easing
 import com.hinterlay.app.video.PathShape
+import com.hinterlay.app.video.ProxyStore
 import com.hinterlay.app.video.TextAnim
 import com.hinterlay.app.video.Transition
 import com.hinterlay.app.video.VideoClip
@@ -77,6 +78,9 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
     private val _export = MutableStateFlow<ExportUi>(ExportUi.Idle); val export = _export.asStateFlow()
     private val _busy = MutableStateFlow<String?>(null); val busy = _busy.asStateFlow()
 
+    /** Small pre-decoded copies of the clips (and their cut-outs) so the preview plays smoothly. */
+    private val proxies = ProxyStore(app)
+    val proxyStatus = proxies.status
     private var renderer: VideoRenderer? = null
     private val renderLock = Mutex()
     private var stillJob: Job? = null
@@ -86,7 +90,14 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
     private var buffers = arrayOfNulls<Bitmap>(2)
     private var bufIndex = 0
 
-    init { requestStill() }
+    init {
+        proxies.prune(_project.value.clips.map { it.uri })
+        syncProxies()
+        requestStill()
+    }
+
+    /** Starts preparing any clip that isn't yet (cheap when everything is ready). */
+    private fun syncProxies() = proxies.ensure(_project.value.clips.map { it.uri }, masks = true)
 
     private fun canRead(uri: Uri) = runCatching { ctx.contentResolver.openFileDescriptor(uri, "r")?.close(); true }.getOrDefault(false)
 
@@ -102,6 +113,7 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
         _playhead.value = _playhead.value.coerceIn(0, (after.durationMs - 1).coerceAtLeast(0))
         _canUndo.value = undo.isNotEmpty(); _canRedo.value = redo.isNotEmpty()
         renderer?.sync(after)
+        if (after.clips.map { it.uri } != before.clips.map { it.uri }) syncProxies()
         requestStill()
         scheduleSave()
     }
@@ -111,7 +123,7 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun undo() { val p = undo.removeLastOrNull() ?: return; redo.addLast(_project.value); _project.value = p; afterHistory() }
     fun redo() { val p = redo.removeLastOrNull() ?: return; undo.addLast(_project.value); _project.value = p; afterHistory() }
-    private fun afterHistory() { _canUndo.value = undo.isNotEmpty(); _canRedo.value = redo.isNotEmpty(); renderer?.sync(_project.value); requestStill(); scheduleSave() }
+    private fun afterHistory() { _canUndo.value = undo.isNotEmpty(); _canRedo.value = redo.isNotEmpty(); renderer?.sync(_project.value); syncProxies(); requestStill(); scheduleSave() }
 
     private var saveJob: Job? = null
     private fun scheduleSave() { saveJob?.cancel(); saveJob = viewModelScope.launch(Dispatchers.IO) { delay(600); VideoStore.save(ctx, _project.value) } }
@@ -257,7 +269,7 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
         val (w, h) = previewSize()
         renderer?.takeIf { it.width == w && it.height == h }?.let { return it }
         renderer?.close()
-        return VideoRenderer(ctx, w, h).also { renderer = it; buffers = arrayOfNulls(2) }
+        return VideoRenderer(ctx, w, h, proxies).also { renderer = it; buffers = arrayOfNulls(2) }
     }
 
     private fun renderInto(project: VideoProject, t: Long) {
@@ -280,10 +292,27 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun togglePlay() = if (_playing.value) pause() else play()
 
-    fun play() {
+    fun play() = playRange(null, null)
+
+    /**
+     * Plays [fromMs]..[toMs] once so a choice can be seen right away (a transition, an in/out motion,
+     * an easing, a speed), then puts the playhead back where it was. Null bounds = normal playback.
+     */
+    fun previewRange(fromMs: Long, toMs: Long) {
+        val d = _project.value.durationMs
+        if (d <= 0) return
+        pause()
+        val from = fromMs.coerceIn(0, d - 1); val to = toMs.coerceIn(from + 200, d)
+        playRange(from, to)
+    }
+
+    private fun playRange(fromMs: Long?, toMs: Long?) {
         val p = _project.value
         if (p.clips.isEmpty()) return
-        if (_playhead.value >= p.durationMs - 50) _playhead.value = 0
+        val returnTo = if (fromMs != null) _playhead.value else null
+        if (fromMs != null) _playhead.value = fromMs
+        else if (_playhead.value >= p.durationMs - 50) _playhead.value = 0
+        val end = toMs ?: p.durationMs
         _playing.value = true
         stillJob?.cancel()
         playJob = viewModelScope.launch(Dispatchers.Default) {
@@ -291,14 +320,27 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
             startAudio(p, startT)
             val wall = SystemClock.elapsedRealtime()
             renderLock.withLock { ensureRenderer().fastPreview = true }
+            var drawn = 0; var renderMs = 0L
+            val frameMs = 1000.0 / VideoExport.FPS
+            var lastFrame = -1L
             while (isActive && _playing.value) {
-                val t = startT + (SystemClock.elapsedRealtime() - wall)
-                if (t >= p.durationMs) { _playhead.value = (p.durationMs - 1).coerceAtLeast(0); break }
+                val now = SystemClock.elapsedRealtime() - wall
+                // The export's own frame grid (30 fps): the preview shows exactly the frames the file will have.
+                val frameNo = ((startT + now) / frameMs).toLong()
+                if (frameNo == lastFrame) { delay(((frameNo + 1) * frameMs - (startT + now)).toLong().coerceIn(1, 34)); continue }
+                lastFrame = frameNo
+                val t = (frameNo * frameMs).toLong()
+                if (t >= end) { _playhead.value = (end - 1).coerceAtLeast(0); break }
                 _playhead.value = t
-                renderLock.withLock { renderInto(_project.value, t) } // frames drop automatically when rendering is slow
+                val r0 = SystemClock.elapsedRealtime()
+                renderLock.withLock { renderInto(_project.value, t) } // a slow frame just skips the frames it ran over
+                renderMs += SystemClock.elapsedRealtime() - r0; drawn++
             }
+            val took = SystemClock.elapsedRealtime() - wall
+            android.util.Log.d("VideoPreview", "played $drawn frames in $took ms (${if (took > 0) drawn * 1000 / took else 0} fps), ${if (drawn > 0) renderMs / drawn else 0} ms per frame")
             stopAudio()
             renderLock.withLock { renderer?.fastPreview = false }
+            if (isActive && returnTo != null) _playhead.value = returnTo.coerceIn(0, (_project.value.durationMs - 1).coerceAtLeast(0))
             _playing.value = false
             requestStill()
         }
@@ -345,6 +387,7 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
         pause()
         VideoStore.save(ctx, _project.value)
         renderer?.close(); buffers.forEach { it?.recycle() }
+        proxies.close()
     }
 
     private var lastId = System.currentTimeMillis()
