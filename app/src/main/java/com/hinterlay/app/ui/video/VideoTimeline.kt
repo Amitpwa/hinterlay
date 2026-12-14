@@ -179,7 +179,7 @@ private fun ClipBlock(vm: VideoEditorViewModel, clip: VideoClip, x: Dp, w: Dp, s
             }
         }
         if (clip.speed != 1f) Text("${clip.speed}×", style = MaterialTheme.typography.labelSmall, color = Color.White,
-            modifier = Modifier.align(Alignment.TopStart).padding(4.dp).background(Color(0x99000000), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = if (selected) 20.dp else 6.dp, top = 4.dp).background(Color(0x99000000), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
         if (selected) {
             // Trim handles: drag the left edge to trim the start, the right edge to trim the end.
             TrimHandle(Modifier.align(Alignment.CenterStart)) { dxDp ->

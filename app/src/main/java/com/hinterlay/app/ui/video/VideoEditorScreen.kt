@@ -80,6 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -158,7 +159,7 @@ fun VideoEditorScreen(onBack: () -> Unit) {
     val clipPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris: List<Uri> -> if (uris.isNotEmpty()) vm.addClips(uris) }
     val pickClips = { clipPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
     val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.pickedMusic(uri, uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "Your song")
+        if (uri != null) vm.pickedMusic(uri, "Your song")
     }
     // Read from the live project so panels refresh after every edit.
     val selText = (selection as? Selection.Text)?.let { s -> project.texts.firstOrNull { it.id == s.id } }
@@ -450,7 +451,13 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                 if (idx <= 0) Text("Transitions play where this clip starts, so the first clip has none. Select a later clip.", style = MaterialTheme.typography.bodySmall)
                 else {
                     ChipRow { Transition.entries.forEach { tr -> Chip(c.transition == tr, { vm.updateClip(c.id) { it.copy(transition = tr) } }, { Text(tr.label) }) } }
-                    if (c.transition != Transition.NONE) LabeledSlider("Length", c.transitionMs / 1000f, 0.2f..2f, "%.1f s".format(c.transitionMs / 1000f)) { v -> vm.updateClip(c.id, record = false) { it.copy(transitionMs = (v * 1000).toLong().coerceAtMost(it.playedMs)) } }
+                    // Always laid out (dimmed for None) so picking None doesn't shrink the panel and shift the timeline under the finger.
+                    val on = c.transition != Transition.NONE
+                    Box(Modifier.alpha(if (on) 1f else 0.38f)) {
+                        LabeledSlider("Length", c.transitionMs / 1000f, 0.2f..2f, if (on) "%.1f s".format(c.transitionMs / 1000f) else "Off") { v ->
+                            if (on) vm.updateClip(c.id, record = false) { it.copy(transitionMs = (v * 1000).toLong().coerceAtMost(it.playedMs)) }
+                        }
+                    }
                 }
             }
             Panel.RATIO -> {
@@ -463,7 +470,11 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                     Music.Track.entries.forEach { tr -> Chip(project.music?.builtIn == tr, { vm.builtInMusic(tr) }, { Text(tr.label) }) }
                     Chip(project.music?.uri != null, onPickMusic, { Text(project.music?.uri?.let { project.music?.name ?: "My song" } ?: "My song…") })
                 }
-                project.music?.let { m -> LabeledSlider("Music volume", m.volume, 0f..1.5f, "%.0f%%".format(m.volume * 100)) { v -> vm.setMusic(m.copy(volume = v)) } }
+                // Always laid out (dimmed with no music) so choosing a track doesn't push the chips up under the finger.
+                val m = project.music
+                Box(Modifier.alpha(if (m != null) 1f else 0.38f)) {
+                    LabeledSlider("Music volume", m?.volume ?: 1f, 0f..1.5f, m?.let { "%.0f%%".format(it.volume * 100) } ?: "Off") { v -> m?.let { vm.setMusic(it.copy(volume = v)) } }
+                }
             }
             Panel.NONE -> Unit
         }

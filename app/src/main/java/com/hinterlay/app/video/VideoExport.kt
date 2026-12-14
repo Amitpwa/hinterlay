@@ -39,13 +39,16 @@ object AudioMix {
         project.music?.let { m ->
             val pcm = when {
                 m.builtIn != null -> Music.synth(m.builtIn, total / 1000.0)
-                m.uri != null -> Music.decode(context, m.uri, 0, total)
+                m.uri != null -> Music.decode(context, m.uri, 0, total, pad = false)
                 else -> null
             }
             if (pcm != null && pcm.isNotEmpty()) {
                 any = true
-                Music.fade(pcm, 150, 1200)
-                for (i in acc.indices) acc[i] += pcm[i % pcm.size] * m.volume // short songs loop
+                // Loop a short song to the video's length first, then fade the whole bed, so the only fades are at
+                // the video's real start and end (not a dip at every loop seam).
+                val bed = ShortArray(acc.size) { pcm[it % pcm.size] }
+                Music.fade(bed, 150, 1200)
+                for (i in acc.indices) acc[i] += bed[i] * m.volume
             }
         }
         if (!any) return null

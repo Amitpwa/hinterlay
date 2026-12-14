@@ -190,7 +190,16 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
     fun setFill(fill: Boolean) = edit { it.copy(fill = fill) }
     fun setMusic(m: VideoMusic?) { edit { it.copy(music = m) }; mixCache = null }
     fun builtInMusic(track: Music.Track) = setMusic(VideoMusic(null, track, track.label))
-    fun pickedMusic(uri: Uri, name: String) { runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; setMusic(VideoMusic(uri, null, name)) }
+    fun pickedMusic(uri: Uri, fallback: String) {
+        runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        // Document URIs end in a media id ("audio:1000000088"); ask the provider for the real file name.
+        val name = runCatching {
+            ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull()?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: fallback
+        setMusic(VideoMusic(uri, null, name))
+    }
 
     // ---- Keyframes (all at the playhead) -----------------------------------------------------------------
 
@@ -213,12 +222,19 @@ class VideoEditorViewModel(app: Application) : AndroidViewModel(app) {
     fun setPath(id: Long, shape: PathShape) = updateText(id) { it.copy(position = it.position.copy(path = shape)) }
 
     /** Moves the text on the preview. With keyframes this edits/creates the key at the playhead (auto-key). */
-    fun moveText(id: Long, x: Float, y: Float, record: Boolean) = updateText(id, record) { v -> v.copy(position = v.position.set(_playhead.value, x.coerceIn(-0.2f, 1.2f), y.coerceIn(-0.2f, 1.2f), v.hasKeys)) }
-    fun scaleText(id: Long, s: Float, record: Boolean) = updateText(id, record) { v -> v.copy(scale = v.scale.set(_playhead.value, s.coerceIn(0.1f, 6f), v.hasKeys)) }
-    fun rotateText(id: Long, deg: Float, record: Boolean) = updateText(id, record) { v -> v.copy(rotation = v.rotation.set(_playhead.value, deg, v.hasKeys)) }
-    fun opacityText(id: Long, a: Float, record: Boolean) = updateText(id, record) { v -> v.copy(opacity = v.opacity.set(_playhead.value, a.coerceIn(0f, 1f), v.hasKeys)) }
-    fun bendText(id: Long, b: Float, record: Boolean) = updateText(id, record) { v -> v.copy(bend = v.bend.set(_playhead.value, b.coerceIn(-1f, 1f), v.hasKeys)) }
-    fun spacingText(id: Long, s: Float, record: Boolean) = updateText(id, record) { v -> v.copy(spacing = v.spacing.set(_playhead.value, s.coerceIn(-0.1f, 0.8f), v.hasKeys)) }
+    /** The time an edit keys at: an existing key of this text within a few frames of the playhead (any
+     *  property), so all properties share key times and diamonds don't pile up; else the playhead. */
+    private fun keyTime(v: VideoText): Long {
+        val t = _playhead.value
+        return v.keyTimes.filter { kotlin.math.abs(it - t) <= com.hinterlay.app.video.KEY_SNAP_MS }.minByOrNull { kotlin.math.abs(it - t) } ?: t
+    }
+
+    fun moveText(id: Long, x: Float, y: Float, record: Boolean) = updateText(id, record) { v -> v.copy(position = v.position.set(keyTime(v), x.coerceIn(-0.2f, 1.2f), y.coerceIn(-0.2f, 1.2f), v.hasKeys)) }
+    fun scaleText(id: Long, s: Float, record: Boolean) = updateText(id, record) { v -> v.copy(scale = v.scale.set(keyTime(v), s.coerceIn(0.1f, 6f), v.hasKeys)) }
+    fun rotateText(id: Long, deg: Float, record: Boolean) = updateText(id, record) { v -> v.copy(rotation = v.rotation.set(keyTime(v), deg, v.hasKeys)) }
+    fun opacityText(id: Long, a: Float, record: Boolean) = updateText(id, record) { v -> v.copy(opacity = v.opacity.set(keyTime(v), a.coerceIn(0f, 1f), v.hasKeys)) }
+    fun bendText(id: Long, b: Float, record: Boolean) = updateText(id, record) { v -> v.copy(bend = v.bend.set(keyTime(v), b.coerceIn(-1f, 1f), v.hasKeys)) }
+    fun spacingText(id: Long, s: Float, record: Boolean) = updateText(id, record) { v -> v.copy(spacing = v.spacing.set(keyTime(v), s.coerceIn(-0.1f, 0.8f), v.hasKeys)) }
     fun setAnims(id: Long, enter: TextAnim? = null, exit: TextAnim? = null) = updateText(id) { it.copy(enter = enter ?: it.enter, exit = exit ?: it.exit) }
 
     // ---- Playback & preview --------------------------------------------------------------------------

@@ -73,7 +73,8 @@ data class Animated(val base: Float, val keys: List<Key> = emptyList()) {
 
     /** Sets the value at [timeMs]: edits/creates a key when animated, otherwise changes the base. */
     fun set(timeMs: Long, value: Float, autoKey: Boolean): Animated =
-        if (keys.isEmpty() && !autoKey) copy(base = value) else copy(keys = upsert(keys, Key(timeMs, value, keyAt(timeMs)?.easing ?: Easing.EASE_IN_OUT)))
+        if (keys.isEmpty() && !autoKey) copy(base = value)
+        else keyAt(timeMs).let { near -> copy(keys = upsert(keys, Key(near?.timeMs ?: timeMs, value, near?.easing ?: Easing.EASE_IN_OUT))) }
 
     fun keyAt(timeMs: Long, toleranceMs: Long = KEY_SNAP_MS) = keys.firstOrNull { kotlin.math.abs(it.timeMs - timeMs) <= toleranceMs }
 
@@ -123,8 +124,11 @@ data class AnimatedPos(val baseX: Float, val baseY: Float, val keys: List<PosKey
 
     fun set(timeMs: Long, x: Float, y: Float, autoKey: Boolean): AnimatedPos =
         if (keys.isEmpty() && !autoKey) copy(baseX = x, baseY = y)
-        else copy(keys = (keys.filterNot { kotlin.math.abs(it.timeMs - timeMs) <= KEY_SNAP_MS } +
-            PosKey(timeMs, x, y, keyAt(timeMs)?.easing ?: Easing.EASE_IN_OUT)).sortedBy { it.timeMs })
+        else keyAt(timeMs).let { near ->
+            // Editing within a few frames of a key edits that key (keeps its time) instead of adding a twin.
+            copy(keys = (keys.filterNot { kotlin.math.abs(it.timeMs - timeMs) <= KEY_SNAP_MS } +
+                PosKey(near?.timeMs ?: timeMs, x, y, near?.easing ?: Easing.EASE_IN_OUT)).sortedBy { it.timeMs })
+        }
 
     fun keyAt(timeMs: Long, toleranceMs: Long = KEY_SNAP_MS) = keys.firstOrNull { kotlin.math.abs(it.timeMs - timeMs) <= toleranceMs }
     fun addKey(timeMs: Long) = at(timeMs).let { (x, y) -> set(timeMs, x, y, autoKey = true) }
@@ -139,7 +143,8 @@ data class AnimatedPos(val baseX: Float, val baseY: Float, val keys: List<PosKey
 }
 
 /** Two keyframes closer than this count as the same one (about one frame at 30 fps, plus finger slop). */
-const val KEY_SNAP_MS = 40L
+/** Keys closer than this (about 3 frames at 30 fps) to the playhead count as "at" the playhead. */
+const val KEY_SNAP_MS = 100L
 
 /** Smoothstep-style 0..1 helper for in/out animations. */
 internal fun ease01(t: Float) = (0.5f - 0.5f * cos(PI.toFloat() * t.coerceIn(0f, 1f)))

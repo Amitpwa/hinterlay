@@ -221,9 +221,10 @@ object Music {
 
     /**
      * Decodes [lengthMs] of the audio at [uri] starting at [offsetMs], as 44.1 kHz stereo PCM. Returns null if the
-     * file can't be decoded. If the song is shorter than asked, the rest is silence.
+     * file can't be decoded. If the song is shorter than asked, the rest is silence, or with [pad] = false the result
+     * simply ends where the song does (so callers can loop it).
      */
-    fun decode(context: Context, uri: Uri, offsetMs: Long, lengthMs: Long): ShortArray? {
+    fun decode(context: Context, uri: Uri, offsetMs: Long, lengthMs: Long, pad: Boolean = true): ShortArray? {
         val ex = MediaExtractor()
         var codec: MediaCodec? = null
         return try {
@@ -272,10 +273,12 @@ object Music {
             val srcFrames = pcm.size / max(1, srcCh)
             val outFrames = (lengthMs * RATE / 1000).toInt()
             val out = ShortArray(outFrames * 2)
+            var written = 0
             for (i in 0 until outFrames) {
                 val sp = i.toDouble() * srcRate / RATE
                 val i0 = sp.toInt()
                 if (i0 + 1 >= srcFrames) break
+                written = i + 1
                 val f = (sp - i0).toFloat()
                 for (chn in 0 until 2) {
                     val sc = min(chn, srcCh - 1)
@@ -284,7 +287,7 @@ object Music {
                     out[2 * i + chn] = (a + (b - a) * f).toInt().toShort()
                 }
             }
-            out
+            if (pad || written == outFrames) out else out.copyOf(written * 2)
         } catch (e: Exception) {
             null
         } finally {
