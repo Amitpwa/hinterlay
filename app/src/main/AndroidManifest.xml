@@ -20,6 +20,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Camera: asked only when the user opens the camera. Location (approximate): only to stamp a place name on a photo. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Voice-overs in the video editor; recorded on the phone and kept there. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <queries>

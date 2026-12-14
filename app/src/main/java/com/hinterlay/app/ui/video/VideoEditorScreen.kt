@@ -119,8 +119,15 @@ import com.hinterlay.app.video.VideoClip
 import com.hinterlay.app.video.VideoExport
 import com.hinterlay.app.video.VideoRatio
 import com.hinterlay.app.video.VideoText
+import com.hinterlay.app.video.VoiceOver
+import com.hinterlay.app.video.NoiseReduction
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 
-private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC }
+private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC, REVERSE, VOICE, ADD }
 
 /**
  * The video editor. Text behind people is the heart of it: every text sits behind the people in the
@@ -180,7 +187,27 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
     // Read from the live project so panels refresh after every edit.
     val selText = (selection as? Selection.Text)?.let { s -> project.texts.firstOrNull { it.id == s.id } }
     val selClip = (selection as? Selection.Clip)?.let { s -> project.clips.firstOrNull { it.id == s.id } }
-    if (selection == Selection.None && panel !in setOf(Panel.RATIO, Panel.MUSIC, Panel.NONE)) panel = Panel.NONE
+    val selVoice = (selection as? Selection.Voice)?.let { s -> project.voices.firstOrNull { it.id == s.id } }
+    if (selection == Selection.None && panel !in setOf(Panel.RATIO, Panel.MUSIC, Panel.ADD, Panel.NONE)) panel = Panel.NONE
+    if (selVoice != null && panel != Panel.VOICE) panel = Panel.VOICE
+    if (selVoice == null && panel == Panel.VOICE) panel = Panel.NONE
+    if (selClip == null && panel == Panel.REVERSE) panel = Panel.NONE
+    val recording by vm.recording.collectAsState()
+    // Pictures: picked from the gallery, either whole or cut out like a sticker.
+    var cutOutPick by remember { mutableStateOf(true) }
+    val picturePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) { vm.addPicture(uri, null, cutOutPick, if (cutOutPick) "Sticker" else "Picture"); panel = Panel.NONE }
+    }
+    var showStickers by remember { mutableStateOf(false) }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) { if (!vm.startVoice()) android.widget.Toast.makeText(context, "The microphone is busy", android.widget.Toast.LENGTH_SHORT).show() }
+        else android.widget.Toast.makeText(context, "Allow the microphone to record a voice-over", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    val recordVoice = {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (!vm.startVoice()) android.widget.Toast.makeText(context, "The microphone is busy", android.widget.Toast.LENGTH_SHORT).show()
+        } else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+    }
 
     Scaffold(
         topBar = {
@@ -198,7 +225,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
         if (project.clips.isEmpty()) {
             EmptyState(
                 title = "Make a video",
-                body = "Add your clips, then put words behind the people in them. Animate the text with keyframes, add transitions and music.",
+                body = "Add your clips, then put words behind the subject. Animate the text with keyframes, add transitions and music.",
                 modifier = Modifier.padding(padding),
                 actionLabel = busy ?: "Add clips",
                 actionIcon = Icons.Outlined.VideoLibrary,
@@ -217,6 +244,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                     PreviewGestures(vm, project.texts, selText, playhead)
                     selText?.let { MotionPathOverlay(it, playhead) }
                     ProxyBadge(vm, Modifier.align(Alignment.BottomStart).padding(8.dp))
+                    if (recording) RecordingBadge(vm, Modifier.align(Alignment.TopCenter).padding(10.dp))
                 }
             }
             // ---- Transport ----
@@ -241,13 +269,20 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
             AnimatedVisibility(panel != Panel.NONE) {
                 // Capped and scrollable so the preview always stays big enough to work on.
                 Box(Modifier.fillMaxWidth().heightIn(max = 210.dp).background(MaterialTheme.colorScheme.surfaceContainerLow).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    PanelContent(panel, vm, selText, selClip, playhead, onPickMusic = { musicPicker.launch(arrayOf("audio/*")) })
+                    PanelContent(panel, vm, selText, selClip, selVoice, playhead, onPickMusic = { musicPicker.launch(arrayOf("audio/*")) },
+                        onPickPicture = { cut -> cutOutPick = cut; picturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        onStickers = { showStickers = true })
                 }
             }
-            Toolbar(selection, selText, selClip, panel, onPanel = { panel = if (panel == it) Panel.NONE else it }, vm = vm, onAddClips = pickClips)
+            if (recording) RecordingBar(vm)
+            else Toolbar(selection, selText, selClip, panel, onPanel = { panel = if (panel == it) Panel.NONE else it }, vm = vm, onAddClips = pickClips, onRecord = recordVoice)
         }
     }
 
+    if (showStickers) StickerSheet(onDismiss = { showStickers = false }) { f ->
+        showStickers = false; panel = Panel.NONE
+        vm.addPicture(null, f, cutOut = false, label = "Sticker")
+    }
     if (showExportSheet) ExportSheet(onDismiss = { showExportSheet = false }) { quality ->
         showExportSheet = false
         val activity = context.findActivity()
@@ -267,8 +302,12 @@ private fun PreviewGestures(vm: VideoEditorViewModel, texts: List<VideoText>, se
         Modifier.fillMaxSize()
             .pointerInput(texts, playhead) {
                 detectTapGestures { pos ->
-                    val layers = texts.mapNotNull { it.layerAt(playhead) }
-                    val hit = Compositor.hitTest(layers, size.width, size.height, pos.x, pos.y)
+                    val layers = texts.filterNot { it.isImage }.mapNotNull { it.layerAt(playhead) }
+                    // Pictures and stickers: their own box (front ones first), then the words.
+                    val img = texts.filter { it.isImage }.mapNotNull { t -> t.layerAt(playhead)?.let { t to it } }
+                        .sortedBy { if (it.second.behindSubject) 1 else 0 }
+                        .lastOrNull { (t, l) -> imageHit(t, l, size.width.toFloat(), size.height.toFloat(), pos.x, pos.y) }?.first?.id
+                    val hit = img ?: Compositor.hitTest(layers, size.width, size.height, pos.x, pos.y)
                     vm.select(if (hit != null) Selection.Text(hit) else Selection.None)
                 }
             }
@@ -289,6 +328,15 @@ private fun PreviewGestures(vm: VideoEditorViewModel, texts: List<VideoText>, se
     )
 }
 
+/** Whether (px, py) falls inside a picture layer's rotated box. */
+private fun imageHit(t: VideoText, l: com.hinterlay.app.editor.TextLayer, w: Float, h: Float, px: Float, py: Float): Boolean {
+    val bw = l.sizeRel * w; val bh = bw * t.imageAspect
+    val dx = px - l.x * w; val dy = py - l.y * h
+    val rad = Math.toRadians(-l.rotation.toDouble())
+    val lx = dx * kotlin.math.cos(rad) - dy * kotlin.math.sin(rad); val ly = dx * kotlin.math.sin(rad) + dy * kotlin.math.cos(rad)
+    return kotlin.math.abs(lx) <= bw / 2 + 12 && kotlin.math.abs(ly) <= bh / 2 + 12
+}
+
 /** The text's motion path (dashed) with its keyframe dots, and where it is now. */
 @Composable
 private fun MotionPathOverlay(t: VideoText, playhead: Long) {
@@ -307,7 +355,8 @@ private fun MotionPathOverlay(t: VideoText, playhead: Long) {
             val centre = Offset(x * size.width, y * size.height)
             // Selection box, so the text can be found and grabbed even when it sits fully behind a person.
             t.layerAt(playhead)?.let { layer ->
-                com.hinterlay.app.render.Compositor.measure(layer, size.width.toInt())?.let { m ->
+                (if (t.isImage) Size(layer.sizeRel * size.width, layer.sizeRel * size.width * t.imageAspect)
+                 else com.hinterlay.app.render.Compositor.measure(layer, size.width.toInt())?.let { Size(it.width.toFloat(), it.height.toFloat()) })?.let { m ->
                     val pad = 6.dp.toPx()
                     val w = m.width + pad * 2; val h = m.height + pad * 2
                     val c = Offset(layer.x * size.width, layer.y * size.height)
@@ -337,14 +386,16 @@ private fun KeyframeButton(vm: VideoEditorViewModel, t: VideoText, playhead: Lon
 }
 
 @Composable
-private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoClip?, panel: Panel, onPanel: (Panel) -> Unit, vm: VideoEditorViewModel, onAddClips: () -> Unit) {
+private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoClip?, panel: Panel, onPanel: (Panel) -> Unit, vm: VideoEditorViewModel, onAddClips: () -> Unit, onRecord: () -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         when {
             selText != null -> {
-                Tool("Edit", Icons.Outlined.Edit, panel == Panel.TEXT) { onPanel(Panel.TEXT) }
-                Tool("Style", Icons.Outlined.Palette, panel == Panel.STYLE) { onPanel(Panel.STYLE) }
+                if (!selText.isImage) {
+                    Tool("Edit", Icons.Outlined.Edit, panel == Panel.TEXT) { onPanel(Panel.TEXT) }
+                    Tool("Style", Icons.Outlined.Palette, panel == Panel.STYLE) { onPanel(Panel.STYLE) }
+                }
                 Tool("Keyframes", Icons.Outlined.Timeline, panel == Panel.KEYS) { onPanel(Panel.KEYS) }
-                Tool("Bend", Icons.Outlined.Gesture, panel == Panel.BEND) { onPanel(Panel.BEND) }
+                if (!selText.isImage) Tool("Bend", Icons.Outlined.Gesture, panel == Panel.BEND) { onPanel(Panel.BEND) }
                 Tool("In / out", Icons.Outlined.AutoAwesome, panel == Panel.MOTION) { onPanel(Panel.MOTION) }
                 Tool(if (selText.style.behindSubject) "Behind" else "In front", Icons.Outlined.PersonOutline, selText.style.behindSubject) {
                     vm.updateText(selText.id) { it.copy(style = it.style.copy(behindSubject = !it.style.behindSubject)) }
@@ -357,6 +408,7 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
                 Tool("Speed", Icons.Outlined.Speed, panel == Panel.SPEED) { onPanel(Panel.SPEED) }
                 Tool("Volume", Icons.Outlined.VolumeUp, panel == Panel.VOLUME) { onPanel(Panel.VOLUME) }
                 Tool("Transition", Icons.Outlined.CompareArrows, panel == Panel.TRANSITION) { onPanel(Panel.TRANSITION) }
+                Tool("Reverse", Icons.Outlined.SettingsBackupRestore, panel == Panel.REVERSE || selClip.reversed) { onPanel(Panel.REVERSE) }
                 Tool("Earlier", Icons.AutoMirrored.Filled.Undo, false) { vm.moveClip(selClip.id, -1) }
                 Tool("Later", Icons.AutoMirrored.Filled.Redo, false) { vm.moveClip(selClip.id, 1) }
                 Tool("Copy", Icons.Outlined.ContentCopy, false) { vm.duplicateSelected() }
@@ -364,6 +416,8 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
             }
             else -> {
                 Tool("Text", Icons.Outlined.TextFields, false) { vm.addText() }
+                Tool("Picture", Icons.Outlined.AddPhotoAlternate, panel == Panel.ADD) { onPanel(Panel.ADD) }
+                Tool("Voice", Icons.Outlined.Mic, false) { onRecord() }
                 Tool("Clips", Icons.Outlined.VideoLibrary, false) { onAddClips() }
                 Tool("Music", Icons.Outlined.MusicNote, panel == Panel.MUSIC) { onPanel(Panel.MUSIC) }
                 Tool("Frame", Icons.Outlined.AspectRatio, panel == Panel.RATIO) { onPanel(Panel.RATIO) }
@@ -392,7 +446,7 @@ private fun ChipRow(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, c: VideoClip?, playhead: Long, onPickMusic: () -> Unit) {
+private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, c: VideoClip?, v: VoiceOver?, playhead: Long, onPickMusic: () -> Unit, onPickPicture: (Boolean) -> Unit, onStickers: () -> Unit) {
     val project by vm.project.collectAsState()
     val clock = rememberIconClock()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -543,7 +597,97 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                     LabeledSlider("Music volume", m?.volume ?: 1f, 0f..1.5f, m?.let { "%.0f%%".format(it.volume * 100) } ?: "Off") { v -> m?.let { vm.setMusic(it.copy(volume = v)) } }
                 }
             }
+            Panel.REVERSE -> if (c != null) ReversePanel(vm, c, playhead)
+            Panel.VOICE -> if (v != null) {
+                Text("Voice-over · ${fmtTime(v.startMs)} – ${fmtTime(v.endMs)}", style = MaterialTheme.typography.labelLarge)
+                Text("Noise reduction", style = MaterialTheme.typography.labelLarge)
+                ChipRow { NoiseReduction.entries.forEach { n -> Chip(v.noise == n, { vm.updateVoice(v.id) { it.copy(noise = n) }; vm.previewRange(v.startMs, minOf(v.endMs, v.startMs + 4000)) }, { Text(n.label) }) } }
+                Text("Takes out steady background sound (fan, hiss, hum, traffic) learnt from the pauses between your words.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LabeledSlider("Voice volume", v.volume, 0f..2f, "%.0f%%".format(v.volume * 100)) { x -> vm.updateVoice(v.id, record = false) { it.copy(volume = x) } }
+                SwitchRow("Lower the music while you speak", project.duckMusic, { vm.setDuckMusic(it) })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton("Play", { vm.previewRange(v.startMs, v.endMs) }, icon = Icons.Filled.PlayArrow)
+                    SecondaryButton("Delete", { vm.deleteSelected() }, icon = Icons.Outlined.Delete)
+                }
+            }
+            Panel.ADD -> {
+                Text("Pictures and stickers sit behind the subject like text does, and move with keyframes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton("Cut-out sticker", { onPickPicture(true) }, icon = Icons.Outlined.ContentCut)
+                    SecondaryButton("Whole picture", { onPickPicture(false) }, icon = Icons.Outlined.Image)
+                }
+                SecondaryButton("My stickers", onStickers, icon = Icons.Outlined.EmojiEmotions)
+            }
             Panel.NONE -> Unit
+        }
+    }
+}
+
+/** Reverse the whole clip, or just a part of it (that part becomes its own backwards piece). */
+@Composable
+private fun ReversePanel(vm: VideoEditorViewModel, c: VideoClip, playhead: Long) {
+    val project by vm.project.collectAsState()
+    val idx = project.clips.indexOfFirst { it.id == c.id }
+    val start = if (idx >= 0) project.clipStarts()[idx] else 0L
+    val len = c.playedMs
+    val here = (playhead - start).coerceIn(0, len)
+    var from by remember(c.id) { mutableFloatStateOf((here.toFloat() / 1000f).coerceAtMost((len - 500).coerceAtLeast(0) / 1000f)) }
+    var to by remember(c.id) { mutableFloatStateOf(minOf(len / 1000f, from + 1.5f)) }
+    SwitchRow("Play the whole clip backwards", c.reversed, { vm.toggleReverse(c.id); vm.previewRange(start, start + minOf(len, 3000L)) }, subtitle = "Picture and sound")
+    Text("Or reverse just a part", style = MaterialTheme.typography.labelLarge)
+    LabeledSlider("From", from, 0f..(len / 1000f), "%.1f s".format(from)) { x -> from = x.coerceAtMost(to - 0.2f).coerceAtLeast(0f); vm.seek(start + (from * 1000).toLong()) }
+    LabeledSlider("To", to, 0f..(len / 1000f), "%.1f s".format(to)) { x -> to = x.coerceAtLeast(from + 0.2f).coerceAtMost(len / 1000f); vm.seek(start + (to * 1000).toLong()) }
+    SecondaryButton("Reverse this part", {
+        vm.reversePart(c.id, (from * 1000).toLong(), (to * 1000).toLong())
+        vm.previewRange(start + (from * 1000).toLong(), start + (to * 1000).toLong())
+    }, enabled = to - from >= 0.2f, icon = Icons.Outlined.SettingsBackupRestore)
+}
+
+/** Shown on the preview while recording: a red dot, the time, and the microphone level. */
+@Composable
+private fun RecordingBadge(vm: VideoEditorViewModel, modifier: Modifier) {
+    val level by vm.micLevel.collectAsState()
+    val playhead by vm.playhead.collectAsState()
+    Row(modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error))
+        Text("  Recording  ${fmtTime(playhead)}", style = MaterialTheme.typography.labelMedium, color = Color.White)
+        Box(Modifier.padding(start = 8.dp).width(48.dp).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
+            Box(Modifier.fillMaxWidth((level * 3f).coerceIn(0f, 1f)).height(3.dp).background(Color.White))
+        }
+    }
+}
+
+@Composable
+private fun RecordingBar(vm: VideoEditorViewModel) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Speak now. The video plays silently so only your voice is recorded.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        PrimaryButton(text = "Stop", onClick = { vm.stopVoice() }, modifier = Modifier.padding(start = 12.dp))
+    }
+}
+
+/** The stickers the user already made in Hinterlay (WhatsApp pack). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StickerSheet(onDismiss: () -> Unit, onPick: (java.io.File) -> Unit) {
+    val context = LocalContext.current
+    val files = remember { com.hinterlay.app.sticker.StickerStore.list(context) }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("My stickers", style = MaterialTheme.typography.titleLarge)
+            if (files.isEmpty()) Text("No stickers yet. Make some in Stickers (from the centre button), or use a cut-out sticker from a photo.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(4), Modifier.heightIn(max = 360.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(files.size) { i ->
+                    val f = files[i]
+                    val bmp = remember(f) { android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() }
+                    Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)).clickable { onPick(f) }.padding(6.dp)) {
+                        bmp?.let { Image(it, "Sticker", Modifier.fillMaxSize()) }
+                    }
+                }
+            }
         }
     }
 }
@@ -556,7 +700,7 @@ private fun ExportSheet(onDismiss: () -> Unit, onExport: (VideoExport.Quality) -
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Export video", style = MaterialTheme.typography.titleLarge)
             ChipRow { VideoExport.Quality.entries.forEach { e -> Chip(q == e, { q = e }, { Text(e.label) }) } }
-            Text("Text behind people is worked out for every frame, so longer videos take a little while. A short full-screen ad plays first.",
+            Text("Text behind the subject is worked out for every frame, so longer videos take a little while. A short full-screen ad plays first.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             PrimaryButton("Export", { onExport(q) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Share)
         }

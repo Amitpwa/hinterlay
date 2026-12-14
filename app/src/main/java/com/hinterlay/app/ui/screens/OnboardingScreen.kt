@@ -52,7 +52,7 @@ private class Page(val title: String, val body: String)
 
 private val Pages = listOf(
     Page("Pick any photo", "Hinterlay finds the subject right on your phone. Your photo never leaves the device."),
-    Page("Put text behind it", "Words slide behind people, pets and objects for that magazine-cover depth."),
+    Page("Put text behind it", "Words slide behind the subject (a person, pet or object) for that magazine-cover depth."),
     Page("Make it yours", "Premium fonts, glossy bubble type, shadows and perspective that match your scene."),
     Page("Bring it to life", "Turn any creation into a 3D wallpaper that moves with your phone."),
 )

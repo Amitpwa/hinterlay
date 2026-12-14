@@ -28,14 +28,36 @@ object AudioMix {
                     val outFrames = (clip.playedMs * Music.RATE / 1000).toInt()
                     val base = (startMs * Music.RATE / 1000).toInt()
                     for (f in 0 until outFrames) {
-                        val sf = (f * clip.speed).toInt()          // speed changes pitch too, like a tape
-                        if (sf >= srcFrames || base + f >= frames) break
+                        val fwd = (f * clip.speed).toInt()          // speed changes pitch too, like a tape
+                        if (fwd >= srcFrames || base + f >= frames) break
+                        val sf = if (clip.reversed) srcFrames - 1 - fwd else fwd
                         for (ch in 0 until Music.CHANNELS) acc[(base + f) * Music.CHANNELS + ch] += src[sf * Music.CHANNELS + ch] * clip.volume
                     }
                 }
             }
             startMs += clip.playedMs
         }
+        // Voice-overs (cleaned at their noise setting), and how much each moment is "speaking" for ducking.
+        val speaking = FloatArray(frames)
+        for (v in project.voices) {
+            val raw = com.hinterlay.app.audio.VoiceRecorder.read(File(v.path)) ?: continue
+            val pcm = com.hinterlay.app.audio.Denoise.apply("${v.path}#${v.noise}", raw, v.noise.strength)
+            val base = (v.startMs * Music.RATE / 1000).toInt()
+            any = true
+            for (k in pcm.indices) {
+                val f = base + k
+                if (f >= frames) break
+                val sample = pcm[k] * v.volume
+                for (ch in 0 until Music.CHANNELS) acc[f * Music.CHANNELS + ch] += sample
+                speaking[f] = 1f
+            }
+        }
+        // Smooth on/off into a gentle envelope: ~0.15 s down, ~0.6 s back up.
+        if (project.duckMusic && project.voices.isNotEmpty()) {
+            val down = 1f / (0.15f * Music.RATE); val up = 1f / (0.6f * Music.RATE)
+            var e = 0f
+            for (f in 0 until frames) { e = if (speaking[f] > e) minOf(1f, e + down) else maxOf(0f, e - up); speaking[f] = e }
+        } else speaking.fill(0f)
         project.music?.let { m ->
             val pcm = when {
                 m.builtIn != null -> Music.synth(m.builtIn, total / 1000.0)
@@ -48,7 +70,7 @@ object AudioMix {
                 // the video's real start and end (not a dip at every loop seam).
                 val bed = ShortArray(acc.size) { pcm[it % pcm.size] }
                 Music.fade(bed, 150, 1200)
-                for (i in acc.indices) acc[i] += bed[i] * m.volume
+                for (i in acc.indices) acc[i] += bed[i] * m.volume * (1f - 0.7f * speaking[i / Music.CHANNELS])
             }
         }
         if (!any) return null
@@ -57,6 +79,10 @@ object AudioMix {
 }
 
 /** Renders a [VideoProject] to an MP4 and saves it to Movies/Hinterlay. */
+private typealias Cut = Triple<Int, Int, ByteArray>
+/** Marks a frame whose cut-out is the blend of its neighbours'. */
+private val BLEND: Cut = Triple(0, 0, ByteArray(0))
+
 object VideoExport {
     const val FPS = 30
 
@@ -73,14 +99,82 @@ object VideoExport {
         val audio = AudioMix.mix(context, project)?.let { VideoEncoder.encodeAac(it) }
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val out = File(dir, "hinterlay_video_${System.currentTimeMillis()}.mp4")
-        val ok = VideoRenderer(context, w, h).use { renderer ->
-            VideoEncoder.encode(
-                out, w, h, FPS, frames,
-                draw = { i: Int, canvas: Canvas -> renderer.render(project, i * 1000L / FPS, canvas) },
-                onProgress = { onProgress(0.02f + it * 0.96f) },
-                audio = audio,
-            )
+        // Three things run at once: a reader thread draws the clip pictures in order, worker threads find the
+        // subject (the slowest step; every 2nd frame, the ones between blend their neighbours' cut-outs), and
+        // this thread puts the text on, then encodes, in order.
+        val workers = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 3)
+        val slots = Array(workers * 2 + 4) { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }
+        val free = java.util.concurrent.Semaphore(slots.size)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(workers) { r -> Thread(r, "export-cutout") }
+        val segmenters = java.util.concurrent.ConcurrentLinkedQueue<PeopleMask>()
+        val seg = ThreadLocal.withInitial { PeopleMask().also { segmenters.add(it) } }
+        /** Per frame: null = no text behind the subject then; else the cut-out (null inside = blend neighbours). */
+        val ready = Array(frames) { java.util.concurrent.CompletableFuture<java.util.concurrent.Future<Cut?>?>() }
+        val cuts = HashMap<Int, Cut?>()
+        val stopped = java.util.concurrent.atomic.AtomicBoolean(false)
+        var maskBmp: Bitmap? = null
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        var waited = 0L
+        val ok = try {
+            VideoRenderer(context, w, h).use { renderer ->
+                val reader = Thread({
+                    try {
+                        for (j in 0 until frames) {
+                            free.acquire()
+                            if (stopped.get()) return@Thread
+                            val slot = slots[j % slots.size]
+                            val need = renderer.picture(project, j * 1000L / FPS, slot)
+                            ready[j].complete(when {
+                                !need -> null
+                                j % 2 == 0 || j == frames - 1 -> pool.submit(java.util.concurrent.Callable { seg.get()!!.alpha(slot, PeopleMask.WORK) })
+                                else -> java.util.concurrent.CompletableFuture.completedFuture(BLEND)
+                            })
+                        }
+                    } catch (e: Throwable) { ready.forEach { it.completeExceptionally(e) } }
+                }, "export-reader").apply { start() }
+                fun cut(j: Int): Cut? = cuts.getOrPut(j) { ready[j].get()?.get() }
+                val result = VideoEncoder.encode(
+                    out, w, h, FPS, frames,
+                    draw = { i: Int, canvas: Canvas ->
+                        val tw = android.os.SystemClock.elapsedRealtime()
+                        var a = cut(i)
+                        if (a === BLEND) {
+                            // Between two cut-outs: their average (the next one is already on its way).
+                            val before = cut(i - 1)?.takeIf { it !== BLEND }
+                            val after = if (i + 1 < frames) cut(i + 1)?.takeIf { it !== BLEND } else null
+                            a = when {
+                                before != null && after != null && before.first == after.first && before.second == after.second ->
+                                    Triple(before.first, before.second, ByteArray(before.third.size) { k ->
+                                        (((before.third[k].toInt() and 0xFF) + (after.third[k].toInt() and 0xFF) + 1) shr 1).toByte()
+                                    })
+                                else -> before ?: after
+                            }
+                        }
+                        waited += android.os.SystemClock.elapsedRealtime() - tw
+                        val mask = a?.let { (mw, mh, bytes) ->
+                            val m = maskBmp?.takeIf { it.width == mw && it.height == mh }
+                                ?: Bitmap.createBitmap(mw, mh, Bitmap.Config.ALPHA_8).also { maskBmp = it }
+                            m.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(bytes)); m
+                        }
+                        renderer.finish(project, i * 1000L / FPS, slots[i % slots.size], mask, canvas)
+                        cuts.remove(i - 1)
+                        free.release()
+                    },
+                    onProgress = { onProgress(0.02f + it * 0.96f) },
+                    audio = audio,
+                )
+                stopped.set(true); free.release(slots.size); reader.join()
+                result
+            }
+        } finally {
+            stopped.set(true)
+            pool.shutdownNow()
+            segmenters.forEach { it.close() }
+            slots.forEach { it.recycle() }
+            maskBmp?.recycle()
         }
+        val took = android.os.SystemClock.elapsedRealtime() - t0
+        android.util.Log.d("VideoExport", "$frames frames ${w}x$h in $took ms (${took / frames.coerceAtLeast(1)} ms/frame, waiting $waited ms, $workers cut-out workers)")
         if (!ok) return null
         val saved = Exporter.saveVideoToGallery(context, out)
         onProgress(1f)

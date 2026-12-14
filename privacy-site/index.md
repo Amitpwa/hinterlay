@@ -6,7 +6,7 @@ title: Hinterlay Privacy Policy
 
 # Hinterlay Privacy Policy
 
-**Last updated:** 12 October 2026
+**Last updated:** 14 December 2026
 **Publisher:** Ashutosh Pandey
 **Contact:** [ashutoshpandeyies@gmail.com](mailto:ashutoshpandeyies@gmail.com)
 
@@ -31,9 +31,10 @@ Hinterlay is a photo editor for Android that puts text behind the subject of you
 
 Hinterlay edits photos you choose with Android's photo picker, or take with the in-app camera. Subject detection, text placement, erasing, cropping and skin smoothing all run **on your phone** using Google ML Kit. We do not upload, store on a server, or share your photos. Exported images are saved to your gallery (Pictures/Hinterlay) and are shared only when you choose to share them.
 
-## 2. Camera and location
+## 2. Camera, microphone and location
 
 - **Camera.** Used only while the camera screen is open, to take a photo you choose to edit. Face masks are placed with on-device face detection. Faces are not stored, identified or uploaded.
+- **Microphone.** Used only when you tap Voice in the video editor, to record a voice-over for your video. The recording and its noise reduction stay **on your phone** and are never uploaded.
 - **Approximate location.** Used only if you tap the **Place** stamp, to print the name of your city or area on a photo. Your coordinates are turned into a place name by Android's built-in geocoder (which may use Google's location service). We do not save or receive your location.
 
 Both permissions are optional. The app works without them.
@@ -59,7 +60,7 @@ To understand which features are useful, Hinterlay uses:
 | Service | What it records | Notes |
 |---|---|---|
 | **Google Firebase and Google Analytics** | A random install identifier, app version, Android version, language, which screens are opened, and counts of actions such as exports or stickers made. | No photos, typed text, names, emails or phone numbers. |
-| **Microsoft Clarity** | How menus and browsing screens are used (taps, scrolls, screen layout). | **Switched off on every screen that can show your photos:** the editor, crop and camera. |
+| **Microsoft Clarity** | How menus and browsing screens are used (taps, scrolls, screen layout). | **Switched off on every screen that can show your photos or videos:** the editor, crop, camera, video editor, Library and stickers. |
 
 Both follow one switch: **More, Share anonymous usage data**. Turn it off and they stop. You can also decline when the app first asks.
 

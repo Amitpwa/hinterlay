@@ -35,7 +35,7 @@ object DailyIdeas {
         "Boss mode 💼" to "Big black letters, standing right behind you. Try it today.",
         "Soft life 🌸" to "Elegant serif behind a portrait. Calm, clean, very you.",
         "Pet tax 🐶" to "Your pet's name, huge, behind them. The internet will thank you.",
-        "Throwback 📸" to "Old photo, new look. Add the year behind the people in it.",
+        "Throwback 📸" to "Old photo, new look. Add the year behind the subject.",
         "Make it pop 💥" to "Gold, chrome or ice letters behind your subject. One tap in Effects.",
         "Name in lights 💡" to "Write a friend's name behind them and send it as a surprise.",
     )

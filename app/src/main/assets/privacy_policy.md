@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: 12 October 2026
+Last updated: 14 December 2026
 
 Publisher: Ashutosh Pandey
 
@@ -16,8 +16,9 @@ Contact: ashutoshpandeyies@gmail.com
 ## 1. Your photos stay on your device
 Hinterlay edits photos you choose with Android's photo picker, or take with the in-app camera. Subject detection, text placement, erasing, cropping and skin smoothing run on your phone using Google ML Kit. We do not upload, store on a server, or share your photos. Exported images are saved to your gallery (Pictures/Hinterlay) and shared only when you choose to share them.
 
-## 2. Camera and location
+## 2. Camera, microphone and location
 - Camera: used only while the camera screen is open, to take a photo you choose to edit. Face masks use on-device face detection; faces are not stored, identified or uploaded.
+- Microphone: used only when you tap Voice in the video editor, to record a voice-over for your video. The recording and its noise reduction stay on your phone; they are never uploaded.
 - Approximate location: used only if you tap the Place stamp, to print your city or area on a photo. Android's built-in geocoder turns your coordinates into a place name. We do not save or receive your location.
 - Both permissions are optional.
 
@@ -32,7 +33,7 @@ Hinterlay is free and shows ads from Google AdMob. Google may use your advertisi
 
 ## 5. Usage data and analytics
 - Google Firebase and Google Analytics record a random install identifier, app version, Android version, language, which screens are opened and counts of actions such as exports. No photos, typed text, names, emails or phone numbers.
-- Microsoft Clarity records how menus and browsing screens are used (taps, scrolls, layout). It is switched off on every screen that can show your photos: the editor, crop and camera.
+- Microsoft Clarity records how menus and browsing screens are used (taps, scrolls, layout). It is switched off on every screen that can show your photos or videos: the editor, crop, camera, video editor, Library and stickers.
 - Both follow one switch: More, Share anonymous usage data.
 
 ## 6. Notifications and content

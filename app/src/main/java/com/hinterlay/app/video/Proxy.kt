@@ -165,7 +165,7 @@ class ProxyStore(context: Context) : Closeable {
                 tmp.renameTo(maskFile(key, m)) // whole files only, so a half-written mask is never read
                 synchronized(have) { have.set(m) }
                 done++
-                if (done % 3 == 0) _status.value = Status(if (of > 1) "Preparing text behind people ${pos + 1}/$of" else "Preparing text behind people", done.toFloat() / count)
+                if (done % 3 == 0) _status.value = Status(if (of > 1) "Preparing text behind subject ${pos + 1}/$of" else "Preparing text behind subject", done.toFloat() / count)
             }
         }
         File(dir(key), "masks.done").writeText(count.toString())

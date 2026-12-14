@@ -29,6 +29,7 @@ import com.hinterlay.app.video.VideoRatio
 import com.hinterlay.app.video.VideoRenderer
 import com.hinterlay.app.video.VideoStore
 import com.hinterlay.app.video.VideoText
+import com.hinterlay.app.video.VoiceOver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -46,6 +47,7 @@ sealed interface Selection {
     data object None : Selection
     data class Clip(val id: Long) : Selection
     data class Text(val id: Long) : Selection
+    data class Voice(val id: Long) : Selection
 }
 
 sealed interface ExportUi {
@@ -184,6 +186,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         when (val s = _selection.value) {
             is Selection.Clip -> edit { p -> p.copy(clips = p.clips.filterNot { it.id == s.id }) }
             is Selection.Text -> edit { p -> p.copy(texts = p.texts.filterNot { it.id == s.id }) }
+            is Selection.Voice -> edit { p -> p.copy(voices = p.voices.filterNot { it.id == s.id }) } // file kept for undo
             Selection.None -> return
         }
         _selection.value = Selection.None
@@ -193,7 +196,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         when (val s = _selection.value) {
             is Selection.Clip -> edit { p -> val i = p.clips.indexOfFirst { it.id == s.id }; if (i < 0) p else p.copy(clips = p.clips.toMutableList().apply { add(i + 1, p.clips[i].copy(id = newId())) }) }
             is Selection.Text -> { val t = text(s.id) ?: return; val id = newId(); edit { p -> p.copy(texts = p.texts + t.copy(id = id, style = t.style.copy(id = id, y = (t.style.y + 0.08f).coerceAtMost(0.9f)), position = t.position.copy(baseY = (t.position.baseY + 0.08f).coerceAtMost(0.9f)))) }; _selection.value = Selection.Text(id) }
-            Selection.None -> Unit
+            is Selection.Voice, Selection.None -> Unit
         }
     }
 
@@ -223,6 +226,128 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         edit { it.copy(texts = it.texts + t) }
         _selection.value = Selection.Text(id)
     }
+
+    // ---- Pictures and stickers ---------------------------------------------------------------------------
+
+    /**
+     * Adds a picture as a layer at the playhead, behind the subject. With [cutOut] only its own subject is kept
+     * (background removed on the phone), so it looks like a sticker. Stickers from the WhatsApp pack keep
+     * their transparency as they are.
+     */
+    fun addPicture(uri: Uri?, file: java.io.File?, cutOut: Boolean, label: String) {
+        viewModelScope.launch {
+            _busy.value = if (cutOut) "Cutting out the subject…" else "Adding…"
+            val saved = withContext(Dispatchers.Default) {
+                runCatching {
+                    val src = when {
+                        file != null -> android.graphics.BitmapFactory.decodeFile(file.path)
+                        uri != null -> com.hinterlay.app.render.ImageLoader.decode(ctx, uri).let { b ->
+                            val k = 1600f / maxOf(b.width, b.height)
+                            if (k < 1f) Bitmap.createScaledBitmap(b, (b.width * k).toInt(), (b.height * k).toInt(), true) else b
+                        }
+                        else -> null
+                    } ?: return@runCatching null
+                    val img = if (cutOut) com.hinterlay.app.render.SubjectDetector().let { d ->
+                        try { d.extract(src) {} ?: src } finally { d.close() }
+                    }.let { trimTransparent(it) } else src
+                    val out = java.io.File(java.io.File(ctx.filesDir, "video/media").apply { mkdirs() }, "${newId()}.png")
+                    out.outputStream().use { img.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    out to img.height.toFloat() / img.width
+                }.getOrNull()
+            }
+            _busy.value = null
+            val (f, aspect) = saved ?: return@launch
+            val p = _project.value
+            val id = newId()
+            val start = _playhead.value.coerceAtMost((p.durationMs - 500).coerceAtLeast(0))
+            val style = TextLayer(id = id, text = label, sizeRel = 0.5f, y = 0.4f, behindSubject = true)
+            val t = VideoText(id, style, start, (start + 3000).coerceAtMost(p.durationMs.coerceAtLeast(start + 1000)),
+                enter = TextAnim.POP, image = f.path, imageAspect = aspect)
+            edit { it.copy(texts = it.texts + t) }
+            _selection.value = Selection.Text(id)
+        }
+    }
+
+    /** Crops a cut-out to its visible part, so the layer's box hugs the subject. */
+    private fun trimTransparent(b: Bitmap): Bitmap {
+        val w = b.width; val h = b.height
+        val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h)
+        var l = w; var t = h; var r = -1; var btm = -1
+        for (y in 0 until h) for (x in 0 until w) if ((px[y * w + x] ushr 24) > 16) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > btm) btm = y }
+        if (r < l || btm < t) return b
+        return Bitmap.createBitmap(b, l, t, r - l + 1, btm - t + 1)
+    }
+
+    // ---- Reverse ------------------------------------------------------------------------------------------
+
+    fun toggleReverse(id: Long) = updateClip(id) { it.copy(reversed = !it.reversed) }
+
+    /**
+     * Reverses only part of a clip: [fromMs]..[toMs] (times inside the clip as it plays) become their own
+     * piece, played backwards; the parts before and after stay as they were.
+     */
+    fun reversePart(id: Long, fromMs: Long, toMs: Long) {
+        val p = _project.value
+        val i = p.clips.indexOfFirst { it.id == id }
+        if (i < 0) return
+        val c = p.clips[i]
+        val a = c.sourceTimeMs(minOf(fromMs, toMs)); val b = c.sourceTimeMs(maxOf(fromMs, toMs))
+        val lo = minOf(a, b); val hi = maxOf(a, b)
+        if (hi - lo < 200) return
+        val pieces = mutableListOf<VideoClip>()
+        val mid = c.copy(id = newId(), trimStartMs = lo, trimEndMs = hi, reversed = !c.reversed, transition = Transition.NONE)
+        // In play order: what comes before the part, the part (backwards), what comes after.
+        val before = if (c.reversed) c.copy(trimStartMs = hi) else c.copy(trimEndMs = lo)
+        val after = (if (c.reversed) c.copy(trimEndMs = lo) else c.copy(trimStartMs = hi)).copy(id = newId(), transition = Transition.NONE)
+        if (before.trimEndMs - before.trimStartMs >= 150) pieces += before
+        pieces += if (pieces.isEmpty()) mid.copy(transition = c.transition, transitionMs = c.transitionMs) else mid
+        if (after.trimEndMs - after.trimStartMs >= 150) pieces += after
+        edit { it.copy(clips = it.clips.toMutableList().apply { removeAt(i); addAll(i, pieces) }) }
+        _selection.value = Selection.Clip(mid.id)
+    }
+
+    // ---- Voice-over ---------------------------------------------------------------------------------------
+
+    private var recorder: com.hinterlay.app.audio.VoiceRecorder? = null
+    private var recordFile: java.io.File? = null
+    private var recordStart = 0L
+    private val _recording = MutableStateFlow(false); val recording = _recording.asStateFlow()
+    /** Microphone level 0..1 while recording, for the meter. */
+    private val _micLevel = MutableStateFlow(0f); val micLevel = _micLevel.asStateFlow()
+
+    /** Starts recording at the playhead while the video plays silently. False if the microphone can't start. */
+    fun startVoice(): Boolean {
+        if (_recording.value || _project.value.clips.isEmpty()) return false
+        pause()
+        if (_playhead.value >= _project.value.durationMs - 300) _playhead.value = 0
+        val f = java.io.File(java.io.File(ctx.filesDir, "video/voice").apply { mkdirs() }, "${newId()}.wav")
+        val r = com.hinterlay.app.audio.VoiceRecorder(f)
+        if (!r.start()) return false
+        recorder = r; recordFile = f; recordStart = _playhead.value
+        _recording.value = true
+        playRange(null, null, muted = true)
+        viewModelScope.launch { while (_recording.value) { _micLevel.value = r.level; delay(50) } ; _micLevel.value = 0f }
+        return true
+    }
+
+    /** Stops recording; the take becomes a voice-over clip on the timeline (selected). */
+    fun stopVoice() {
+        val r = recorder ?: return
+        recorder = null
+        _recording.value = false
+        pause()
+        val ms = r.stop()
+        val f = recordFile ?: return
+        if (ms < 300) { f.delete(); return }
+        val v = VoiceOver(newId(), f.path, recordStart, ms.coerceAtMost(_project.value.durationMs - recordStart))
+        edit { it.copy(voices = it.voices + v) }
+        mixCache = null
+        _selection.value = Selection.Voice(v.id)
+    }
+
+    fun voice(id: Long) = _project.value.voices.firstOrNull { it.id == id }
+    fun updateVoice(id: Long, record: Boolean = true, f: (VoiceOver) -> VoiceOver) = edit(record) { p -> p.copy(voices = p.voices.map { if (it.id == id) f(it) else it }) }
+    fun setDuckMusic(on: Boolean) = edit { it.copy(duckMusic = on) }
 
     fun setRatio(r: VideoRatio) { edit { it.copy(ratio = r) }; rebuildRenderer() }
     fun setFill(fill: Boolean) = edit { it.copy(fill = fill) }
@@ -318,7 +443,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
 
     fun togglePlay() = if (_playing.value) pause() else play()
 
-    fun play() = playRange(null, null)
+    fun play() { if (_recording.value) stopVoice() else playRange(null, null) }
 
     /**
      * Plays [fromMs]..[toMs] once so a choice can be seen right away (a transition, an in/out motion,
@@ -332,7 +457,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         playRange(from, to)
     }
 
-    private fun playRange(fromMs: Long?, toMs: Long?) {
+    private fun playRange(fromMs: Long?, toMs: Long?, muted: Boolean = false) {
         val p = _project.value
         if (p.clips.isEmpty()) return
         val returnTo = if (fromMs != null) _playhead.value else null
@@ -343,7 +468,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         stillJob?.cancel()
         playJob = viewModelScope.launch(Dispatchers.Default) {
             val startT = _playhead.value
-            startAudio(p, startT)
+            if (!muted) startAudio(p, startT) // muted while recording a voice-over, so the mic only hears the voice
             val wall = SystemClock.elapsedRealtime()
             renderLock.withLock { ensureRenderer().fastPreview = true }
             var drawn = 0; var renderMs = 0L
@@ -365,6 +490,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
             val took = SystemClock.elapsedRealtime() - wall
             android.util.Log.d("VideoPreview", "played $drawn frames in $took ms (${if (took > 0) drawn * 1000 / took else 0} fps), ${if (drawn > 0) renderMs / drawn else 0} ms per frame")
             stopAudio()
+            if (muted && _recording.value) withContext(Dispatchers.Main) { stopVoice() } // reached the end while recording
             renderLock.withLock { renderer?.fastPreview = false }
             if (isActive && returnTo != null) _playhead.value = returnTo.coerceIn(0, (_project.value.durationMs - 1).coerceAtLeast(0))
             _playing.value = false
@@ -375,7 +501,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     fun pause() { _playing.value = false; playJob?.cancel(); playJob = null; stopAudio(); requestStill() }
 
     private suspend fun startAudio(p: VideoProject, fromMs: Long) {
-        val mix = mixCache?.takeIf { it.first.clips == p.clips && it.first.music == p.music }?.second
+        val mix = mixCache?.takeIf { it.first.clips == p.clips && it.first.music == p.music && it.first.voices == p.voices && it.first.duckMusic == p.duckMusic }?.second
             ?: withContext(Dispatchers.IO) { AudioMix.mix(ctx, p) }.also { mixCache = p to it }
         mix ?: return
         val start = ((fromMs * Music.RATE / 1000).toInt() * Music.CHANNELS).coerceIn(0, mix.size)
@@ -411,6 +537,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     fun dismissExport() { _export.value = ExportUi.Idle }
 
     override fun onCleared() {
+        if (_recording.value) stopVoice()
         pause()
         kotlinx.coroutines.runBlocking { saveDraft(withThumb = true) }
         renderer?.close(); buffers.forEach { it?.recycle() }

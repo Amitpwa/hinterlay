@@ -24,7 +24,8 @@ object Insights {
     private var photoScreen = false
 
     /** Screens that may show a user's photo. Clarity must not run on them. */
-    private val photoScreens = setOf("editor", "camera", "quick_camera")
+    // Every screen that can show the user's own photos or videos (Library shows their creations).
+    private val photoScreens = setOf("editor", "camera", "quick_camera", "video", "library", "stickers", "depthclock", "arvideo")
 
     fun init(app: Application) {
         if (!Cloud.analyticsEnabled) return

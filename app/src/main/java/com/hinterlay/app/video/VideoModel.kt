@@ -51,12 +51,19 @@ data class VideoClip(
     val volume: Float = 1f,
     val transition: Transition = Transition.NONE,
     val transitionMs: Long = 500,
+    /** Plays backwards (picture and sound). */
+    val reversed: Boolean = false,
 ) {
     /** How long the clip lasts on the timeline. */
     val playedMs: Long get() = ((trimEndMs - trimStartMs) / speed).toLong().coerceAtLeast(MIN_CLIP_MS)
 
     /** Source time (inside the file) for a time [localMs] since this clip started on the timeline. */
-    fun sourceTimeMs(localMs: Long): Long = (trimStartMs + localMs * speed).toLong().coerceIn(trimStartMs, trimEndMs)
+    fun sourceTimeMs(localMs: Long): Long =
+        if (reversed) (trimEndMs - 1 - localMs * speed).toLong().coerceIn(trimStartMs, trimEndMs - 1)
+        else (trimStartMs + localMs * speed).toLong().coerceIn(trimStartMs, trimEndMs)
+
+    /** The source time of the clip's last shown frame (what a transition fades out of). */
+    val lastSourceMs: Long get() = if (reversed) trimStartMs else trimEndMs - 1
 }
 
 /**
@@ -80,7 +87,16 @@ data class VideoText(
     val exit: TextAnim = TextAnim.FADE,
     val enterMs: Long = 450,
     val exitMs: Long = 350,
+    /**
+     * A picture or sticker instead of words (PNG in the app's files). It moves, animates and can sit behind
+     * the subject exactly like text; its width is the style's sizeRel x the frame width.
+     */
+    val image: String? = null,
+    /** Height / width of [image]. */
+    val imageAspect: Float = 1f,
 ) {
+    val isImage get() = image != null
+
     val hasKeys get() = position.keys.isNotEmpty() || scale.keys.isNotEmpty() || rotation.keys.isNotEmpty() ||
         opacity.keys.isNotEmpty() || bend.keys.isNotEmpty() || spacing.keys.isNotEmpty()
 
@@ -146,6 +162,23 @@ data class VideoText(
 }
 
 /** Background music for the whole video. */
+/** How much background hiss and hum is taken out of a voice-over. */
+enum class NoiseReduction(val label: String, val strength: Float) {
+    OFF("Off", 0f), LIGHT("Light", 1.2f), MEDIUM("Medium", 2f), STRONG("Strong", 2.8f)
+}
+
+/** A recorded voice-over: a mono WAV in the app's files, placed at [startMs] on the timeline. */
+data class VoiceOver(
+    val id: Long,
+    val path: String,
+    val startMs: Long,
+    val durationMs: Long,
+    val volume: Float = 1f,
+    val noise: NoiseReduction = NoiseReduction.MEDIUM,
+) {
+    val endMs get() = startMs + durationMs
+}
+
 data class VideoMusic(val uri: Uri?, val builtIn: com.hinterlay.app.audio.Music.Track?, val name: String, val volume: Float = 0.8f)
 
 data class VideoProject(
@@ -155,6 +188,9 @@ data class VideoProject(
     val music: VideoMusic? = null,
     /** Fills the frame (crop) or shows the whole clip with blurred bars. */
     val fill: Boolean = true,
+    val voices: List<VoiceOver> = emptyList(),
+    /** Music gets quieter while a voice-over speaks. */
+    val duckMusic: Boolean = true,
 ) {
     val durationMs: Long get() = clips.sumOf { it.playedMs }
 

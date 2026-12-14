@@ -198,7 +198,7 @@ fun DepthClockScreen(onBack: () -> Unit, initialUri: Uri? = null) {
 
                     SwitchRow(
                         title = "Behind the subject",
-                        subtitle = "Tuck the clock behind the person or object",
+                        subtitle = "Tuck the clock behind the subject",
                         checked = config.behind,
                         onCheckedChange = { config = config.copy(behind = it) },
                         enabled = front != null,

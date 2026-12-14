@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -124,10 +126,14 @@ fun VideoTimeline(
                 }
                 // Text tracks: one row per text so they never overlap.
                 project.texts.forEach { t -> TextBar(vm, t, msPerDp, totalDp, selected = selection == Selection.Text(t.id)) }
+                // Voice-overs share one row (takes never overlap much; the later one draws on top).
+                if (project.voices.isNotEmpty()) Box(Modifier.width(totalDp).height(TEXT_H)) {
+                    project.voices.forEach { v -> VoiceBar(vm, v, msPerDp, selected = selection == Selection.Voice(v.id)) }
+                }
             }
         }
         // The fixed playhead.
-        Box(Modifier.align(Alignment.TopCenter).width(2.dp).height(20.dp + CLIP_H + 8.dp + TEXT_H.times(project.texts.size.coerceAtLeast(1)) + 8.dp).background(ink))
+        Box(Modifier.align(Alignment.TopCenter).width(2.dp).height(20.dp + CLIP_H + 8.dp + TEXT_H.times((project.texts.size + if (project.voices.isEmpty()) 0 else 1).coerceAtLeast(1)) + 8.dp).background(ink))
         Box(Modifier.align(Alignment.TopCenter).offset(y = (-3).dp).size(10.dp).clip(CircleShape).background(ink))
     }
 }
@@ -178,7 +184,9 @@ private fun ClipBlock(vm: VideoEditorViewModel, clip: VideoClip, x: Dp, w: Dp, s
                 t += tileMs
             }
         }
-        if (clip.speed != 1f) Text("${clip.speed}×", style = MaterialTheme.typography.labelSmall, color = Color.White,
+        // Small badges: speed and "◀◀" for a clip that plays backwards.
+        val badge = listOfNotNull(if (clip.reversed) "◀◀" else null, if (clip.speed != 1f) "${clip.speed}×" else null).joinToString(" ")
+        if (badge.isNotEmpty()) Text(badge, style = MaterialTheme.typography.labelSmall, color = Color.White,
             modifier = Modifier.align(Alignment.TopEnd).padding(end = if (selected) 20.dp else 6.dp, top = 4.dp).background(Color(0x99000000), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
         if (selected) {
             // Trim handles: drag the left edge to trim the start, the right edge to trim the end.
@@ -230,7 +238,7 @@ private fun TextBar(vm: VideoEditorViewModel, t: VideoText, msPerDp: Float, tota
                 },
         ) {
             Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.TextFields, null, Modifier.size(13.dp), tint = if (selected) paper else ink)
+                Icon(if (t.isImage) Icons.Outlined.Image else Icons.Outlined.TextFields, null, Modifier.size(13.dp), tint = if (selected) paper else ink)
                 Text(t.style.text, style = MaterialTheme.typography.labelSmall, color = if (selected) paper else ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
             }
             // Keyframe diamonds. On the selected bar, tapping one jumps the playhead onto it (so its easing can be set).
@@ -257,6 +265,33 @@ private fun TextBar(vm: VideoEditorViewModel, t: VideoText, msPerDp: Float, tota
                     val d = (dx * msPerDp).toLong(); vm.updateText(t.id, record = false) { v -> v.copy(endMs = (v.endMs + d).coerceIn(v.startMs + 300, vm.project.value.durationMs.coerceAtLeast(v.startMs + 300))) }
                 }
             }
+        }
+    }
+}
+
+/** A voice-over on the timeline; drag it (when selected) to move it in time. */
+@Composable
+private fun VoiceBar(vm: VideoEditorViewModel, v: com.hinterlay.app.video.VoiceOver, msPerDp: Float, selected: Boolean) {
+    val density = LocalDensity.current
+    val ink = MaterialTheme.colorScheme.onSurface
+    val paper = MaterialTheme.colorScheme.surface
+    Box(
+        Modifier.offset(x = (v.startMs / msPerDp).dp, y = 3.dp).width((v.durationMs / msPerDp).dp).height(TEXT_H - 6.dp).clip(RoundedCornerShape(6.dp))
+            .background(if (selected) ink else MaterialTheme.colorScheme.surfaceContainerHighest)
+            .border(1.dp, ink.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+            .clickable { vm.select(if (selected) Selection.None else Selection.Voice(v.id)) }
+            .pointerInput(v.id, selected) {
+                if (!selected) return@pointerInput
+                detectHorizontalDragGestures(onDragStart = { vm.beginGesture() }) { change, dx ->
+                    change.consume()
+                    val d = (with(density) { dx.toDp().value } * msPerDp).toLong()
+                    vm.updateVoice(v.id, record = false) { o -> o.copy(startMs = (o.startMs + d).coerceIn(0, (vm.project.value.durationMs - 300).coerceAtLeast(0))) }
+                }
+            },
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Mic, null, Modifier.size(13.dp), tint = if (selected) paper else ink)
+            Text("Voice", style = MaterialTheme.typography.labelSmall, color = if (selected) paper else ink, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
         }
     }
 }

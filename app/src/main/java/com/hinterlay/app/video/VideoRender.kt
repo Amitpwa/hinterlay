@@ -36,13 +36,15 @@ class ClipFrames(context: Context, uri: Uri, private val maxDim: Int) : Closeabl
         if (frameCount <= 0) return seek(us)
         val idx = ((us.toDouble() / durationUs) * frameCount).toInt().coerceIn(0, frameCount - 1)
         cache[idx]?.let { lastIndex = idx; return it }
-        val sequential = idx in (lastIndex + 1)..(lastIndex + 6)
+        val forward = idx in (lastIndex + 1)..(lastIndex + 6)
+        val backward = idx in (lastIndex - 6)..(lastIndex - 1) // a reversed clip reads its frames backwards
         lastIndex = idx
-        if (!sequential) return seek(us)
-        val count = min(BATCH, frameCount - idx)
-        val frames = runCatching { r.getFramesAtIndex(idx, count) }.getOrNull() ?: return seek(us)
+        if (!forward && !backward) return seek(us)
+        val from = if (forward) idx else max(0, idx - BATCH + 1)
+        val count = if (forward) min(BATCH, frameCount - idx) else idx - from + 1
+        val frames = runCatching { r.getFramesAtIndex(from, count) }.getOrNull() ?: return seek(us)
         evict()
-        frames.forEachIndexed { i, f -> cache[idx + i] = scaled(f) }
+        frames.forEachIndexed { i, f -> cache[from + i] = scaled(f) }
         return cache[idx]
     }
 
@@ -125,7 +127,7 @@ class PeopleMask : Closeable {
 
     override fun close() { runCatching { segmenter.close() }; maskBmp?.recycle(); maskBmp = null }
 
-    private companion object { const val WORK = 384f }
+    companion object { const val WORK = 384f }
 }
 
 /**
@@ -147,6 +149,7 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
     private val subjectBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val dstIn = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
     private val srcIn = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN) }
+    private val finishPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val full = RectF(0f, 0f, width.toFloat(), height.toFloat())
     private val maxDim = max(width, height)
 
@@ -172,17 +175,17 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
         var maskClip = clip; var maskSrc = toSrc; var maskRect = toRect
         if (i > 0 && clip.transition != Transition.NONE && local < clip.transitionMs) {
             val prev = project.clips[i - 1]
-            val fromRect = drawClip(project, prev, prev.trimEndMs - 1, fromBmp)
+            val fromRect = drawClip(project, prev, prev.lastSourceMs, fromBmp)
             val p = local / clip.transitionMs.toFloat()
             TransitionPainter.draw(frame, fromBmp, toBmp, clip.transition, p)
-            if (p < 0.5f) { maskClip = prev; maskSrc = prev.trimEndMs - 1; maskRect = fromRect }
+            if (p < 0.5f) { maskClip = prev; maskSrc = prev.lastSourceMs; maskRect = fromRect }
         } else frame.drawBitmap(toBmp, 0f, 0f, null)
 
         val active = project.texts.mapNotNull { t -> t.layerAt(timeMs)?.let { t to it } }
         out.drawBitmap(frameBmp, 0f, 0f, null)
         val behind = active.filter { it.second.behindSubject }
         if (behind.isNotEmpty()) {
-            behind.forEach { (_, layer) -> Compositor.drawLayer(out, layer, width, height) }
+            behind.forEach { (t, layer) -> drawItem(out, t, layer) }
             // People back on top of the text behind them. Preview: the clip's stored cut-out (instant) placed
             // where the clip is drawn; otherwise (export, or not prepared yet) worked out on this very frame.
             val stored = if (proxies != null && maskRect != null) proxies.mask(maskClip.uri, maskSrc) else null
@@ -195,11 +198,74 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
                 out.drawBitmap(subjectBmp, 0f, 0f, null)
             }
         }
-        active.filter { !it.second.behindSubject }.forEach { (_, layer) -> Compositor.drawLayer(out, layer, width, height) }
+        active.filter { !it.second.behindSubject }.forEach { (t, layer) -> drawItem(out, t, layer) }
+    }
+
+    private val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val images = object : LinkedHashMap<String, Bitmap>(8, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>) = size > 8
+    }
+
+    /** One text, picture or sticker as it looks now ([layer] = its animated state). */
+    private fun drawItem(out: Canvas, t: VideoText, layer: com.hinterlay.app.editor.TextLayer) {
+        val path = t.image ?: return Compositor.drawLayer(out, layer, width, height)
+        val bmp = synchronized(images) {
+            images[path] ?: android.graphics.BitmapFactory.decodeFile(path)?.let { b ->
+                val s = 1280f / max(b.width, b.height)
+                (if (s < 1f) Bitmap.createScaledBitmap(b, (b.width * s).toInt(), (b.height * s).toInt(), true).also { if (it !== b) b.recycle() } else b)
+                    .also { images[path] = it }
+            }
+        } ?: return
+        val w = layer.sizeRel * width; val h = w * t.imageAspect
+        out.save()
+        out.translate(layer.x * width, layer.y * height)
+        out.rotate(layer.rotation)
+        imgPaint.alpha = (layer.opacity.coerceIn(0f, 1f) * 255).toInt()
+        out.drawBitmap(bmp, null, RectF(-w / 2, -h / 2, w / 2, h / 2), imgPaint)
+        out.restore()
+    }
+
+    // ---- Export in stages, so the slow subject cut-out of the next frames can run in parallel ----------------
+
+    /**
+     * Export stage 1 (call in frame order: clip readers decode sequentially): the clips' picture at [timeMs],
+     * transition included, into [into]. Returns true when a text is behind the subject at that moment, i.e.
+     * when the frame needs its cut-out.
+     */
+    fun picture(project: VideoProject, timeMs: Long, into: Bitmap): Boolean {
+        val c = Canvas(into)
+        c.drawColor(Color.BLACK)
+        val (i, local) = project.clipAt(timeMs) ?: return false
+        val clip = project.clips[i]
+        drawClip(project, clip, clip.sourceTimeMs(local), toBmp)
+        if (i > 0 && clip.transition != Transition.NONE && local < clip.transitionMs) {
+            val prev = project.clips[i - 1]
+            drawClip(project, prev, prev.lastSourceMs, fromBmp)
+            TransitionPainter.draw(c, fromBmp, toBmp, clip.transition, local / clip.transitionMs.toFloat())
+        } else c.drawBitmap(toBmp, 0f, 0f, null)
+        return project.texts.any { it.layerAt(timeMs)?.behindSubject == true }
+    }
+
+    /** Export stage 3: [picture], the texts behind, the subject back on top ([mask]: its alpha, any size), the rest. */
+    fun finish(project: VideoProject, timeMs: Long, picture: Bitmap, mask: Bitmap?, out: Canvas) {
+        out.drawBitmap(picture, 0f, 0f, null)
+        val active = project.texts.mapNotNull { t -> t.layerAt(timeMs)?.let { t to it } }
+        val behind = active.filter { it.second.behindSubject }
+        if (behind.isNotEmpty()) {
+            behind.forEach { (t, layer) -> drawItem(out, t, layer) }
+            if (mask != null) {
+                val c = Canvas(subjectBmp)
+                c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                c.drawBitmap(mask, Rect(0, 0, mask.width, mask.height), full, finishPaint) // own Paint: pictures are drawn on another thread
+                c.drawBitmap(picture, 0f, 0f, srcIn)
+                out.drawBitmap(subjectBmp, 0f, 0f, null)
+            }
+        }
+        active.filter { !it.second.behindSubject }.forEach { (t, layer) -> drawItem(out, t, layer) }
     }
 
     private fun drawTexts(project: VideoProject, timeMs: Long, out: Canvas, behind: Boolean?) {
-        project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (behind == null || it.behindSubject == behind) Compositor.drawLayer(out, it, width, height) } }
+        project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (behind == null || it.behindSubject == behind) drawItem(out, t, it) } }
     }
 
     /**

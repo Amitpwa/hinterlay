@@ -124,7 +124,7 @@ object Referral {
             type = "text/plain"
             putExtra(
                 Intent.EXTRA_TEXT,
-                "I've been putting text behind people in my photos with Hinterlay – it's free and works on your phone. " +
+                "I've been putting text behind the subject in my photos with Hinterlay – it's free and works on your phone. " +
                     "Try it: ${com.hinterlay.app.export.Exporter.STORE_LINK} (invite code $code)",
             )
         }

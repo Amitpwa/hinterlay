@@ -179,16 +179,17 @@ object VideoEncoder {
         val yb = yp.buffer
         val ub = up.buffer
         val vb = vp.buffer
+        // Luma is most of the work: build each row in an array and copy it in one go when the plane allows.
+        val line = ByteArray(w)
         for (y in 0 until h) {
             val row = y * yp.rowStride
             val src = y * w
             for (x in 0 until w) {
                 val c = px[src + x]
-                val r = (c shr 16) and 255
-                val g = (c shr 8) and 255
-                val b = c and 255
-                yb.put(row + x * yp.pixelStride, (((66 * r + 129 * g + 25 * b + 128) shr 8) + 16).toByte())
+                line[x] = (((66 * ((c shr 16) and 255) + 129 * ((c shr 8) and 255) + 25 * (c and 255) + 128) shr 8) + 16).toByte()
             }
+            if (yp.pixelStride == 1) { yb.position(row); yb.put(line, 0, w) }
+            else for (x in 0 until w) yb.put(row + x * yp.pixelStride, line[x])
         }
         for (y in 0 until h / 2) {
             val urow = y * up.rowStride
