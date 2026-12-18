@@ -115,7 +115,28 @@ object VideoExport {
         // Three things run at once: a reader thread draws the clip pictures in order, worker threads find the
         // subject (the slowest step; every 2nd frame, the ones between blend their neighbours' cut-outs), and
         // this thread puts the text on, then encodes, in order.
+        // The frames are made on the GPU wherever it can (the picture never leaves it); the rest, or everything if the
+        // GPU path fails on this phone, the CPU way below.
+        val readable = HashMap<android.net.Uri, Boolean>()
+        fun gpuPlan(t: Long): GpuPlan? {
+            val (ci, local) = project.clipAt(t) ?: return null
+            val clip = project.clips[ci]
+            if (clip.reversed || !project.fill) return null
+            if (ci > 0 && clip.transition != Transition.NONE && local < clip.transitionMs) return null
+            if (!readable.getOrPut(clip.uri) { FrameStream.readable(context, clip.uri) }) return null
+            val src = clip.sourceTimeMs(local)
+            val behind = project.texts.any { it.layerAt(t)?.behindSubject == true }
+            val cut = if (behind) proxies?.cut(clip.uri, src) ?: return null else null
+            return GpuPlan(ci, src, t, behind, cut)
+        }
+        var gpuFrames = 0
         val workers = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 3)
+        var waited = 0L
+        val reused = java.util.concurrent.atomic.AtomicInteger(0)
+        val segmented = java.util.concurrent.atomic.AtomicInteger(0)
+        val readMs = java.util.concurrent.atomic.AtomicLong(0)
+        var drawMs = 0L
+        fun run(useGpu: Boolean): Boolean {
         val slots = Array(workers * 2 + 4) { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }
         val free = java.util.concurrent.Semaphore(slots.size)
         val pool = java.util.concurrent.Executors.newFixedThreadPool(workers) { r -> Thread(r, "export-cutout") }
@@ -123,15 +144,10 @@ object VideoExport {
         val seg = ThreadLocal.withInitial { PeopleMask().also { segmenters.add(it) } }
         /** Per frame: null = no text behind the subject then; else the cut-out (null inside = blend neighbours). */
         val ready = Array(frames) { java.util.concurrent.CompletableFuture<java.util.concurrent.Future<Cut?>?>() }
+        val planned = Array(frames) { java.util.concurrent.CompletableFuture<GpuPlan?>() }
         val cuts = HashMap<Int, Cut?>()
         val stopped = java.util.concurrent.atomic.AtomicBoolean(false)
         var maskBmp: Bitmap? = null
-        val t0 = android.os.SystemClock.elapsedRealtime()
-        var waited = 0L
-        val reused = java.util.concurrent.atomic.AtomicInteger(0)
-        val segmented = java.util.concurrent.atomic.AtomicInteger(0)
-        val readMs = java.util.concurrent.atomic.AtomicLong(0)
-        var drawMs = 0L
         val ok = try {
             VideoRenderer(context, w, h, readAhead = true).use { renderer ->
                 val reader = Thread({
@@ -141,6 +157,9 @@ object VideoExport {
                             if (stopped.get()) return@Thread
                             val slot = slots[j % slots.size]
                             val tr = android.os.SystemClock.elapsedRealtime()
+                            val gp = if (useGpu) gpuPlan(j * 1000L / FPS) else null
+                            planned[j].complete(gp)
+                            if (gp != null) { ready[j].complete(null); readMs.addAndGet(android.os.SystemClock.elapsedRealtime() - tr); continue }
                             val need = renderer.picture(project, j * 1000L / FPS, slot)
                             readMs.addAndGet(android.os.SystemClock.elapsedRealtime() - tr)
                             // Reuse the cut-out the editor already stored for this moment (not mid-transition, where
@@ -155,13 +174,16 @@ object VideoExport {
                                 else -> java.util.concurrent.CompletableFuture.completedFuture(BLEND)
                             })
                         }
-                    } catch (e: Throwable) { ready.forEach { it.completeExceptionally(e) } }
+                    } catch (e: Throwable) { ready.forEach { it.completeExceptionally(e) }; planned.forEach { it.completeExceptionally(e) } }
                 }, "export-reader").apply { start() }
                 fun cut(j: Int): Cut? = cuts.getOrPut(j) { ready[j].get()?.get() }
                 // "Made with HINTERLAY" corner mark (same switch as photos), drawn once and stamped on every frame.
                 val mark = if (com.hinterlay.app.render.ExportMark.isOn(context))
                     com.hinterlay.app.render.ExportMark.apply(context, Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)) else null
-                val result = VideoEncoder.encode(
+                val gpu = if (useGpu) GpuCompose(context, project, renderer, mark, plan = { planned[it].get() }, onDrawn = { i ->
+                    cuts.remove(i - 1); free.release()
+                }) else null
+                val result = try { VideoEncoder.encode(
                     out, w, h, FPS, frames,
                     draw = { i: Int, canvas: Canvas ->
                         val tw = android.os.SystemClock.elapsedRealtime()
@@ -193,9 +215,12 @@ object VideoExport {
                     },
                     onProgress = { onProgress(0.02f + it * 0.96f) },
                     audio = audio,
-                )
-                stopped.set(true); free.release(slots.size); reader.join()
-                mark?.recycle()
+                    gpu = gpu,
+                ) } finally {
+                    stopped.set(true); free.release(slots.size); reader.join()
+                    mark?.recycle()
+                    gpuFrames = gpu?.frames ?: 0
+                }
                 result
             }
         } finally {
@@ -205,8 +230,17 @@ object VideoExport {
             slots.forEach { it.recycle() }
             maskBmp?.recycle()
         }
+        return ok
+        }
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        // Debug only: a file "force_cpu" in the cache makes the CPU path (to compare the two).
+        val gpuAllowed = !(com.hinterlay.app.BuildConfig.DEBUG && File(context.cacheDir, "force_cpu").exists())
+        val ok = try { run(useGpu = gpuAllowed) } catch (e: VideoEncoder.GpuFailed) {
+            android.util.Log.w("VideoExport", "GPU export failed (${e.message}); making it on the CPU")
+            run(useGpu = false)
+        }
         val took = android.os.SystemClock.elapsedRealtime() - t0
-        android.util.Log.d("VideoExport", "$frames frames ${w}x$h in $took ms (${took / frames.coerceAtLeast(1)} ms/frame; reading ${readMs.get()} ms, waiting $waited ms, drawing $drawMs ms, $workers cut-out workers, ${reused.get()} cut-outs reused, ${segmented.get()} made)")
+        android.util.Log.d("VideoExport", "$frames frames ${w}x$h in $took ms (${took / frames.coerceAtLeast(1)} ms/frame; $gpuFrames on the GPU; reading ${readMs.get()} ms, waiting $waited ms, drawing $drawMs ms, $workers cut-out workers, ${reused.get()} cut-outs reused, ${segmented.get()} made)")
         if (!ok) return null
         val saved = Exporter.saveVideoToGallery(context, out)
         onProgress(1f)

@@ -19,6 +19,19 @@ import java.io.File
 object VideoEncoder {
 
     /** Compressed audio ready to go into the MP4: the codec's format plus every encoded frame with its timestamp. */
+    /**
+     * Frames drawn with GL straight onto the encoder's input surface (no picture copied through the CPU).
+     * [setUp] runs on the encoding thread once its GL context is current; [draw] then returns true when it drew
+     * frame i itself, false when the frame should come from the Canvas callback instead. A [GpuFailed] thrown from
+     * either one ends the export (the caller can run it again without the GPU).
+     */
+    interface GpuFrames {
+        fun setUp(width: Int, height: Int)
+        fun draw(index: Int): Boolean
+        fun close()
+    }
+    class GpuFailed(msg: String) : Exception(msg)
+
     class AacTrack(val format: MediaFormat, val frames: List<Pair<ByteArray, MediaCodec.BufferInfo>>)
 
     /** Compresses 44.1 kHz stereo 16-bit [pcm] to AAC (128 kbps). Returns null if the phone can't do it. */
@@ -90,9 +103,11 @@ object VideoEncoder {
         out: File, width: Int, height: Int, fps: Int, frameCount: Int,
         draw: (index: Int, canvas: Canvas) -> Unit, onProgress: (Float) -> Unit,
         audio: java.util.concurrent.Future<AacTrack?>? = null,
+        gpu: GpuFrames? = null,
     ): Boolean {
         // Fast path: frames go to the encoder through the GPU (no colour conversion on the CPU).
-        encodeViaSurface(out, width, height, fps, frameCount, draw, onProgress, audio)?.let { return it }
+        encodeViaSurface(out, width, height, fps, frameCount, draw, onProgress, audio, gpu)?.let { return it }
+        if (gpu != null) throw GpuFailed("no encoder input surface")
         val w = width and 1.inv() // encoders need even sizes
         val h = height and 1.inv()
         var codec: MediaCodec? = null
@@ -185,6 +200,7 @@ object VideoEncoder {
     private fun encodeViaSurface(
         out: File, width: Int, height: Int, fps: Int, frameCount: Int,
         draw: (index: Int, canvas: Canvas) -> Unit, onProgress: (Float) -> Unit, audio: java.util.concurrent.Future<AacTrack?>?,
+        gpu: GpuFrames?,
     ): Boolean? {
         val w = width and 1.inv()
         val h = height and 1.inv()
@@ -254,9 +270,11 @@ object VideoEncoder {
                     }
                 }
             }
+            gpu?.setUp(w, h)
             for (i in 0 until frameCount) {
-                draw(i, canvas)
-                input.post(bmp, i * 1_000_000_000L / fps)
+                val pts = i * 1_000_000_000L / fps
+                if (gpu != null && gpu.draw(i)) input.present(pts)
+                else { draw(i, canvas); input.post(bmp, pts) }
                 drain(false)
                 onProgress((i + 1) / frameCount.toFloat() * 0.96f)
             }
@@ -266,11 +284,15 @@ object VideoEncoder {
             bmp.recycle()
             onProgress(1f)
             true
+        } catch (e: GpuFailed) {
+            out.delete(); throw e
         } catch (e: Exception) {
             android.util.Log.w("VideoEncoder", "surface encode failed: ${e.message}")
             out.delete()
+            if (gpu != null) throw GpuFailed("encode failed: ${e.message}")
             false
         } finally {
+            runCatching { gpu?.close() }
             runCatching { c.stop() }; runCatching { c.release() }
             runCatching { input.close() }
             runCatching { if (muxerStarted) muxer?.stop() }
@@ -320,6 +342,8 @@ object VideoEncoder {
 
         /** Shows [bmp] (w x h) as the frame at [ptsNs]. Call on the thread that created this. */
         fun post(bmp: Bitmap, ptsNs: Long) {
+            GLES20.glDisable(GLES20.GL_BLEND)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex)
             if (!uploaded) { android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0); uploaded = true }
             else android.opengl.GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bmp)
@@ -328,7 +352,13 @@ object VideoEncoder {
             val pos = GLES20.glGetAttribLocation(program, "aPos"); val uv = GLES20.glGetAttribLocation(program, "aUv")
             quad.position(0); GLES20.glVertexAttribPointer(pos, 2, GLES20.GL_FLOAT, false, 16, quad); GLES20.glEnableVertexAttribArray(pos)
             quad.position(2); GLES20.glVertexAttribPointer(uv, 2, GLES20.GL_FLOAT, false, 16, quad); GLES20.glEnableVertexAttribArray(uv)
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uTex"), 0)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+            present(ptsNs)
+        }
+
+        /** Hands what is drawn on the surface now to the encoder as the frame at [ptsNs]. */
+        fun present(ptsNs: Long) {
             EGLExt.eglPresentationTimeANDROID(display, window, ptsNs)
             check(EGL14.eglSwapBuffers(display, window)) { "eglSwapBuffers failed" }
         }

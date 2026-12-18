@@ -383,6 +383,13 @@ class VideoRenderer(
         active.filter { !it.second.behindSubject }.forEach { (t, layer) -> drawItem(out, t, layer) }
     }
 
+    /** GPU export: draws the items behind ([behind] = true) or in front of the subject at [timeMs]. False if none. */
+    fun drawItems(project: VideoProject, timeMs: Long, out: Canvas, behind: Boolean): Boolean {
+        var any = false
+        project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (it.behindSubject == behind) { drawItem(out, t, it); any = true } } }
+        return any
+    }
+
     private fun drawTexts(project: VideoProject, timeMs: Long, out: Canvas, behind: Boolean?) {
         project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (behind == null || it.behindSubject == behind) drawItem(out, t, it) } }
     }

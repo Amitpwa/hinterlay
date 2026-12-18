@@ -35,7 +35,14 @@ import kotlin.math.min
  * and decodes up to it. The returned Bitmap is reused by the next call. One thread at a time (any thread: the GL
  * context is made current for each call and released after).
  */
-class FrameStream private constructor(private val extractor: MediaExtractor, format: MediaFormat, maxDim: Int, cover: Pair<Int, Int>?) : Closeable {
+class FrameStream private constructor(
+    private val extractor: MediaExtractor, format: MediaFormat, maxDim: Int, cover: Pair<Int, Int>?,
+    /**
+     * GPU export: no context or read-back of its own. The texture lives in the caller's current GL context and
+     * [textureAt] only brings the right frame into it; the caller draws it ([oesTexture], [transform], [crop]).
+     */
+    private val shared: Boolean = false,
+) : Closeable {
     private val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else Long.MAX_VALUE
     private val rotation = if (format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else 0
     /** Half a source frame: a request this close to the frame on hand gets that frame. */
@@ -45,9 +52,13 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
     /** The picture's own size, turned upright (before any [cover] crop). */
     val displayW: Int
     val displayH: Int
-    private val crop: FloatArray
+    /** Part of the upright picture shown: offset x, y, size x, y (0..1). */
+    val crop: FloatArray
+    /** Half-pixel step for the 4-tap shrink filter (0 = not shrinking much). */
+    var stepX = 0f; private set
+    var stepY = 0f; private set
 
-    private val egl = Egl()
+    private val egl: Egl? = if (shared) null else Egl()
     private val tex: Int
     private val texture: SurfaceTexture
     private val surface: Surface
@@ -85,7 +96,7 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
             height = (dh * s).toInt().coerceAtLeast(2)
         }
         crop = floatArrayOf((1 - cropX) / 2, (1 - cropY) / 2, cropX, cropY)
-        egl.setUp(width, height)
+        egl?.setUp(width, height)
         try {
             tex = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex)
@@ -97,23 +108,47 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
                 setOnFrameAvailableListener({ synchronized(frameLock) { frameAvailable = true; frameLock.notifyAll() } }, callbacks)
             }
             surface = Surface(texture)
-            program = buildProgram()
             // Sample a little around each output pixel when shrinking a lot, so fine detail doesn't shimmer.
             val srcW = width
             val srcH = height
             val dw0 = (if (rotation % 180 != 0) h0 else w0) * crop[2]
             val dh0 = (if (rotation % 180 != 0) w0 else h0) * crop[3]
-            GLES20.glUseProgram(program)
-            GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uCrop"), crop[0], crop[1], crop[2], crop[3])
-            GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uStep"),
-                if (dw0 >= srcW * 1.5f) 0.25f * crop[2] / srcW else 0f, if (dh0 >= srcH * 1.5f) 0.25f * crop[3] / srcH else 0f)
-            pixels = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder())
-            bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            stepX = if (dw0 >= srcW * 1.5f) 0.25f * crop[2] / srcW else 0f
+            stepY = if (dh0 >= srcH * 1.5f) 0.25f * crop[3] / srcH else 0f
+            if (shared) {
+                program = 0
+                pixels = ByteBuffer.allocateDirect(4)
+                bmp = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+            } else {
+                program = buildProgram()
+                GLES20.glUseProgram(program)
+                GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uCrop"), crop[0], crop[1], crop[2], crop[3])
+                GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uStep"), stepX, stepY)
+                pixels = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder())
+                bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            }
             codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).apply {
                 configure(format, surface, null, 0)
                 start()
             }
-        } catch (e: Throwable) { egl.tearDown(); throw e } finally { egl.release() }
+        } catch (e: Throwable) { egl?.tearDown(); throw e } finally { egl?.release() }
+    }
+
+    /** The OES texture holding the current frame ([shared] mode). */
+    val oesTexture: Int get() = tex
+    /** The SurfaceTexture's transform for the current frame ([shared] mode). */
+    val transform: FloatArray get() = stMatrix
+
+    /**
+     * [shared] mode: brings the frame showing at [sourceMs] into [oesTexture]. Call with the caller's GL context
+     * current. False if no frame could be decoded.
+     */
+    fun textureAt(sourceMs: Long): Boolean {
+        val target = (sourceMs * 1000).coerceIn(0, max(0, durationUs - 1))
+        if (lastPtsUs >= 0 && target in (lastPtsUs - tolUs)..(lastPtsUs + tolUs)) return true
+        if (lastPtsUs >= 0 && outputDone && target >= lastPtsUs) return true
+        if (lastPtsUs < 0 || target < lastPtsUs - tolUs || target > lastPtsUs + SEEK_AHEAD_US) seek(target)
+        return try { decodeTo(target) || lastPtsUs >= 0 } catch (e: Exception) { Log.w(TAG, "decode failed: ${e.message}"); false }
     }
 
     /** The frame showing at [sourceMs] (nearest), or null if none could be decoded. */
@@ -122,10 +157,10 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
         if (lastPtsUs >= 0 && target in (lastPtsUs - tolUs)..(lastPtsUs + tolUs)) return bmp
         if (lastPtsUs >= 0 && outputDone && target >= lastPtsUs) return bmp // past the last frame
         if (lastPtsUs < 0 || target < lastPtsUs - tolUs || target > lastPtsUs + SEEK_AHEAD_US) seek(target)
-        egl.makeCurrent()
+        egl?.makeCurrent()
         try { return if (decodeTo(target)) bmp else bmp.takeIf { lastPtsUs >= 0 } }
         catch (e: Exception) { Log.w(TAG, "decode failed: ${e.message}"); return null }
-        finally { egl.release() }
+        finally { egl?.release() }
     }
 
     private fun seek(targetUs: Long) {
@@ -160,7 +195,7 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
                 val t2 = System.nanoTime()
                 texture.updateTexImage()
                 texture.getTransformMatrix(stMatrix)
-                draw()
+                if (!shared) draw()
                 nDecode += t1 - start; nAwait += t2 - t1; nDraw += System.nanoTime() - t2; frames++
                 lastPtsUs = info.presentationTimeUs
                 if (eos) outputDone = true
@@ -216,7 +251,8 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
         runCatching { codec.stop() }; runCatching { codec.release() }
         runCatching { extractor.release() }
         runCatching { surface.release() }; runCatching { texture.release() }
-        egl.tearDown()
+        egl?.tearDown()
+        if (shared) runCatching { GLES20.glDeleteTextures(1, intArrayOf(tex), 0) }
         bmp.recycle()
     }
 
@@ -256,6 +292,18 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
 
     companion object {
         private const val TAG = "FrameStream"
+
+        /** True when [open] can read this video (a video track that isn't HDR). Cheap: reads only the header. */
+        fun readable(context: Context, uri: Uri): Boolean {
+            val ex = MediaExtractor()
+            return try {
+                ex.setDataSource(context, uri, null)
+                (0 until ex.trackCount).map { ex.getTrackFormat(it) }.firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }?.let { f ->
+                    val transfer = if (f.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) f.getInteger(MediaFormat.KEY_COLOR_TRANSFER) else 0
+                    transfer != MediaFormat.COLOR_TRANSFER_ST2084 && transfer != MediaFormat.COLOR_TRANSFER_HLG
+                } ?: false
+            } catch (e: Exception) { false } finally { runCatching { ex.release() } }
+        }
         /** Further ahead than this, seeking to a key frame beats decoding every frame in between. */
         private const val SEEK_AHEAD_US = 1_500_000L
 
@@ -295,7 +343,7 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
          * Opens [uri] for reading at long side [maxDim], or null when the hardware path can't (no video track, HDR
          * video whose colours it would get wrong, decoder refused): callers then fall back to MediaMetadataRetriever.
          */
-        fun open(context: Context, uri: Uri, maxDim: Int, cover: Pair<Int, Int>? = null): FrameStream? {
+        fun open(context: Context, uri: Uri, maxDim: Int, cover: Pair<Int, Int>? = null, shared: Boolean = false): FrameStream? {
             val ex = MediaExtractor()
             return try {
                 ex.setDataSource(context, uri, null)
@@ -305,7 +353,7 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
                 val transfer = if (format.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) format.getInteger(MediaFormat.KEY_COLOR_TRANSFER) else 0
                 if (transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG) { ex.release(); return null }
                 ex.selectTrack(track)
-                FrameStream(ex, format, maxDim, cover)
+                FrameStream(ex, format, maxDim, cover, shared)
             } catch (e: Exception) {
                 Log.w(TAG, "can't open $uri: ${e.message}")
                 runCatching { ex.release() }
