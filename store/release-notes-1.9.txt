@@ -1,0 +1,35 @@
+<en-US>
+• Video filters: give each clip a look (Warm, Noir, Cinema and more) and tune brightness, contrast, colour and vignette, or use one look on every clip
+• Undo and redo now cover text and pictures too: moving, resizing, typing and styling
+• Optional "Made with Hinterlay" corner mark on videos (switch it off when you export)
+• Inviting friends now gives an ad-free hour
+• Fixes and small improvements
+</en-US>
+<es-419>
+• Filtros de video: dale a cada clip un estilo (Cálido, Noir, Cine y más) y ajusta brillo, contraste, color y viñeta, o usa el mismo en todos los clips
+• Deshacer y rehacer ahora también funcionan con textos e imágenes: mover, cambiar tamaño, escribir y dar estilo
+• Marca opcional "Made with Hinterlay" en los videos (puedes quitarla al exportar)
+• Invitar amigos ahora te da una hora sin anuncios
+• Correcciones y pequeñas mejoras
+</es-419>
+<hi-IN>
+• वीडियो फ़िल्टर: हर क्लिप को एक लुक दें (Warm, Noir, Cinema और भी) और ब्राइटनेस, कॉन्ट्रास्ट, रंग और विनेट बदलें, या एक ही लुक सभी क्लिप पर लगाएं
+• Undo और Redo अब टेक्स्ट और तस्वीरों पर भी काम करते हैं: खिसकाना, साइज़ बदलना, लिखना और स्टाइल
+• वीडियो पर वैकल्पिक "Made with Hinterlay" निशान (एक्सपोर्ट करते समय बंद कर सकते हैं)
+• दोस्तों को बुलाने पर अब एक घंटा बिना विज्ञापन
+• सुधार और छोटे बदलाव
+</hi-IN>
+<id>
+• Filter video: beri setiap klip tampilan (Hangat, Noir, Sinema, dan lainnya) dan atur kecerahan, kontras, warna, dan vinyet, atau pakai satu tampilan untuk semua klip
+• Urungkan dan ulangi kini juga untuk teks dan gambar: memindah, mengubah ukuran, mengetik, dan gaya
+• Tanda opsional "Made with Hinterlay" di video (bisa dimatikan saat ekspor)
+• Mengundang teman kini memberi satu jam tanpa iklan
+• Perbaikan dan peningkatan kecil
+</id>
+<pt-BR>
+• Filtros de vídeo: dê um visual a cada clipe (Quente, Noir, Cinema e mais) e ajuste brilho, contraste, cor e vinheta, ou use o mesmo em todos os clipes
+• Desfazer e refazer agora também valem para textos e imagens: mover, redimensionar, digitar e estilizar
+• Marca opcional "Made with Hinterlay" nos vídeos (dá para desligar ao exportar)
+• Convidar amigos agora dá uma hora sem anúncios
+• Correções e pequenas melhorias
+</pt-BR>
