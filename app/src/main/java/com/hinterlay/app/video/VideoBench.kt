@@ -46,7 +46,7 @@ object VideoBench {
         val pcm = AudioMix.mix(context, project)
         Log.d(TAG, "audio mix ${pcm?.size} samples in ${SystemClock.elapsedRealtime() - t} ms")
         t = SystemClock.elapsedRealtime()
-        val res = VideoExport.export(context, project, VideoExport.Quality.HD) { }
+        val res = VideoExport.export(context, project, if ("1080" in file.name) VideoExport.Quality.FULL_HD else VideoExport.Quality.HD) { }
         Log.d(TAG, "export ${if (res != null) "ok" else "FAILED"} in ${SystemClock.elapsedRealtime() - t} ms -> ${res?.file}")
     }
 

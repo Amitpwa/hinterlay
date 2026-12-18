@@ -133,7 +133,7 @@ object VideoExport {
         val readMs = java.util.concurrent.atomic.AtomicLong(0)
         var drawMs = 0L
         val ok = try {
-            VideoRenderer(context, w, h).use { renderer ->
+            VideoRenderer(context, w, h, readAhead = true).use { renderer ->
                 val reader = Thread({
                     try {
                         for (j in 0 until frames) {

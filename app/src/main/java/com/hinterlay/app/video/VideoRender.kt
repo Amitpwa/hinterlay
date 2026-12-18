@@ -24,7 +24,13 @@ import kotlin.math.min
  * use the hardware decoder ([FrameStream]); a clip played backwards ([backwards]), or a video the hardware path
  * can't read, decodes in small batches with MediaMetadataRetriever (slower, but goes either way).
  */
-class ClipFrames(private val context: Context, private val uri: Uri, private val maxDim: Int, private val backwards: Boolean = false) : Closeable {
+class ClipFrames(
+    private val context: Context, private val uri: Uri, private val maxDim: Int, private val backwards: Boolean = false,
+    /** Export: decode the next frame on another thread while the caller draws this one. */
+    private val readAhead: Boolean = false,
+    /** Output size the frames should already fill (cropped and scaled on the GPU), or null for whole frames. */
+    private val cover: Pair<Int, Int>? = null,
+) : Closeable {
     private var stream: FrameStream? = null
     private var streamTried = backwards
     private val retriever = lazy { MediaMetadataRetriever().apply { setDataSource(context, uri) } }
@@ -35,9 +41,83 @@ class ClipFrames(private val context: Context, private val uri: Uri, private val
     private var lastIndex = -10
 
     fun frameAt(sourceMs: Long): Bitmap? {
-        if (!streamTried) { streamTried = true; stream = FrameStream.open(context, uri, maxDim) }
-        stream?.let { s -> s.frameAt(sourceMs)?.let { return it } }
-        return slowFrameAt(sourceMs)
+        if (!streamTried) { streamTried = true; stream = FrameStream.open(context, uri, maxDim, cover) }
+        val s = stream ?: return slowFrameAt(sourceMs)
+        val got = if (readAhead) aheadFrameAt(s, sourceMs) else s.frameAt(sourceMs)
+        return got ?: slowFrameAt(sourceMs)
+    }
+
+    /**
+     * When frames come back already cropped to [cover]: the clip's own upright size (to place a cut-out made from the
+     * whole picture). Null when frames are whole pictures.
+     */
+    fun coverSource(f: Bitmap): Pair<Int, Int>? {
+        val s = stream ?: return null
+        if (cover == null || f.width != cover.first || f.height != cover.second) return null
+        return s.displayW to s.displayH
+    }
+
+    // ---- Read-ahead (export) -------------------------------------------------------------------------------------
+    // Reads come at a steady step, so the next ones are guessed and decoded on another thread while the caller draws.
+    // [LANES] decoders can take turns (even / odd frames); on the Moto G85 two were no faster than one (the phone's
+    // decoder and GPU are shared), so one lane is used.
+    private inner class Lane(val index: Int) {
+        val thread = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "frame-ahead-$index") }
+        var stream: FrameStream? = null
+        var opened = false
+        val ring = arrayOfNulls<Bitmap>(3) // handed out + up to two on the way
+        var turn = 0
+        fun read(ms: Long): Bitmap? {
+            if (!opened) { opened = true; stream = if (index == 0) this@ClipFrames.stream else FrameStream.open(context, uri, maxDim, cover) }
+            val b = stream?.frameAt(ms) ?: return null
+            turn = (turn + 1) % ring.size
+            val out = ring[turn]?.takeIf { it.width == b.width && it.height == b.height }
+                ?: Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { ring[turn]?.recycle(); ring[turn] = it }
+            android.graphics.Canvas(out).drawBitmap(b, 0f, 0f, null)
+            return out
+        }
+        fun close() {
+            thread.shutdown(); runCatching { thread.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS) }
+            if (index != 0) stream?.close()
+            ring.forEach { it?.recycle() }
+        }
+    }
+    private var lanes: Array<Lane>? = null
+    private class Job(val ms: Long, val lane: Int, val result: java.util.concurrent.Future<Bitmap?>)
+    private val queue = ArrayDeque<Job>()
+    private var prevMs = Long.MIN_VALUE
+    private var nextLane = 0
+
+    private fun aheadFrameAt(s: FrameStream, sourceMs: Long): Bitmap? {
+        val ls = lanes ?: Array(LANES) { Lane(it) }.also { lanes = it }
+        val step = sourceMs - prevMs
+        prevMs = sourceMs
+        val head = queue.firstOrNull()
+        val frame: Bitmap?
+        // Frame times come in whole ms (33, 33, 34...), so a guess a few ms off is the same frame.
+        if (head != null && kotlin.math.abs(head.ms - sourceMs) <= 4) {
+            queue.removeFirst()
+            frame = runCatching { head.result.get() }.getOrNull()
+            nextLane = (head.lane + 1) % ls.size
+        } else {
+            // A miss (seek, transition, speed change): let the lanes finish, then read this one directly.
+            queue.forEach { runCatching { it.result.get() } }; queue.clear()
+            frame = runCatching { ls[0].thread.submit(java.util.concurrent.Callable { ls[0].read(sourceMs) }).get() }.getOrNull()
+            nextLane = 1 % ls.size
+        }
+        // Keep two frames on their way, alternating lanes.
+        if (frame != null && step in 1..250) {
+            var t = queue.lastOrNull()?.ms ?: sourceMs
+            var lane = queue.lastOrNull()?.let { (it.lane + 1) % ls.size } ?: nextLane
+            while (queue.size < 2) {
+                t += step
+                // A second decoder this phone couldn't open: lane 0 does every frame.
+                val l = if (lane != 0 && ls[lane].opened && ls[lane].stream == null) 0 else lane; val at = t
+                queue.addLast(Job(at, l, ls[l].thread.submit(java.util.concurrent.Callable { ls[l].read(at) })))
+                lane = (lane + 1) % ls.size
+            }
+        } else if (frame == null) { queue.forEach { runCatching { it.result.get() } }; queue.clear() }
+        return frame
     }
 
     private fun slowFrameAt(sourceMs: Long): Bitmap? {
@@ -75,12 +155,14 @@ class ClipFrames(private val context: Context, private val uri: Uri, private val
     private fun evict() { while (cache.size > BATCH * 2) cache.remove(cache.keys.first())?.recycle() }
 
     override fun close() {
+        queue.forEach { runCatching { it.result.get() } }; queue.clear()
+        lanes?.forEach { it.close() }
         stream?.close(); stream = null
         cache.values.forEach { it.recycle() }; cache.clear()
         if (retriever.isInitialized()) runCatching { r.release() }
     }
 
-    companion object { private const val BATCH = 6 }
+    companion object { private const val BATCH = 6; private const val LANES = 1 }
 }
 
 /**
@@ -148,7 +230,11 @@ class PeopleMask : Closeable {
  * with soft blurred bars), the incoming transition, text behind people, the people on top, then text in
  * front. The same renderer feeds the preview and the export, so what you see is what you get.
  */
-class VideoRenderer(private val context: Context, val width: Int, val height: Int, private val proxies: ProxyStore? = null) : Closeable {
+class VideoRenderer(
+    private val context: Context, val width: Int, val height: Int, private val proxies: ProxyStore? = null,
+    /** Export: clips decode their next frame ahead (reads are strictly in order). */
+    private val readAhead: Boolean = false,
+) : Closeable {
     /** Open clip readers, most recent last; only a few at once (each holds a hardware decoder). */
     private val readers = LinkedHashMap<String, ClipFrames>(8, 0.75f, true)
     private val people = PeopleMask()
@@ -167,16 +253,18 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
     private val full = RectF(0f, 0f, width.toFloat(), height.toFloat())
     private val maxDim = max(width, height)
 
-    private fun reader(clip: VideoClip): ClipFrames? {
-        val key = "${clip.id}/${clip.reversed}"
+    private fun reader(clip: VideoClip, fill: Boolean): ClipFrames? {
+        val key = "${clip.id}/${clip.reversed}/$fill"
         readers[key]?.let { return it }
         while (readers.size >= MAX_READERS) readers.remove(readers.keys.first())?.close()
-        return runCatching { ClipFrames(context, clip.uri, maxDim, clip.reversed) }.getOrNull()?.also { readers[key] = it }
+        // Filling the frame: the GPU crops and scales while decoding (much cheaper than scaling the picture here).
+        return runCatching { ClipFrames(context, clip.uri, maxDim, clip.reversed, readAhead, if (fill) width to height else null) }
+            .getOrNull()?.also { readers[key] = it }
     }
 
     /** Drops readers of clips no longer in the project. */
     fun sync(project: VideoProject) {
-        val keys = project.clips.map { "${it.id}/${it.reversed}" }.toSet()
+        val keys = project.clips.flatMap { c -> listOf(true, false).map { "${c.id}/${c.reversed}/$it" } }.toSet()
         readers.keys.filter { it !in keys }.forEach { readers.remove(it)?.close() }
     }
 
@@ -259,17 +347,17 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
      */
     fun picture(project: VideoProject, timeMs: Long, into: Bitmap): CutNeed? {
         val c = Canvas(into)
-        c.drawColor(Color.BLACK)
-        val (i, local) = project.clipAt(timeMs) ?: return null
+        val (i, local) = project.clipAt(timeMs) ?: run { c.drawColor(Color.BLACK); return null }
         val clip = project.clips[i]
         val src = clip.sourceTimeMs(local)
-        val rect = drawClip(project, clip, src, toBmp)
         val moving = i > 0 && clip.transition != Transition.NONE && local < clip.transitionMs
+        val rect: RectF?
         if (moving) {
+            rect = drawClip(project, clip, src, toBmp)
             val prev = project.clips[i - 1]
             drawClip(project, prev, prev.lastSourceMs, fromBmp)
             TransitionPainter.draw(c, fromBmp, toBmp, clip.transition, local / clip.transitionMs.toFloat())
-        } else c.drawBitmap(toBmp, 0f, 0f, null)
+        } else rect = drawClip(project, clip, src, into) // straight into the slot: one full-frame copy less
         if (project.texts.none { it.layerAt(timeMs)?.behindSubject == true }) return null
         return CutNeed(clip.uri, src, rect?.let { RectF(it) }, moving)
     }
@@ -306,8 +394,17 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
     private fun drawClip(project: VideoProject, clip: VideoClip, sourceMs: Long, target: Bitmap): RectF? {
         val c = Canvas(target)
         c.drawColor(Color.BLACK)
-        val f = reader(clip)?.frameAt(sourceMs) ?: return null
-        val rect = drawClipPicture(project, clip, f, c)
+        val r = reader(clip, project.fill) ?: return null
+        val f = r.frameAt(sourceMs) ?: return null
+        val src = r.coverSource(f)
+        val rect = if (src != null && project.fill) {
+            // Already cropped to fill: drawn 1:1. The rect returned is where the WHOLE picture would sit, so a cut-out
+            // made from the whole picture still lines up.
+            c.drawBitmap(f, 0f, 0f, clipPaint(clip))
+            val s = max(width / src.first.toFloat(), height / src.second.toFloat())
+            val dw = src.first * s; val dh = src.second * s
+            RectF((width - dw) / 2, (height - dh) / 2, (width + dw) / 2, (height + dh) / 2)
+        } else drawClipPicture(project, clip, f, c)
         clip.adjust.drawVignette(c, target.width, target.height)
         return rect
     }

@@ -35,13 +35,17 @@ import kotlin.math.min
  * and decodes up to it. The returned Bitmap is reused by the next call. One thread at a time (any thread: the GL
  * context is made current for each call and released after).
  */
-class FrameStream private constructor(private val extractor: MediaExtractor, format: MediaFormat, maxDim: Int) : Closeable {
+class FrameStream private constructor(private val extractor: MediaExtractor, format: MediaFormat, maxDim: Int, cover: Pair<Int, Int>?) : Closeable {
     private val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else Long.MAX_VALUE
     private val rotation = if (format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else 0
     /** Half a source frame: a request this close to the frame on hand gets that frame. */
     private val tolUs = 500_000L / (if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) runCatching { format.getInteger(MediaFormat.KEY_FRAME_RATE) }.getOrDefault(30).coerceIn(10, 240) else 30)
     val width: Int
     val height: Int
+    /** The picture's own size, turned upright (before any [cover] crop). */
+    val displayW: Int
+    val displayH: Int
+    private val crop: FloatArray
 
     private val egl = Egl()
     private val tex: Int
@@ -67,9 +71,20 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
         val w0 = format.getInteger(MediaFormat.KEY_WIDTH)
         val h0 = format.getInteger(MediaFormat.KEY_HEIGHT)
         val (dw, dh) = if (rotation % 180 != 0) h0 to w0 else w0 to h0
-        val s = min(1f, maxDim.toFloat() / max(dw, dh))
-        width = (dw * s).toInt().coerceAtLeast(2)
-        height = (dh * s).toInt().coerceAtLeast(2)
+        // [cover]: hand back frames already cropped to fill that size (the export's "fill" frames), so the GPU does
+        // the crop and scale instead of a big software scale later. Otherwise: the whole picture, long side maxDim.
+        displayW = dw; displayH = dh
+        var cropX = 1f; var cropY = 1f
+        if (cover != null) {
+            width = cover.first; height = cover.second
+            val a = dw / dh.toFloat(); val t = width / height.toFloat()
+            if (a > t) cropX = t / a else cropY = a / t
+        } else {
+            val s = min(1f, maxDim.toFloat() / max(dw, dh))
+            width = (dw * s).toInt().coerceAtLeast(2)
+            height = (dh * s).toInt().coerceAtLeast(2)
+        }
+        crop = floatArrayOf((1 - cropX) / 2, (1 - cropY) / 2, cropX, cropY)
         egl.setUp(width, height)
         try {
             tex = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
@@ -86,10 +101,12 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
             // Sample a little around each output pixel when shrinking a lot, so fine detail doesn't shimmer.
             val srcW = width
             val srcH = height
-            val dw0 = if (rotation % 180 != 0) h0 else w0
-            val dh0 = if (rotation % 180 != 0) w0 else h0
+            val dw0 = (if (rotation % 180 != 0) h0 else w0) * crop[2]
+            val dh0 = (if (rotation % 180 != 0) w0 else h0) * crop[3]
             GLES20.glUseProgram(program)
-            GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uStep"), if (dw0 >= srcW * 1.5f) 0.25f / srcW else 0f, if (dh0 >= srcH * 1.5f) 0.25f / srcH else 0f)
+            GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uCrop"), crop[0], crop[1], crop[2], crop[3])
+            GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uStep"),
+                if (dw0 >= srcW * 1.5f) 0.25f * crop[2] / srcW else 0f, if (dh0 >= srcH * 1.5f) 0.25f * crop[3] / srcH else 0f)
             pixels = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder())
             bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).apply {
@@ -255,10 +272,11 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
             attribute vec2 aPos;
             attribute vec2 aUv;
             uniform mat4 uST;
+            uniform vec4 uCrop; // offset x, y, scale x, y (upright picture space)
             varying vec2 vUv;
             void main() {
                 gl_Position = vec4(aPos.x, -aPos.y, 0.0, 1.0); // flipped, so rows read top first
-                vUv = (uST * vec4(aUv, 0.0, 1.0)).xy;
+                vUv = (uST * vec4(uCrop.xy + aUv * uCrop.zw, 0.0, 1.0)).xy;
             }"""
 
         private const val FRAGMENT = """
@@ -277,7 +295,7 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
          * Opens [uri] for reading at long side [maxDim], or null when the hardware path can't (no video track, HDR
          * video whose colours it would get wrong, decoder refused): callers then fall back to MediaMetadataRetriever.
          */
-        fun open(context: Context, uri: Uri, maxDim: Int): FrameStream? {
+        fun open(context: Context, uri: Uri, maxDim: Int, cover: Pair<Int, Int>? = null): FrameStream? {
             val ex = MediaExtractor()
             return try {
                 ex.setDataSource(context, uri, null)
@@ -287,7 +305,7 @@ class FrameStream private constructor(private val extractor: MediaExtractor, for
                 val transfer = if (format.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) format.getInteger(MediaFormat.KEY_COLOR_TRANSFER) else 0
                 if (transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG) { ex.release(); return null }
                 ex.selectTrack(track)
-                FrameStream(ex, format, maxDim)
+                FrameStream(ex, format, maxDim, cover)
             } catch (e: Exception) {
                 Log.w(TAG, "can't open $uri: ${e.message}")
                 runCatching { ex.release() }
