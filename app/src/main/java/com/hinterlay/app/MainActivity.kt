@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
         } else null
         pendingAction.value = intent?.getStringExtra(Notifier.EXTRA_ACTION)
         com.hinterlay.app.update.UpdateManager.useTestMode(this, intent?.getStringExtra("hinterlay_test_update"))
+        com.hinterlay.app.video.VideoBench.start(this, intent?.getStringExtra("hinterlay_bench_video"))
 
         setContent {
             HinterlayTheme {

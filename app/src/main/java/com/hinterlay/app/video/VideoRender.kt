@@ -20,18 +20,27 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Reads frames of one video file, scaled so the long side is at most [maxDim].
- * Sequential reads (playback, export) decode in small batches with getFramesAtIndex, which is much
- * faster than seeking for every frame; random reads (scrubbing) seek to the closest frame.
+ * Reads frames of one video file, scaled so the long side is at most [maxDim]. Forward reads (playback, export)
+ * use the hardware decoder ([FrameStream]); a clip played backwards ([backwards]), or a video the hardware path
+ * can't read, decodes in small batches with MediaMetadataRetriever (slower, but goes either way).
  */
-class ClipFrames(context: Context, uri: Uri, private val maxDim: Int) : Closeable {
-    private val r = MediaMetadataRetriever().apply { setDataSource(context, uri) }
-    private val durationUs = (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 1L) * 1000
-    private val frameCount = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toIntOrNull() ?: 0
+class ClipFrames(private val context: Context, private val uri: Uri, private val maxDim: Int, private val backwards: Boolean = false) : Closeable {
+    private var stream: FrameStream? = null
+    private var streamTried = backwards
+    private val retriever = lazy { MediaMetadataRetriever().apply { setDataSource(context, uri) } }
+    private val r by retriever
+    private val durationUs by lazy { (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 1L) * 1000 }
+    private val frameCount by lazy { r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toIntOrNull() ?: 0 }
     private val cache = LinkedHashMap<Int, Bitmap>()
     private var lastIndex = -10
 
     fun frameAt(sourceMs: Long): Bitmap? {
+        if (!streamTried) { streamTried = true; stream = FrameStream.open(context, uri, maxDim) }
+        stream?.let { s -> s.frameAt(sourceMs)?.let { return it } }
+        return slowFrameAt(sourceMs)
+    }
+
+    private fun slowFrameAt(sourceMs: Long): Bitmap? {
         val us = (sourceMs * 1000).coerceIn(0, durationUs - 1)
         if (frameCount <= 0) return seek(us)
         val idx = ((us.toDouble() / durationUs) * frameCount).toInt().coerceIn(0, frameCount - 1)
@@ -65,7 +74,11 @@ class ClipFrames(context: Context, uri: Uri, private val maxDim: Int) : Closeabl
 
     private fun evict() { while (cache.size > BATCH * 2) cache.remove(cache.keys.first())?.recycle() }
 
-    override fun close() { cache.values.forEach { it.recycle() }; cache.clear(); runCatching { r.release() } }
+    override fun close() {
+        stream?.close(); stream = null
+        cache.values.forEach { it.recycle() }; cache.clear()
+        if (retriever.isInitialized()) runCatching { r.release() }
+    }
 
     companion object { private const val BATCH = 6 }
 }
@@ -136,7 +149,8 @@ class PeopleMask : Closeable {
  * front. The same renderer feeds the preview and the export, so what you see is what you get.
  */
 class VideoRenderer(private val context: Context, val width: Int, val height: Int, private val proxies: ProxyStore? = null) : Closeable {
-    private val readers = HashMap<Long, ClipFrames>()
+    /** Open clip readers, most recent last; only a few at once (each holds a hardware decoder). */
+    private val readers = LinkedHashMap<String, ClipFrames>(8, 0.75f, true)
     private val people = PeopleMask()
 
     /** Preview playback: reuse the subject mask for a couple of frames (the cut-out is the slow part). */
@@ -153,12 +167,17 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
     private val full = RectF(0f, 0f, width.toFloat(), height.toFloat())
     private val maxDim = max(width, height)
 
-    private fun reader(clip: VideoClip): ClipFrames? = readers[clip.id] ?: runCatching { ClipFrames(context, clip.uri, maxDim) }.getOrNull()?.also { readers[clip.id] = it }
+    private fun reader(clip: VideoClip): ClipFrames? {
+        val key = "${clip.id}/${clip.reversed}"
+        readers[key]?.let { return it }
+        while (readers.size >= MAX_READERS) readers.remove(readers.keys.first())?.close()
+        return runCatching { ClipFrames(context, clip.uri, maxDim, clip.reversed) }.getOrNull()?.also { readers[key] = it }
+    }
 
     /** Drops readers of clips no longer in the project. */
     fun sync(project: VideoProject) {
-        val ids = project.clips.map { it.id }.toSet()
-        readers.keys.filter { it !in ids }.forEach { readers.remove(it)?.close() }
+        val keys = project.clips.map { "${it.id}/${it.reversed}" }.toSet()
+        readers.keys.filter { it !in keys }.forEach { readers.remove(it)?.close() }
     }
 
     /** Renders [project] at [timeMs] into [out] (must be [width] x [height]). Blocking; call off the main thread. */
@@ -287,7 +306,7 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
     private fun drawClip(project: VideoProject, clip: VideoClip, sourceMs: Long, target: Bitmap): RectF? {
         val c = Canvas(target)
         c.drawColor(Color.BLACK)
-        val f = proxies?.frame(clip.uri, sourceMs) ?: reader(clip)?.frameAt(sourceMs) ?: return null
+        val f = reader(clip)?.frameAt(sourceMs) ?: return null
         val rect = drawClipPicture(project, clip, f, c)
         clip.adjust.drawVignette(c, target.width, target.height)
         return rect
@@ -326,6 +345,8 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
     }
 
     companion object {
+        private const val MAX_READERS = 3
+
         /** Output size for a ratio with the given short side (even numbers for the encoder). */
         fun sizeFor(ratio: VideoRatio, shortSide: Int): Pair<Int, Int> {
             val (w, h) = if (ratio.w <= ratio.h) shortSide to shortSide * ratio.h / ratio.w else shortSide * ratio.w / ratio.h to shortSide

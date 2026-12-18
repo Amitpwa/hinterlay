@@ -181,7 +181,7 @@ fun WobbleDialog(planes: Wobble.Planes, onClose: () -> Unit) {
                         val m = Wobble.motion(st, i / frames.toFloat())
                         Wobble.drawFrame(canvas, planes, canvas.width, canvas.height, m[0], m[1], m[2], k)
                         mark?.let { canvas.drawBitmap(it, 0f, 0f, null) }
-                    }, { p -> progress = p }, aac)
+                    }, { p -> progress = p }, java.util.concurrent.CompletableFuture.completedFuture(aac))
                 } finally { mark?.recycle() }
             }
             if (ok) {

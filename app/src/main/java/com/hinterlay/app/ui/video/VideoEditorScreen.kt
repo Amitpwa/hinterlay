@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,6 +75,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -234,7 +238,15 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
             )
             return@Scaffold
         }
-        Column(Modifier.padding(padding).fillMaxSize().navigationBarsPadding()) {
+        // While typing, the whole editor sits above the keyboard: the preview shrinks but stays in view (on the
+        // text being edited), the timeline gets shorter, and the toolbar steps aside.
+        val typing = keyboardOpen()
+        LaunchedEffect(panel, selText?.id) {
+            val t = selText
+            // Show the moment where the text is fully there (not before it, nor mid fade-in): its middle.
+            if (panel == Panel.TEXT && t != null && (t.layerAt(playhead)?.opacity ?: 0f) < 0.9f) vm.seek((t.startMs + t.endMs) / 2)
+        }
+        Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().navigationBarsPadding().imePadding()) {
             // ---- Preview ----
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Box(
@@ -249,7 +261,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                 }
             }
             // ---- Transport ----
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!typing) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${fmtTime(playhead)} / ${fmtTime(project.durationMs)}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp).width(112.dp))
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = { vm.seek(0) }) { Icon(Icons.Outlined.SkipPrevious, "To start") }
@@ -263,7 +275,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                 IconButton(onClick = { msPerDp = (msPerDp / 1.5f).coerceAtLeast(3f) }) { Icon(Icons.Outlined.ZoomIn, "Zoom in timeline") }
             }
             // ---- Timeline ----
-            Box(Modifier.fillMaxWidth().heightIn(max = 196.dp).verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().heightIn(max = if (typing) 112.dp else 196.dp).verticalScroll(rememberScrollState())) {
                 VideoTimeline(
                     vm, project, playhead, playing, selection, msPerDp,
                     onTransitionTap = { c -> vm.select(Selection.Clip(c.id)); panel = Panel.TRANSITION },
@@ -277,14 +289,14 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
             // ---- Panel + toolbar ----
             AnimatedVisibility(panel != Panel.NONE) {
                 // Capped and scrollable so the preview always stays big enough to work on.
-                Box(Modifier.fillMaxWidth().heightIn(max = 210.dp).background(MaterialTheme.colorScheme.surfaceContainerLow).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Box(Modifier.fillMaxWidth().heightIn(max = if (typing) 128.dp else 210.dp).background(MaterialTheme.colorScheme.surfaceContainerLow).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
                     PanelContent(panel, vm, selText, selClip, selVoice, playhead, onPickMusic = { musicPicker.launch(arrayOf("audio/*")) },
                         onPickPicture = { cut -> cutOutPick = cut; picturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         onStickers = { showStickers = true })
                 }
             }
             if (recording) RecordingBar(vm)
-            else Toolbar(selection, selText, selClip, panel, onPanel = { panel = if (panel == it) Panel.NONE else it }, vm = vm, onAddClips = pickClips, onRecord = recordVoice)
+            else if (!typing) Toolbar(selection, selText, selClip, panel, onPanel = { panel = if (panel == it) Panel.NONE else it }, vm = vm, onAddClips = pickClips, onRecord = recordVoice)
         }
     }
 
@@ -803,3 +815,8 @@ private fun ProxyBadge(vm: VideoEditorViewModel, modifier: Modifier) {
         }
     }
 }
+
+/** True while the on-screen keyboard is showing. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun keyboardOpen(): Boolean = androidx.compose.foundation.layout.WindowInsets.isImeVisible

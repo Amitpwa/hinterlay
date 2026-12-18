@@ -100,7 +100,16 @@ object VideoExport {
         val (w, h) = VideoRenderer.sizeFor(project.ratio, quality.shortSide)
         val frames = (project.durationMs * FPS / 1000).toInt().coerceAtLeast(1)
         onProgress(0.01f)
-        val audio = AudioMix.mix(context, project)?.let { VideoEncoder.encodeAac(it) }
+        // The sound is mixed and compressed on its own thread while the pictures are made; the encoder waits for it
+        // only when it is about to write the file.
+        val audio = java.util.concurrent.CompletableFuture.supplyAsync {
+            val ta = android.os.SystemClock.elapsedRealtime()
+            val pcm = AudioMix.mix(context, project)
+            val tb = android.os.SystemClock.elapsedRealtime()
+            pcm?.let { VideoEncoder.encodeAac(it) }.also {
+                android.util.Log.d("VideoExport", "sound: mixed in ${tb - ta} ms, AAC in ${android.os.SystemClock.elapsedRealtime() - tb} ms")
+            }
+        }
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val out = File(dir, "hinterlay_video_${System.currentTimeMillis()}.mp4")
         // Three things run at once: a reader thread draws the clip pictures in order, worker threads find the
@@ -121,6 +130,8 @@ object VideoExport {
         var waited = 0L
         val reused = java.util.concurrent.atomic.AtomicInteger(0)
         val segmented = java.util.concurrent.atomic.AtomicInteger(0)
+        val readMs = java.util.concurrent.atomic.AtomicLong(0)
+        var drawMs = 0L
         val ok = try {
             VideoRenderer(context, w, h).use { renderer ->
                 val reader = Thread({
@@ -129,7 +140,9 @@ object VideoExport {
                             free.acquire()
                             if (stopped.get()) return@Thread
                             val slot = slots[j % slots.size]
+                            val tr = android.os.SystemClock.elapsedRealtime()
                             val need = renderer.picture(project, j * 1000L / FPS, slot)
+                            readMs.addAndGet(android.os.SystemClock.elapsedRealtime() - tr)
                             // Reuse the cut-out the editor already stored for this moment (not mid-transition, where
                             // the picture mixes two clips); only frames without one are worked out here.
                             val stored = if (need != null && !need.moving && need.rect != null) proxies?.cut(need.uri, need.sourceMs) else null
@@ -165,7 +178,8 @@ object VideoExport {
                                 else -> before ?: after
                             }
                         }
-                        waited += android.os.SystemClock.elapsedRealtime() - tw
+                        val td = android.os.SystemClock.elapsedRealtime()
+                        waited += td - tw
                         val mask = a?.takeIf { it.w > 0 && it.h > 0 }?.let { cut ->
                             val m = maskBmp?.takeIf { it.width == cut.w && it.height == cut.h }
                                 ?: Bitmap.createBitmap(cut.w, cut.h, Bitmap.Config.ALPHA_8).also { maskBmp?.recycle(); maskBmp = it }
@@ -173,6 +187,7 @@ object VideoExport {
                         }
                         renderer.finish(project, i * 1000L / FPS, slots[i % slots.size], mask, canvas, a?.rect)
                         mark?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+                        drawMs += android.os.SystemClock.elapsedRealtime() - td
                         cuts.remove(i - 1)
                         free.release()
                     },
@@ -191,7 +206,7 @@ object VideoExport {
             maskBmp?.recycle()
         }
         val took = android.os.SystemClock.elapsedRealtime() - t0
-        android.util.Log.d("VideoExport", "$frames frames ${w}x$h in $took ms (${took / frames.coerceAtLeast(1)} ms/frame, waiting $waited ms, $workers cut-out workers, ${reused.get()} cut-outs reused, ${segmented.get()} made)")
+        android.util.Log.d("VideoExport", "$frames frames ${w}x$h in $took ms (${took / frames.coerceAtLeast(1)} ms/frame; reading ${readMs.get()} ms, waiting $waited ms, drawing $drawMs ms, $workers cut-out workers, ${reused.get()} cut-outs reused, ${segmented.get()} made)")
         if (!ok) return null
         val saved = Exporter.saveVideoToGallery(context, out)
         onProgress(1f)

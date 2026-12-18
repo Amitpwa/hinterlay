@@ -239,14 +239,16 @@ object Music {
             var srcRate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var srcCh = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             val want = (lengthMs * srcRate / 1000).toInt() + srcRate // a little extra for resampling
-            val pcm = ArrayList<Short>(want * srcCh)
+            // A plain growable ShortArray (a list of boxed Shorts made a minute of sound take many seconds).
+            var pcm = ShortArray(want * srcCh)
+            var size = 0
             val info = MediaCodec.BufferInfo()
             var inputDone = false
             var outputDone = false
             val skipUs = offsetMs * 1000
             while (!outputDone) {
                 if (!inputDone) {
-                    val i = c.dequeueInputBuffer(10_000)
+                    val i = c.dequeueInputBuffer(0) // never idle here: there is output to take meanwhile
                     if (i >= 0) {
                         val buf = c.getInputBuffer(i)!!
                         val n = ex.readSampleData(buf, 0)
@@ -254,23 +256,26 @@ object Music {
                         else { c.queueInputBuffer(i, 0, n, ex.sampleTime, 0); ex.advance() }
                     }
                 }
-                val o = c.dequeueOutputBuffer(info, 10_000)
+                val o = c.dequeueOutputBuffer(info, if (inputDone) 10_000 else 1_000)
                 if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     val of = c.outputFormat
                     srcRate = of.getInteger(MediaFormat.KEY_SAMPLE_RATE); srcCh = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    val need = ((lengthMs * srcRate / 1000).toInt() + srcRate) * srcCh
+                    if (need > pcm.size) pcm = pcm.copyOf(need)
                 } else if (o >= 0) {
                     val out = c.getOutputBuffer(o)!!
                     if (info.size > 0 && info.presentationTimeUs >= skipUs - 50_000) {
                         out.position(info.offset); out.limit(info.offset + info.size)
                         val sb = out.order(java.nio.ByteOrder.nativeOrder()).asShortBuffer()
-                        while (sb.hasRemaining() && pcm.size < want * srcCh) pcm.add(sb.get())
+                        val n = min(sb.remaining(), pcm.size - size)
+                        sb.get(pcm, size, n); size += n
                     }
                     c.releaseOutputBuffer(o, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || pcm.size >= want * srcCh) outputDone = true
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || size >= pcm.size) outputDone = true
                 }
             }
             // To stereo at 44.1 kHz (linear resampling is plenty for a short clip under video).
-            val srcFrames = pcm.size / max(1, srcCh)
+            val srcFrames = size / max(1, srcCh)
             val outFrames = (lengthMs * RATE / 1000).toInt()
             val out = ShortArray(outFrames * 2)
             var written = 0
