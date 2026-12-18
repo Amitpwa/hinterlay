@@ -209,6 +209,34 @@ data class VideoProject(
         }
         return null
     }
+
+    /**
+     * Where the subject cut-out is actually needed: for each clip file, the source-time ranges (ms inside the
+     * file) during which some text or picture sits behind the subject, widened by [padMs]. Everything else
+     * never needs a cut-out, so it is never worked out (on import, in preview or on export).
+     */
+    fun cutoutNeeds(padMs: Long = 250): Map<Uri, List<LongRange>> {
+        val behind = texts.filter { it.style.behindSubject }.map { it.startMs to it.endMs }
+        if (behind.isEmpty() || clips.isEmpty()) return emptyMap()
+        val out = HashMap<Uri, MutableList<LongRange>>()
+        val starts = clipStarts()
+        clips.forEachIndexed { i, c ->
+            val s = starts[i]; val e = s + c.playedMs
+            behind.forEach { (ts, te) ->
+                val a = maxOf(s, ts - padMs); val b = minOf(e, te + padMs)
+                if (a < b) {
+                    val x = c.sourceTimeMs(a - s); val y = c.sourceTimeMs(b - s)
+                    out.getOrPut(c.uri) { mutableListOf() } += minOf(x, y)..maxOf(x, y)
+                }
+                // The first half of a transition into this clip shows the previous clip's last frame.
+                if (i > 0 && c.transition != Transition.NONE && ts < s + c.transitionMs + padMs && te > s - padMs) {
+                    val p = clips[i - 1]; val l = p.lastSourceMs
+                    out.getOrPut(p.uri) { mutableListOf() } += (l - padMs).coerceAtLeast(0)..l
+                }
+            }
+        }
+        return out
+    }
 }
 
 const val MIN_CLIP_MS = 300L

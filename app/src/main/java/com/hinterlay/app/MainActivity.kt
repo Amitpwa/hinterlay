@@ -237,18 +237,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
     }
     LaunchedEffect(screenName) { Insights.screen(screenName) }
 
-    // Returning users who have exported before and not rated yet: ask once per visit, on Home.
-    var showRate by remember { mutableStateOf(false) }
-    LaunchedEffect(screen, editingUri) {
-        if (screen == Screen.Home && editingUri == null && com.hinterlay.app.data.RatePrompt.shouldAskOnLaunch(context)) {
-            kotlinx.coroutines.delay(1200) // let Home settle first
-            if (com.hinterlay.app.data.RatePrompt.shouldAskOnLaunch(context)) {
-                com.hinterlay.app.data.RatePrompt.markShown()
-                showRate = true
-            }
-        }
-    }
-    if (showRate) com.hinterlay.app.data.RateDialog(onDismiss = { showRate = false })
+    // The rating ask comes only right after a successful export (see RatePrompt), never on opening the app.
 
     // A soft (flexible) update finished downloading in the background: offer to restart into it.
     val updateReady by com.hinterlay.app.update.UpdateManager.readyToInstall.collectAsState()

@@ -24,12 +24,14 @@ import kotlin.math.roundToInt
 
 /**
  * Preview proxies, like a desktop editor's proxy media: every clip is decoded once in the background into
- * small JPEG frames (30 fps, long side [FRAME_LONG]) and its people cut-out is worked out once ([MASK_EVERY]
- * frames apart). Playback then only reads a small JPEG and a stored mask instead of decoding the full-size
- * video and running segmentation live, so it plays smoothly while editing. The export never uses proxies.
+ * small JPEG frames (30 fps, long side [FRAME_LONG]). The subject cut-out is worked out ([MASK_EVERY] frames
+ * apart) ONLY where a text or picture sits behind the subject ([VideoProject.cutoutNeeds]); the rest of a video
+ * never needs one. Playback reads a small JPEG and a stored cut-out instead of decoding the full video and
+ * running segmentation live, and the export reuses the stored cut-outs (same size as its own), so the slow
+ * part is done once.
  *
- * Files live in cacheDir/vproxy/<key>/: f00012.jpg frames, m00006.bin masks, and "frames.done" /
- * "masks.done" markers once a clip is complete, so a clip is prepared only once.
+ * Files live in cacheDir/vproxy/<key>/: f00012.jpg frames, c00006.bin cut-outs, and a "frames.done" marker
+ * once a clip's frames are complete, so a clip is prepared only once.
  */
 class ProxyStore(context: Context) : Closeable {
     private val app = context.applicationContext
@@ -48,7 +50,8 @@ class ProxyStore(context: Context) : Closeable {
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "proxy-build").apply { priority = Thread.MIN_PRIORITY } }
     private val prefetcher = Executors.newSingleThreadExecutor { r -> Thread(r, "proxy-read") }
     @Volatile private var wanted: List<Uri> = emptyList()
-    @Volatile private var wantMasks = true
+    /** Source-time ranges that need a cut-out, by clip file. */
+    @Volatile private var needs: Map<Uri, List<LongRange>> = emptyMap()
     private val running = AtomicBoolean(false)
     @Volatile private var closed = false
 
@@ -63,34 +66,69 @@ class ProxyStore(context: Context) : Closeable {
     fun key(uri: Uri): String = MessageDigest.getInstance("SHA-1").digest(uri.toString().toByteArray()).joinToString("") { "%02x".format(it) }.take(20)
     private fun dir(key: String) = File(root, key)
     private fun frameFile(key: String, i: Int) = File(dir(key), "f%05d.jpg".format(i))
-    private fun maskFile(key: String, m: Int) = File(dir(key), "m%05d.bin".format(m))
+    private fun maskFile(key: String, m: Int) = File(dir(key), "c%05d.bin".format(m))
 
     /** Proxy frame index for a time inside the source file. */
     private fun index(sourceMs: Long) = (sourceMs * FPS / 1000.0).roundToInt().coerceAtLeast(0)
 
-    /** Prepares every clip in [uris] (in order) in the background; call again whenever the clips change. */
-    fun ensure(uris: List<Uri>, masks: Boolean) {
+    /**
+     * Prepares the clips in [uris] in the background: frames for all of them, cut-outs only inside [cutouts]
+     * (source-time ranges by clip). Call again whenever the clips or the texts behind the subject change; it is
+     * cheap when nothing new is needed.
+     */
+    fun ensure(uris: List<Uri>, cutouts: Map<Uri, List<LongRange>>) {
         if (closed) return
-        wanted = uris.distinct(); wantMasks = masks
+        // Clips that need cut-outs get their frames first, so text behind the subject works soonest.
+        wanted = uris.distinct().sortedBy { if (cutouts.containsKey(it)) 0 else 1 }
+        needs = cutouts
         uris.forEach { loadMarkers(key(it)) }
+        if (missingMasks().isEmpty() && wanted.all { File(dir(key(it)), "frames.done").exists() }) return
         if (running.compareAndSet(false, true)) worker.execute { try { buildAll() } finally { running.set(false); _status.value = null } }
     }
 
     private fun loadMarkers(key: String) {
         if (framesReady.containsKey(key)) return
         File(dir(key), "frames.done").takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull()?.let { framesReady[key] = it }
-        File(dir(key), "masks.done").takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull()?.let { masksHave[key] = java.util.BitSet().apply { set(0, it) } }
+        // Cut-outs are made piecemeal (only where needed), so find the ones already on disk. Older whole-clip
+        // cut-outs (m*.bin, smaller) are dropped: the new ones are the export's size.
+        dir(key).listFiles { f -> (f.name.startsWith("m") && f.name.endsWith(".bin")) || f.name == "masks.done" }?.forEach { it.delete() }
+        val have = java.util.BitSet()
+        dir(key).listFiles { f -> f.name.startsWith("c") && f.name.endsWith(".bin") }?.forEach { f -> f.name.substring(1, 6).toIntOrNull()?.let { have.set(it) } }
+        masksHave[key] = have
+    }
+
+    /** Cut-out indices still to make, by clip (only clips whose frames are ready). */
+    private fun missingMasks(): Map<Uri, List<Int>> {
+        val out = HashMap<Uri, List<Int>>()
+        needs.forEach { (uri, ranges) ->
+            val key = key(uri)
+            val n = framesReady[key] ?: return@forEach
+            if (!File(dir(key), "frames.done").exists()) return@forEach
+            val have = masksHave.getOrPut(key) { java.util.BitSet() }
+            val count = (n + MASK_EVERY - 1) / MASK_EVERY
+            val idx = java.util.TreeSet<Int>()
+            ranges.forEach { r ->
+                val a = (index(r.first) / MASK_EVERY).coerceIn(0, count - 1)
+                val b = ((index(r.last) + MASK_EVERY - 1) / MASK_EVERY).coerceIn(0, count - 1)
+                for (m in a..b) if (synchronized(have) { !have[m] }) idx += m
+            }
+            if (idx.isNotEmpty()) out[uri] = idx.toList()
+        }
+        return out
     }
 
     private fun buildAll() {
-        // Frames for every clip first (smooth playback soon), then the cut-outs (text behind people).
+        // Frames for every clip first (smooth playback soon), then cut-outs only where something is behind the subject.
+        var stuck = 0
         while (!closed) {
             val list = wanted
             val next = list.firstOrNull { !File(dir(key(it)), "frames.done").exists() }
             if (next != null) { buildFrames(next, list.indexOf(next), list.size); continue }
-            if (!wantMasks) break
-            val m = list.firstOrNull { File(dir(key(it)), "frames.done").exists() && !File(dir(key(it)), "masks.done").exists() } ?: break
-            buildMasks(m, list.indexOf(m), list.size)
+            val missing = missingMasks()
+            if (missing.isEmpty()) break
+            val total = missing.values.sumOf { it.size }
+            val (uri, todo) = missing.entries.first()
+            if (buildMasks(uri, todo, total) == 0 && ++stuck > 2) break // unreadable frames: don't spin
         }
     }
 
@@ -140,35 +178,52 @@ class ProxyStore(context: Context) : Closeable {
         } finally { runCatching { r.release() } }
     }
 
-    private fun buildMasks(uri: Uri, pos: Int, of: Int) {
+    /** Makes the cut-outs [todo] of [uri] ([total] = all still missing, for the badge). Returns how many it made. */
+    private fun buildMasks(uri: Uri, todo: List<Int>, total: Int): Int {
         val key = key(uri)
-        val n = framesReady[key] ?: return
-        val count = (n + MASK_EVERY - 1) / MASK_EVERY
         val have = masksHave.getOrPut(key) { java.util.BitSet() }
         // Coarse to fine: every 4th cut-out first, then every 2nd, then the rest. After the first pass (a
-        // quarter of the work) the whole clip already has a cut-out near every frame, so playback can use
-        // stored ones instead of running segmentation live. Files from an interrupted run are kept.
-        synchronized(have) { for (m in 0 until count) if (maskFile(key, m).exists()) have.set(m) }
-        val order = (0 until count).sortedBy { m -> if (m % 4 == 0) 0 else if (m % 2 == 0) 1 else 2 }
-        var done = synchronized(have) { have.cardinality() }
+        // quarter of the work) the whole range already has a cut-out near every frame, so playback can use
+        // stored ones instead of running segmentation live.
+        val order = todo.sortedBy { m -> if (m % 4 == 0) 0 else if (m % 2 == 0) 1 else 2 }
+        var made = 0
         PeopleMask().use { seg ->
             for (m in order) {
-                if (!stillWanted(uri)) return
+                if (!stillWanted(uri)) return made
                 if (synchronized(have) { have[m] }) continue
-                val f = BitmapFactory.decodeFile(frameFile(key, m * MASK_EVERY).path) ?: continue
-                val res = seg.alpha(f, MASK_LONG.toFloat())
-                f.recycle()
-                val tmp = File(dir(key), "m%05d.tmp".format(m))
+                // Stop when the text behind the subject was moved away from here (ensure() changed the needs).
+                if (made % 8 == 7 && missingMasks()[uri]?.contains(m) != true) return made
+                val f = BitmapFactory.decodeFile(frameFile(key, m * MASK_EVERY).path)
+                val res = if (f != null) seg.alpha(f, MASK_LONG.toFloat()) else null
+                f?.recycle()
+                val tmp = File(dir(key), "c%05d.tmp".format(m))
                 DataOutputStream(tmp.outputStream().buffered()).use { o ->
                     if (res == null) { o.writeInt(0); o.writeInt(0) } else { o.writeInt(res.first); o.writeInt(res.second); o.write(res.third) }
                 }
-                tmp.renameTo(maskFile(key, m)) // whole files only, so a half-written mask is never read
+                tmp.renameTo(maskFile(key, m)) // whole files only, so a half-written cut-out is never read
                 synchronized(have) { have.set(m) }
-                done++
-                if (done % 3 == 0) _status.value = Status(if (of > 1) "Preparing text behind subject ${pos + 1}/$of" else "Preparing text behind subject", done.toFloat() / count)
+                made++
+                if (made % 3 == 0) _status.value = Status("Preparing text behind subject", made.toFloat() / total)
             }
         }
-        File(dir(key), "masks.done").writeText(count.toString())
+        return made
+    }
+
+    /**
+     * The stored cut-out for [sourceMs] for the export: alpha bytes (width, height, one byte per pixel; 0x0 = nobody
+     * found), or null when none was made within one frame of it. Any thread.
+     */
+    fun cut(uri: Uri, sourceMs: Long): Triple<Int, Int, ByteArray>? {
+        val key = key(uri)
+        val have = masksHave[key] ?: return null
+        val m = (index(sourceMs) + MASK_EVERY / 2) / MASK_EVERY
+        if (!synchronized(have) { have[m] }) return null
+        return runCatching {
+            DataInputStream(maskFile(key, m).inputStream().buffered()).use { i ->
+                val w = i.readInt(); val h = i.readInt()
+                Triple(w, h, ByteArray(w * h).also { i.readFully(it) })
+            }
+        }.getOrNull()
     }
 
     /** The proxy frame nearest [sourceMs], or null when that part isn't prepared yet. Fast; any thread. */
@@ -220,8 +275,6 @@ class ProxyStore(context: Context) : Closeable {
         return bmp
     }
 
-    fun hasMasks(uri: Uri) = File(dir(key(uri)), "masks.done").exists()
-
     /** Deletes prepared clips no longer used, keeping [keep]. */
     fun prune(keep: List<Uri>) {
         val keys = keep.map { key(it) }.toSet()
@@ -236,7 +289,8 @@ class ProxyStore(context: Context) : Closeable {
     companion object {
         const val FPS = 30
         const val FRAME_LONG = 640
-        const val MASK_LONG = 256
+        /** Same as the export's own cut-out size ([PeopleMask.WORK]), so the export can reuse them as they are. */
+        const val MASK_LONG = 384
         const val MASK_EVERY = 2
         private const val NEAREST = 4
         private const val FRAME_CACHE = 24

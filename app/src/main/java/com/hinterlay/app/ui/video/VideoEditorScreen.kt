@@ -263,8 +263,16 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                 IconButton(onClick = { msPerDp = (msPerDp / 1.5f).coerceAtLeast(3f) }) { Icon(Icons.Outlined.ZoomIn, "Zoom in timeline") }
             }
             // ---- Timeline ----
-            Box(Modifier.fillMaxWidth().heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
-                VideoTimeline(vm, project, playhead, playing, selection, msPerDp, onTransitionTap = { c -> vm.select(Selection.Clip(c.id)); panel = Panel.TRANSITION })
+            Box(Modifier.fillMaxWidth().heightIn(max = 196.dp).verticalScroll(rememberScrollState())) {
+                VideoTimeline(
+                    vm, project, playhead, playing, selection, msPerDp,
+                    onTransitionTap = { c -> vm.select(Selection.Clip(c.id)); panel = Panel.TRANSITION },
+                    onAddMusic = { vm.select(Selection.None); panel = Panel.MUSIC },
+                    onAddText = { vm.addText() },
+                    onAddPicture = { vm.select(Selection.None); panel = Panel.ADD },
+                    onAddClips = pickClips,
+                    onAddVoice = recordVoice,
+                )
             }
             // ---- Panel + toolbar ----
             AnimatedVisibility(panel != Panel.NONE) {

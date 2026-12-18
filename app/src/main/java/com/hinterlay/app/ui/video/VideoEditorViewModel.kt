@@ -113,7 +113,14 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     }
 
     /** Starts preparing any clip that isn't yet (cheap when everything is ready). */
-    private fun syncProxies() = proxies.ensure(_project.value.clips.map { it.uri }, masks = true)
+    private var lastNeeds: Pair<List<Uri>, Map<Uri, List<LongRange>>>? = null
+    private fun syncProxies() {
+        val p = _project.value
+        val now = p.clips.map { it.uri } to p.cutoutNeeds()
+        if (now == lastNeeds) return
+        lastNeeds = now
+        proxies.ensure(now.first, now.second)
+    }
 
     private fun canRead(uri: Uri) = runCatching { ctx.contentResolver.openFileDescriptor(uri, "r")?.close(); true }.getOrDefault(false)
 
@@ -129,7 +136,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         _playhead.value = _playhead.value.coerceIn(0, (after.durationMs - 1).coerceAtLeast(0))
         _canUndo.value = undo.isNotEmpty(); _canRedo.value = redo.isNotEmpty()
         renderer?.sync(after)
-        if (after.clips.map { it.uri } != before.clips.map { it.uri }) syncProxies()
+        syncProxies() // cheap unless the clips or the texts behind the subject changed
         requestStill()
         scheduleSave()
     }
@@ -499,7 +506,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         _export.value = ExportUi.Running(0f)
         val p = _project.value
         viewModelScope.launch(Dispatchers.Default) {
-            val res = runCatching { VideoExport.export(ctx, p, quality) { _export.value = ExportUi.Running(it) } }.getOrNull()
+            val res = runCatching { VideoExport.export(ctx, p, quality, proxies) { _export.value = ExportUi.Running(it) } }.getOrNull()
             // The finished video goes to Library and this draft leaves Drafts (it comes back if edited further).
             val kept = res?.let { saveJob?.cancel(); VideoStore.addToLibrary(ctx, draftId, p, it.file) }
             if (kept != null) exported = p

@@ -228,26 +228,38 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
     // ---- Export in stages, so the slow subject cut-out of the next frames can run in parallel ----------------
 
     /**
-     * Export stage 1 (call in frame order: clip readers decode sequentially): the clips' picture at [timeMs],
-     * transition included, into [into]. Returns true when a text is behind the subject at that moment, i.e.
-     * when the frame needs its cut-out.
+     * What a frame's cut-out must match: the clip file and time shown, and where on the frame that clip is drawn
+     * ([rect]). [moving] = mid-transition, when the picture is a mix of two clips and a stored cut-out won't fit.
      */
-    fun picture(project: VideoProject, timeMs: Long, into: Bitmap): Boolean {
+    class CutNeed(val uri: android.net.Uri, val sourceMs: Long, val rect: RectF?, val moving: Boolean)
+
+    /**
+     * Export stage 1 (call in frame order: clip readers decode sequentially): the clips' picture at [timeMs],
+     * transition included, into [into]. Returns what its cut-out must match when a text or picture is behind the
+     * subject at that moment, or null when the frame needs no cut-out at all.
+     */
+    fun picture(project: VideoProject, timeMs: Long, into: Bitmap): CutNeed? {
         val c = Canvas(into)
         c.drawColor(Color.BLACK)
-        val (i, local) = project.clipAt(timeMs) ?: return false
+        val (i, local) = project.clipAt(timeMs) ?: return null
         val clip = project.clips[i]
-        drawClip(project, clip, clip.sourceTimeMs(local), toBmp)
-        if (i > 0 && clip.transition != Transition.NONE && local < clip.transitionMs) {
+        val src = clip.sourceTimeMs(local)
+        val rect = drawClip(project, clip, src, toBmp)
+        val moving = i > 0 && clip.transition != Transition.NONE && local < clip.transitionMs
+        if (moving) {
             val prev = project.clips[i - 1]
             drawClip(project, prev, prev.lastSourceMs, fromBmp)
             TransitionPainter.draw(c, fromBmp, toBmp, clip.transition, local / clip.transitionMs.toFloat())
         } else c.drawBitmap(toBmp, 0f, 0f, null)
-        return project.texts.any { it.layerAt(timeMs)?.behindSubject == true }
+        if (project.texts.none { it.layerAt(timeMs)?.behindSubject == true }) return null
+        return CutNeed(clip.uri, src, rect?.let { RectF(it) }, moving)
     }
 
-    /** Export stage 3: [picture], the texts behind, the subject back on top ([mask]: its alpha, any size), the rest. */
-    fun finish(project: VideoProject, timeMs: Long, picture: Bitmap, mask: Bitmap?, out: Canvas) {
+    /**
+     * Export stage 3: [picture], the texts behind, the subject back on top ([mask]: its alpha, any size, drawn over
+     * [maskRect], or the whole frame when null), the rest.
+     */
+    fun finish(project: VideoProject, timeMs: Long, picture: Bitmap, mask: Bitmap?, out: Canvas, maskRect: RectF? = null) {
         out.drawBitmap(picture, 0f, 0f, null)
         val active = project.texts.mapNotNull { t -> t.layerAt(timeMs)?.let { t to it } }
         val behind = active.filter { it.second.behindSubject }
@@ -256,7 +268,7 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
             if (mask != null) {
                 val c = Canvas(subjectBmp)
                 c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                c.drawBitmap(mask, Rect(0, 0, mask.width, mask.height), full, finishPaint) // own Paint: pictures are drawn on another thread
+                c.drawBitmap(mask, Rect(0, 0, mask.width, mask.height), maskRect ?: full, finishPaint) // own Paint: pictures are drawn on another thread
                 c.drawBitmap(picture, 0f, 0f, srcIn)
                 out.drawBitmap(subjectBmp, 0f, 0f, null)
             }

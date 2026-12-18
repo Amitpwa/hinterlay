@@ -79,9 +79,10 @@ object AudioMix {
 }
 
 /** Renders a [VideoProject] to an MP4 and saves it to Movies/Hinterlay. */
-private typealias Cut = Triple<Int, Int, ByteArray>
+/** A frame's subject cut-out: alpha bytes [w] x [h], drawn over [rect] (null = the whole frame). */
+private class Cut(val w: Int, val h: Int, val bytes: ByteArray, val rect: android.graphics.RectF? = null)
 /** Marks a frame whose cut-out is the blend of its neighbours'. */
-private val BLEND: Cut = Triple(0, 0, ByteArray(0))
+private val BLEND = Cut(0, 0, ByteArray(0))
 
 object VideoExport {
     const val FPS = 30
@@ -90,8 +91,11 @@ object VideoExport {
 
     class Result(val file: File, val savedToGallery: Boolean)
 
-    /** Blocking; call off the main thread. [onProgress] gets 0..1. Returns null on failure. */
-    fun export(context: Context, project: VideoProject, quality: Quality, onProgress: (Float) -> Unit): Result? {
+    /**
+     * Blocking; call off the main thread. [onProgress] gets 0..1. Returns null on failure. [proxies]: the editor's
+     * prepared clips; their stored cut-outs are reused, so only frames without one run segmentation here.
+     */
+    fun export(context: Context, project: VideoProject, quality: Quality, proxies: ProxyStore? = null, onProgress: (Float) -> Unit): Result? {
         if (project.clips.isEmpty()) return null
         val (w, h) = VideoRenderer.sizeFor(project.ratio, quality.shortSide)
         val frames = (project.durationMs * FPS / 1000).toInt().coerceAtLeast(1)
@@ -115,6 +119,8 @@ object VideoExport {
         var maskBmp: Bitmap? = null
         val t0 = android.os.SystemClock.elapsedRealtime()
         var waited = 0L
+        val reused = java.util.concurrent.atomic.AtomicInteger(0)
+        val segmented = java.util.concurrent.atomic.AtomicInteger(0)
         val ok = try {
             VideoRenderer(context, w, h).use { renderer ->
                 val reader = Thread({
@@ -124,9 +130,15 @@ object VideoExport {
                             if (stopped.get()) return@Thread
                             val slot = slots[j % slots.size]
                             val need = renderer.picture(project, j * 1000L / FPS, slot)
+                            // Reuse the cut-out the editor already stored for this moment (not mid-transition, where
+                            // the picture mixes two clips); only frames without one are worked out here.
+                            val stored = if (need != null && !need.moving && need.rect != null) proxies?.cut(need.uri, need.sourceMs) else null
                             ready[j].complete(when {
-                                !need -> null
-                                j % 2 == 0 || j == frames - 1 -> pool.submit(java.util.concurrent.Callable { seg.get()!!.alpha(slot, PeopleMask.WORK) })
+                                need == null -> null
+                                stored != null -> { reused.incrementAndGet(); java.util.concurrent.CompletableFuture.completedFuture(Cut(stored.first, stored.second, stored.third, need.rect)) }
+                                j % 2 == 0 || j == frames - 1 -> pool.submit(java.util.concurrent.Callable {
+                                    segmented.incrementAndGet(); seg.get()!!.alpha(slot, PeopleMask.WORK)?.let { Cut(it.first, it.second, it.third) }
+                                })
                                 else -> java.util.concurrent.CompletableFuture.completedFuture(BLEND)
                             })
                         }
@@ -146,20 +158,20 @@ object VideoExport {
                             val before = cut(i - 1)?.takeIf { it !== BLEND }
                             val after = if (i + 1 < frames) cut(i + 1)?.takeIf { it !== BLEND } else null
                             a = when {
-                                before != null && after != null && before.first == after.first && before.second == after.second ->
-                                    Triple(before.first, before.second, ByteArray(before.third.size) { k ->
-                                        (((before.third[k].toInt() and 0xFF) + (after.third[k].toInt() and 0xFF) + 1) shr 1).toByte()
-                                    })
+                                before != null && after != null && before.w == after.w && before.h == after.h && before.rect == after.rect ->
+                                    Cut(before.w, before.h, ByteArray(before.bytes.size) { k ->
+                                        (((before.bytes[k].toInt() and 0xFF) + (after.bytes[k].toInt() and 0xFF) + 1) shr 1).toByte()
+                                    }, before.rect)
                                 else -> before ?: after
                             }
                         }
                         waited += android.os.SystemClock.elapsedRealtime() - tw
-                        val mask = a?.let { (mw, mh, bytes) ->
-                            val m = maskBmp?.takeIf { it.width == mw && it.height == mh }
-                                ?: Bitmap.createBitmap(mw, mh, Bitmap.Config.ALPHA_8).also { maskBmp = it }
-                            m.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(bytes)); m
+                        val mask = a?.takeIf { it.w > 0 && it.h > 0 }?.let { cut ->
+                            val m = maskBmp?.takeIf { it.width == cut.w && it.height == cut.h }
+                                ?: Bitmap.createBitmap(cut.w, cut.h, Bitmap.Config.ALPHA_8).also { maskBmp?.recycle(); maskBmp = it }
+                            m.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(cut.bytes)); m
                         }
-                        renderer.finish(project, i * 1000L / FPS, slots[i % slots.size], mask, canvas)
+                        renderer.finish(project, i * 1000L / FPS, slots[i % slots.size], mask, canvas, a?.rect)
                         mark?.let { canvas.drawBitmap(it, 0f, 0f, null) }
                         cuts.remove(i - 1)
                         free.release()
@@ -179,7 +191,7 @@ object VideoExport {
             maskBmp?.recycle()
         }
         val took = android.os.SystemClock.elapsedRealtime() - t0
-        android.util.Log.d("VideoExport", "$frames frames ${w}x$h in $took ms (${took / frames.coerceAtLeast(1)} ms/frame, waiting $waited ms, $workers cut-out workers)")
+        android.util.Log.d("VideoExport", "$frames frames ${w}x$h in $took ms (${took / frames.coerceAtLeast(1)} ms/frame, waiting $waited ms, $workers cut-out workers, ${reused.get()} cut-outs reused, ${segmented.get()} made)")
         if (!ok) return null
         val saved = Exporter.saveVideoToGallery(context, out)
         onProgress(1f)

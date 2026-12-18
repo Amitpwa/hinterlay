@@ -26,6 +26,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CompareArrows
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Mic
@@ -60,8 +65,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private val CLIP_H = 56.dp
+private val CLIP_H = 52.dp
 private val TEXT_H = 30.dp
+private val LANE_ICON_W = 44.dp
+private val RULER_H = 20.dp
 
 /**
  * The timeline. The playhead stays in the middle and the tracks scroll under it, like CapCut: drag the
@@ -78,6 +85,11 @@ fun VideoTimeline(
     msPerDp: Float,
     onTransitionTap: (VideoClip) -> Unit,
     modifier: Modifier = Modifier,
+    onAddMusic: () -> Unit = {},
+    onAddText: () -> Unit = {},
+    onAddPicture: () -> Unit = {},
+    onAddClips: () -> Unit = {},
+    onAddVoice: () -> Unit = {},
 ) {
     val density = LocalDensity.current
     val scroll = rememberScrollState()
@@ -95,12 +107,36 @@ fun VideoTimeline(
         }
     }
 
+    // Lanes, like a desktop editor: music, text, stickers & pictures, the video, voice-overs. Texts and pictures
+    // that don't overlap in time share a row, so a lane only grows when things really overlap.
+    val textRows = packRows(project.texts.filter { !it.isImage })
+    val picRows = packRows(project.texts.filter { it.isImage })
+    val lanes = buildList {
+        add(Lane(Icons.Outlined.MusicNote, "Add music", TEXT_H, onAddMusic))
+        repeat(textRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.TextFields else null, "Add text", TEXT_H, onAddText)) }
+        repeat(picRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.AddPhotoAlternate else null, "Add sticker or picture", TEXT_H, onAddPicture)) }
+        add(Lane(Icons.Outlined.VideoLibrary, "Add clips", CLIP_H + 8.dp, onAddClips))
+        add(Lane(Icons.Outlined.Mic, "Record a voice-over", TEXT_H, onAddVoice))
+    }
+    val contentH = RULER_H + lanes.fold(0.dp) { acc, l -> acc + l.height }
+
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val half = maxWidth / 2
         val totalDp = (project.durationMs / msPerDp).dp
         Box(Modifier.fillMaxWidth().horizontalScroll(scroll)) {
             Column(Modifier.padding(horizontal = half).width(totalDp.coerceAtLeast(1.dp))) {
                 Ruler(project.durationMs, msPerDp)
+                // Music: the song runs under the whole video (it loops), or an empty lane to tap.
+                Box(Modifier.width(totalDp).height(TEXT_H)) {
+                    val m = project.music
+                    if (m != null) LaneBar(totalDp, m.name, Icons.Outlined.MusicNote, filled = false, onClick = onAddMusic)
+                    else EmptyLane(totalDp, "Tap to add music", onAddMusic)
+                }
+                // Text rows, then sticker / picture rows.
+                if (textRows.isEmpty()) Box(Modifier.width(totalDp).height(TEXT_H)) { EmptyLane(totalDp, "Tap to add text", onAddText) }
+                textRows.forEach { row -> Box(Modifier.width(totalDp).height(TEXT_H)) { row.forEach { t -> TextBar(vm, t, msPerDp, selected = selection == Selection.Text(t.id)) } } }
+                if (picRows.isEmpty()) Box(Modifier.width(totalDp).height(TEXT_H)) { EmptyLane(totalDp, "Tap to add sticker or picture", onAddPicture) }
+                picRows.forEach { row -> Box(Modifier.width(totalDp).height(TEXT_H)) { row.forEach { t -> TextBar(vm, t, msPerDp, selected = selection == Selection.Text(t.id)) } } }
                 // Clips, with the transition buttons sitting on each cut.
                 Box(Modifier.width(totalDp).height(CLIP_H + 8.dp)) {
                     val starts = project.clipStarts()
@@ -124,17 +160,70 @@ fun VideoTimeline(
                         }
                     }
                 }
-                // Text tracks: one row per text so they never overlap.
-                project.texts.forEach { t -> TextBar(vm, t, msPerDp, totalDp, selected = selection == Selection.Text(t.id)) }
-                // Voice-overs share one row (takes never overlap much; the later one draws on top).
-                if (project.voices.isNotEmpty()) Box(Modifier.width(totalDp).height(TEXT_H)) {
+                // Voice-overs share one lane (takes rarely overlap; the later one draws on top).
+                Box(Modifier.width(totalDp).height(TEXT_H)) {
+                    if (project.voices.isEmpty()) EmptyLane(totalDp, "Tap to record a voice-over", onAddVoice)
                     project.voices.forEach { v -> VoiceBar(vm, v, msPerDp, selected = selection == Selection.Voice(v.id)) }
                 }
             }
         }
+        // Lane icons stay put on the left while the lanes scroll under them; each adds to its lane.
+        Column(Modifier.width(LANE_ICON_W).background(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(0.7f to MaterialTheme.colorScheme.surface, 1f to Color.Transparent),
+        )) {
+            Spacer(Modifier.height(RULER_H))
+            lanes.forEach { l ->
+                Box(Modifier.width(LANE_ICON_W).height(l.height).then(if (l.icon != null) Modifier.clickable(onClick = l.onAdd) else Modifier), contentAlignment = Alignment.Center) {
+                    if (l.icon != null) Box {
+                        Icon(l.icon, l.label, Modifier.size(20.dp), tint = ink)
+                        Icon(Icons.Filled.Add, null, Modifier.size(10.dp).align(Alignment.BottomEnd).offset(x = 4.dp, y = 3.dp)
+                            .clip(CircleShape).background(MaterialTheme.colorScheme.surface), tint = ink)
+                    }
+                }
+            }
+        }
         // The fixed playhead.
-        Box(Modifier.align(Alignment.TopCenter).width(2.dp).height(20.dp + CLIP_H + 8.dp + TEXT_H.times((project.texts.size + if (project.voices.isEmpty()) 0 else 1).coerceAtLeast(1)) + 8.dp).background(ink))
+        Box(Modifier.align(Alignment.TopCenter).width(2.dp).height(contentH).background(ink))
         Box(Modifier.align(Alignment.TopCenter).offset(y = (-3).dp).size(10.dp).clip(CircleShape).background(ink))
+    }
+}
+
+private class Lane(val icon: androidx.compose.ui.graphics.vector.ImageVector?, val label: String, val height: Dp, val onAdd: () -> Unit)
+
+/**
+ * Splits texts (or pictures) into timeline rows so that bars in one row never overlap in time.
+ * Called on every recomposition (e.g. while a bar is dragged), so the result should stay stable as things move.
+ */
+private fun packRows(items: List<VideoText>): List<List<VideoText>> {
+    // TODO(human): pack items into as few rows as possible without overlaps.
+    return items.map { listOf(it) }
+}
+
+/** An empty lane's "tap to add" strip, across the whole video. */
+@Composable
+private fun EmptyLane(width: Dp, label: String, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        Modifier.offset(y = 3.dp).width(width).height(TEXT_H - 6.dp).clip(RoundedCornerShape(6.dp))
+            .border(1.dp, ink.copy(alpha = 0.25f), RoundedCornerShape(6.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) { Text(label, style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp)) }
+}
+
+/** A plain full-length bar (the music lane). */
+@Composable
+private fun LaneBar(width: Dp, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, filled: Boolean, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Box(
+        Modifier.offset(y = 3.dp).width(width).height(TEXT_H - 6.dp).clip(RoundedCornerShape(6.dp))
+            .background(if (filled) ink else MaterialTheme.colorScheme.surfaceContainerHighest)
+            .border(1.dp, ink.copy(alpha = 0.4f), RoundedCornerShape(6.dp)).clickable(onClick = onClick),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(13.dp), tint = if (filled) MaterialTheme.colorScheme.surface else ink)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = if (filled) MaterialTheme.colorScheme.surface else ink, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+        }
     }
 }
 
@@ -216,11 +305,11 @@ private fun TrimHandle(modifier: Modifier, onDragDp: (Float) -> Unit) {
 }
 
 @Composable
-private fun TextBar(vm: VideoEditorViewModel, t: VideoText, msPerDp: Float, totalDp: Dp, selected: Boolean) {
+private fun TextBar(vm: VideoEditorViewModel, t: VideoText, msPerDp: Float, selected: Boolean) {
     val density = LocalDensity.current
     val ink = MaterialTheme.colorScheme.onSurface
     val paper = MaterialTheme.colorScheme.surface
-    Box(Modifier.width(totalDp).height(TEXT_H)) {
+    run {
         val x = (t.startMs / msPerDp).dp
         val w = ((t.endMs - t.startMs) / msPerDp).dp
         Box(
