@@ -133,6 +133,9 @@ object VideoExport {
                     } catch (e: Throwable) { ready.forEach { it.completeExceptionally(e) } }
                 }, "export-reader").apply { start() }
                 fun cut(j: Int): Cut? = cuts.getOrPut(j) { ready[j].get()?.get() }
+                // "Made with HINTERLAY" corner mark (same switch as photos), drawn once and stamped on every frame.
+                val mark = if (com.hinterlay.app.render.ExportMark.isOn(context))
+                    com.hinterlay.app.render.ExportMark.apply(context, Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)) else null
                 val result = VideoEncoder.encode(
                     out, w, h, FPS, frames,
                     draw = { i: Int, canvas: Canvas ->
@@ -157,6 +160,7 @@ object VideoExport {
                             m.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(bytes)); m
                         }
                         renderer.finish(project, i * 1000L / FPS, slots[i % slots.size], mask, canvas)
+                        mark?.let { canvas.drawBitmap(it, 0f, 0f, null) }
                         cuts.remove(i - 1)
                         free.release()
                     },
@@ -164,6 +168,7 @@ object VideoExport {
                     audio = audio,
                 )
                 stopped.set(true); free.release(slots.size); reader.join()
+                mark?.recycle()
                 result
             }
         } finally {

@@ -378,7 +378,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                 },
                 actions = {
                     IconButton(onClick = vm::undoTools, enabled = ui.canUndoTools && ui.phase == Phase.Ready) {
-                        Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo the last tool")
+                        Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
                     }
                     IconButton(onClick = vm::redoTools, enabled = ui.canRedoTools && ui.phase == Phase.Ready) {
                         Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
@@ -1822,7 +1822,7 @@ private fun ExportDialog(
                         )
                         val inviteContext = LocalContext.current
                         com.hinterlay.app.ui.components.TonalButton(
-                            text = "Invite friends · get an ad-free session",
+                            text = "Invite friends · get an ad-free hour",
                             icon = Icons.Outlined.PersonAdd,
                             onClick = { inviteContext.safeStart(com.hinterlay.app.data.Referral.inviteIntent(inviteContext)) },
                             modifier = Modifier.fillMaxWidth(),

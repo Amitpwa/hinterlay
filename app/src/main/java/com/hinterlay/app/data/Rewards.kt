@@ -10,13 +10,16 @@ import java.io.File
 import java.util.UUID
 
 /**
- * Local-only "ad-free session" credits. One credit = the next app launch has no ads.
- * Everything lives in SharedPreferences on this device.
+ * Local-only ad-free credits. One credit = one hour with no ads, starting at the next app launch.
+ * (It used to last the whole process, which Android can keep alive for days, so a daily invite
+ * share meant no ads at all.) Everything lives in SharedPreferences on this device.
  */
 object AdFree {
     private const val PREFS = "hinterlay_rewards"
     private const val KEY_CREDITS = "ad_free_credits"
     private const val KEY_LIFETIME = "lifetime_ad_free"
+    private const val KEY_UNTIL = "ad_free_until"
+    const val CREDIT_MS = 60L * 60 * 1000
 
     private lateinit var appContext: Context
     private var started = false
@@ -28,7 +31,7 @@ object AdFree {
 
     private val _credits = MutableStateFlow(0)
 
-    /** Ad-free sessions banked for future launches. */
+    /** Ad-free hours banked for future launches. */
     val credits: StateFlow<Int> = _credits.asStateFlow()
 
     private fun prefs() = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -40,14 +43,29 @@ object AdFree {
         appContext = context.applicationContext
         _lifetime.value = prefs().getBoolean(KEY_LIFETIME, false)
         var credits = prefs().getInt(KEY_CREDITS, 0)
+        val now = System.currentTimeMillis()
         if (_lifetime.value) {
             _sessionActive.value = true // supporters never spend a credit
+        } else if (prefs().getLong(KEY_UNTIL, 0) > now) {
+            _sessionActive.value = true // an hour started before a restart is still running
         } else if (credits > 0) {
             credits--
-            prefs().edit().putInt(KEY_CREDITS, credits).apply()
+            prefs().edit().putInt(KEY_CREDITS, credits).putLong(KEY_UNTIL, now + CREDIT_MS).apply()
             _sessionActive.value = true
         }
         _credits.value = credits
+    }
+
+    /**
+     * Whether ads are off right now. Ends a credit's hour when it has run out, so every ad entry point
+     * should ask this rather than read [sessionActive] alone (call on resume too, for the composables).
+     */
+    fun active(): Boolean {
+        if (!started) return false
+        if (_sessionActive.value && !_lifetime.value && prefs().getLong(KEY_UNTIL, 0) <= System.currentTimeMillis()) {
+            _sessionActive.value = false
+        }
+        return _sessionActive.value
     }
 
     private val _lifetime = MutableStateFlow(false)
@@ -148,6 +166,6 @@ object Referral {
         }
         backend.onInviteShared(code)
         com.hinterlay.app.cloud.Track.event("share_tapped")
-        return Intent.createChooser(send, "Share & get an ad-free session")
+        return Intent.createChooser(send, "Share & get an ad-free hour")
     }
 }

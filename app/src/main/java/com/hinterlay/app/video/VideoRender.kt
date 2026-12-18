@@ -276,6 +276,20 @@ class VideoRenderer(private val context: Context, val width: Int, val height: In
         val c = Canvas(target)
         c.drawColor(Color.BLACK)
         val f = proxies?.frame(clip.uri, sourceMs) ?: reader(clip)?.frameAt(sourceMs) ?: return null
+        val rect = drawClipPicture(project, clip, f, c)
+        clip.adjust.drawVignette(c, target.width, target.height)
+        return rect
+    }
+
+    // One filtered paint per clip look (a clip's look rarely changes, so this stays tiny).
+    private val lookPaints = HashMap<com.hinterlay.app.render.PhotoAdjust, Paint>()
+    private fun clipPaint(clip: VideoClip): Paint = synchronized(lookPaints) {
+        if (lookPaints.size > 16) lookPaints.clear()
+        lookPaints.getOrPut(clip.adjust) { clip.adjust.paint(paint) ?: paint }
+    }
+
+    private fun drawClipPicture(project: VideoProject, clip: VideoClip, f: Bitmap, c: Canvas): RectF {
+        val paint = clipPaint(clip)
         val w = width.toFloat(); val h = height.toFloat()
         val cover = max(w / f.width, h / f.height)
         if (project.fill) {

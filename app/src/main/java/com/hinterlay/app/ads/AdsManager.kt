@@ -132,7 +132,7 @@ object AdsManager {
 
     /** Loads one native ad (the caller destroys it). [onLoaded] gets null when none was filled. */
     fun loadNative(onLoaded: (NativeAd?) -> Unit) {
-        if (!_canRequestAds.value || AdConfig.NATIVE_ID.isBlank() || com.hinterlay.app.data.AdFree.sessionActive.value) {
+        if (!_canRequestAds.value || AdConfig.NATIVE_ID.isBlank() || com.hinterlay.app.data.AdFree.active()) {
             onLoaded(null); return
         }
         var delivered = false
@@ -170,7 +170,7 @@ object AdsManager {
      * export ad was already shown in the last few minutes. The caller owns (and destroys) it.
      */
     fun takeExportAd(): NativeAd? {
-        if (com.hinterlay.app.data.AdFree.sessionActive.value) return null
+        if (com.hinterlay.app.data.AdFree.active()) return null
         val now = SystemClock.elapsedRealtime()
         if (lastExportAdAt != 0L && now - lastExportAdAt < AdConfig.EXPORT_AD_MIN_GAP_MS) { Log.d(TAG, "Export ad skipped: shown recently"); return null }
         val ad = exportNative ?: run { Log.d(TAG, "Export ad not ready (loading=$exportNativeLoading)"); loadExportNative(); return null }
@@ -202,7 +202,7 @@ object AdsManager {
 
     /** True when an export ad may show now (not ad-free, not shown in the last few minutes). */
     fun exportAdAllowed(): Boolean {
-        if (com.hinterlay.app.data.AdFree.sessionActive.value || !_canRequestAds.value) return false
+        if (com.hinterlay.app.data.AdFree.active() || !_canRequestAds.value) return false
         val now = SystemClock.elapsedRealtime()
         return lastExportAdAt == 0L || now - lastExportAdAt >= AdConfig.EXPORT_AD_MIN_GAP_MS
     }
@@ -212,7 +212,7 @@ object AdsManager {
 
     /** Interstitial shown when an editing session starts. Returns false if nothing was shown. */
     fun showStartInterstitial(activity: Activity, onClosed: () -> Unit = {}): Boolean {
-        if (com.hinterlay.app.data.AdFree.sessionActive.value) return false
+        if (com.hinterlay.app.data.AdFree.active()) return false
         val ad = interstitial ?: return false
         val now = SystemClock.elapsedRealtime()
         if (lastInterstitialShownAt != 0L && now - lastInterstitialShownAt < AdConfig.INTERSTITIAL_MIN_INTERVAL_MS) {

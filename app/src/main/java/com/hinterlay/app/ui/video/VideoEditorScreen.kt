@@ -54,6 +54,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -127,7 +128,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 
-private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC, REVERSE, VOICE, ADD }
+private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC, REVERSE, VOICE, ADD, FILTER }
 
 /**
  * The video editor. Text behind people is the heart of it: every text sits behind the people in the
@@ -191,7 +192,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
     if (selection == Selection.None && panel !in setOf(Panel.RATIO, Panel.MUSIC, Panel.ADD, Panel.NONE)) panel = Panel.NONE
     if (selVoice != null && panel != Panel.VOICE) panel = Panel.VOICE
     if (selVoice == null && panel == Panel.VOICE) panel = Panel.NONE
-    if (selClip == null && panel == Panel.REVERSE) panel = Panel.NONE
+    if (selClip == null && (panel == Panel.REVERSE || panel == Panel.FILTER)) panel = Panel.NONE
     val recording by vm.recording.collectAsState()
     // Pictures: picked from the gallery, either whole or cut out like a sticker.
     var cutOutPick by remember { mutableStateOf(true) }
@@ -405,6 +406,7 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
             }
             selClip != null -> {
                 Tool("Split", Icons.Outlined.ContentCut, false) { vm.splitAtPlayhead() }
+                Tool("Filter", Icons.Outlined.Tune, panel == Panel.FILTER || selClip.adjust != com.hinterlay.app.render.PhotoAdjust()) { onPanel(Panel.FILTER) }
                 Tool("Speed", Icons.Outlined.Speed, panel == Panel.SPEED) { onPanel(Panel.SPEED) }
                 Tool("Volume", Icons.Outlined.VolumeUp, panel == Panel.VOLUME) { onPanel(Panel.VOLUME) }
                 Tool("Transition", Icons.Outlined.CompareArrows, panel == Panel.TRANSITION) { onPanel(Panel.TRANSITION) }
@@ -554,6 +556,26 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                 }
                 Text("Speed changes the clip's length and the pitch of its sound.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Panel.FILTER -> if (c != null) {
+                val a = c.adjust
+                val set = { f: (com.hinterlay.app.render.PhotoAdjust) -> com.hinterlay.app.render.PhotoAdjust, record: Boolean ->
+                    vm.updateClip(c.id, record) { it.copy(adjust = f(it.adjust)) }
+                }
+                ChipRow {
+                    com.hinterlay.app.render.Look.entries.forEach { look ->
+                        Chip(a.look == look, { set({ it.copy(look = look) }, true) }, { Text(look.label) })
+                    }
+                }
+                LabeledSlider("Brightness", a.brightness, -1f..1f, "%+.0f".format(a.brightness * 100)) { v -> set({ it.copy(brightness = v) }, false) }
+                LabeledSlider("Contrast", a.contrast, -1f..1f, "%+.0f".format(a.contrast * 100)) { v -> set({ it.copy(contrast = v) }, false) }
+                LabeledSlider("Saturation", a.saturation, -1f..1f, "%+.0f".format(a.saturation * 100)) { v -> set({ it.copy(saturation = v) }, false) }
+                LabeledSlider("Warmth", a.warmth, -1f..1f, "%+.0f".format(a.warmth * 100)) { v -> set({ it.copy(warmth = v) }, false) }
+                LabeledSlider("Vignette", a.vignette, 0f..1f, "%.0f".format(a.vignette * 100)) { v -> set({ it.copy(vignette = v) }, false) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton("Use on all clips", { vm.edit { p -> p.copy(clips = p.clips.map { it.copy(adjust = a) }) } }, icon = Icons.Outlined.ContentCopy)
+                    SecondaryButton("Reset", { set({ com.hinterlay.app.render.PhotoAdjust() }, true) }, icon = Icons.Outlined.SettingsBackupRestore)
+                }
+            }
             Panel.VOLUME -> if (c != null) {
                 LabeledSlider("Clip sound", c.volume, 0f..2f, "%.0f%%".format(c.volume * 100)) { v -> vm.updateClip(c.id, record = false) { it.copy(volume = v) } }
             }
@@ -702,6 +724,14 @@ private fun ExportSheet(onDismiss: () -> Unit, onExport: (VideoExport.Quality) -
             ChipRow { VideoExport.Quality.entries.forEach { e -> Chip(q == e, { q = e }, { Text(e.label) }) } }
             Text("Text behind the subject is worked out for every frame, so longer videos take a little while. A short full-screen ad plays first.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val markContext = LocalContext.current
+            var mark by remember { mutableStateOf(com.hinterlay.app.render.ExportMark.isOn(markContext)) }
+            com.hinterlay.app.ui.components.SwitchRow(
+                title = "Made with Hinterlay mark",
+                subtitle = "A small corner mark that helps friends find the app",
+                checked = mark,
+                onCheckedChange = { mark = it; com.hinterlay.app.render.ExportMark.setOn(markContext, it) },
+            )
             PrimaryButton("Export", { onExport(q) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Share)
         }
     }

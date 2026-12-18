@@ -53,6 +53,8 @@ data class VideoClip(
     val transitionMs: Long = 500,
     /** Plays backwards (picture and sound). */
     val reversed: Boolean = false,
+    /** Colour look and sliders (the photo editor's looks), applied to this clip's picture. */
+    val adjust: com.hinterlay.app.render.PhotoAdjust = com.hinterlay.app.render.PhotoAdjust(),
 ) {
     /** How long the clip lasts on the timeline. */
     val playedMs: Long get() = ((trimEndMs - trimStartMs) / speed).toLong().coerceAtLeast(MIN_CLIP_MS)

@@ -26,6 +26,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -146,6 +149,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         loadJob?.cancel()
         nextId = 1L
         _state.value = EditorUiState()
+        // A new photo starts a new history (it used to carry over the last photo's tool steps).
+        toolUndo.clear(); toolRedo.clear(); toolEntry = null; lastLayers = null
         loadJob = viewModelScope.launch {
             val source = try {
                 ImageLoader.decode(getApplication(), uri)
@@ -356,18 +361,56 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Tool mode: apply, cancel, undo, redo -------------------------------------------------------
 
-    private class ToolSnap(val fx: FxParams, val adjust: PhotoAdjust)
+    // One history for photo tools AND text/picture layers: a snapshot holds all three, so Undo walks back through
+    // both in the order they happened.
+    private class ToolSnap(val fx: FxParams, val adjust: PhotoAdjust, val layers: List<TextLayer>)
     private val toolUndo = ArrayDeque<ToolSnap>()
     private val toolRedo = ArrayDeque<ToolSnap>()
     private var toolEntry: ToolSnap? = null
 
-    private fun snapNow() = _state.value.let { ToolSnap(it.fx, it.adjust) }
-    private fun sameSnap(a: ToolSnap, b: ToolSnap) = a.fx == b.fx && a.adjust == b.adjust
+    private fun snapNow() = _state.value.let { ToolSnap(it.fx, it.adjust, it.layers) }
+    private fun sameSnap(a: ToolSnap, b: ToolSnap) = a.fx == b.fx && a.adjust == b.adjust && sameLayers(a.layers, b.layers)
+
+    // Erase strokes edit the mask bitmap in place and only bump maskVersion; they have their own Undo, so a
+    // version bump alone is not a layer step.
+    private fun sameLayers(a: List<TextLayer>, b: List<TextLayer>) =
+        a === b || a.map { it.copy(maskVersion = 0) } == b.map { it.copy(maskVersion = 0) }
+
+    /** The layers as of the last undo step. Edits since then become one step once they settle (see [commitLayers]). */
+    private var lastLayers: List<TextLayer>? = null
+
+    /**
+     * Turns layer edits made since the last step into one undo step. Called when the layers have been still for a
+     * moment (so a drag, a pinch or a burst of typing is one step), and before any tool or undo so the order holds.
+     */
+    private fun commitLayers() {
+        val st = _state.value
+        if (st.phase != Phase.Ready) { lastLayers = null; return }
+        val base = lastLayers
+        lastLayers = st.layers
+        if (base == null || sameLayers(base, st.layers)) return
+        toolUndo.addLast(ToolSnap(st.fx, st.adjust, base)); if (toolUndo.size > 40) toolUndo.removeFirst()
+        toolRedo.clear()
+        flagsUpdate()
+    }
+
+    init {
+        @OptIn(kotlinx.coroutines.FlowPreview::class)
+        viewModelScope.launch {
+            _state.map { it.layers to it.phase }.distinctUntilChanged().debounce(500).collect { commitLayers() }
+        }
+    }
 
     private fun flagsUpdate() = _state.update { it.copy(canUndoTools = toolUndo.isNotEmpty(), canRedoTools = toolRedo.isNotEmpty()) }
 
     private fun restore(s: ToolSnap) {
-        _state.update { it.copy(fx = s.fx, adjust = s.adjust, selectedPoint = -1) }
+        lastLayers = s.layers
+        _state.update { st ->
+            st.copy(
+                fx = s.fx, adjust = s.adjust, selectedPoint = -1, layers = s.layers,
+                selectedId = st.selectedId?.takeIf { id -> s.layers.any { it.id == id } },
+            )
+        }
         scheduleFx()
         ensureSmooth()
     }
@@ -413,7 +456,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A tool was opened: remember how things were, so Cancel can put them back and Apply can make one undo step. */
-    fun beginTool() { toolEntry = snapNow() }
+    fun beginTool() { commitLayers(); toolEntry = snapNow() }
 
     /** The tick: keeps the tool's changes as one step that Undo can take back. */
     fun applyTool() {
@@ -435,12 +478,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun undoTools() {
+        commitLayers()
         val prev = toolUndo.removeLastOrNull() ?: return
         toolRedo.addLast(snapNow())
         restore(prev); flagsUpdate()
     }
 
     fun redoTools() {
+        commitLayers()
         val next = toolRedo.removeLastOrNull() ?: return
         toolUndo.addLast(snapNow())
         restore(next); flagsUpdate()

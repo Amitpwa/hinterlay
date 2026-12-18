@@ -189,7 +189,27 @@ object HistoryStore {
     }
 
     fun delete(item: HistoryItem) {
+        val root = item.dir.parentFile
         item.dir.deleteRecursively()
+        root?.let { runCatching { sweepPictures(it) } }
+    }
+
+    /**
+     * Picture layers point at PNGs in filesDir/pictures, and several creations can share one (reopen + save again),
+     * so a picture is removed only when no saved creation uses it any more. Files under a day old are kept: they may
+     * belong to an edit that is still open and not saved yet.
+     */
+    private fun sweepPictures(historyRoot: File) {
+        val dir = File(historyRoot.parentFile, "pictures")
+        val files = dir.listFiles() ?: return
+        val used = HashSet<String>()
+        historyRoot.listFiles()?.forEach { d ->
+            val meta = File(d, "meta.json").takeIf { it.exists() } ?: return@forEach
+            val layers = runCatching { JSONObject(meta.readText()).optJSONArray("layers") }.getOrNull() ?: return@forEach
+            for (i in 0 until layers.length()) layers.optJSONObject(i)?.optString("image")?.takeIf { it.isNotEmpty() }?.let { used += File(it).name }
+        }
+        val dayAgo = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+        files.filter { it.name !in used && it.lastModified() < dayAgo }.forEach { it.delete() }
     }
 
     internal fun layersToJson(layers: List<TextLayer>) = JSONArray().also { arr ->

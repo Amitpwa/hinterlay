@@ -76,7 +76,7 @@ fun MoreScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
             Row("WhatsApp stickers", "Turn creations into a sticker pack", Icons.Outlined.EmojiEmotions, onStickers)
-            Row("Invite friends", "Share Hinterlay and get an ad-free session", Icons.Outlined.PersonAdd) {
+            Row("Invite friends", "Share Hinterlay and get an ad-free hour", Icons.Outlined.PersonAdd) {
                 runCatching { context.startActivity(com.hinterlay.app.data.Referral.inviteIntent(context)) }
             }
             Row("Support Hinterlay", "Tip the developer or go ad-free for life", Icons.Outlined.Favorite, onSupport)

@@ -173,10 +173,16 @@ fun WobbleDialog(planes: Wobble.Planes, onClose: () -> Unit) {
             val aac = pcm?.let { withContext(Dispatchers.Default) { VideoEncoder.encodeAac(it) } }
             if (choice !is MusicChoice.None && aac == null) Toast.makeText(context, "Couldn't add the music, saving without it", Toast.LENGTH_SHORT).show()
             val ok = withContext(Dispatchers.Default) {
-                VideoEncoder.encode(file, w, h, FPS, frames, { i, canvas ->
-                    val m = Wobble.motion(st, i / frames.toFloat())
-                    Wobble.drawFrame(canvas, planes, canvas.width, canvas.height, m[0], m[1], m[2], k)
-                }, { p -> progress = p }, aac)
+                // Same "Made with HINTERLAY" corner mark as photos (and the same switch), drawn once and stamped on each frame.
+                val mark = if (com.hinterlay.app.render.ExportMark.isOn(context))
+                    com.hinterlay.app.render.ExportMark.apply(context, android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)) else null
+                try {
+                    VideoEncoder.encode(file, w, h, FPS, frames, { i, canvas ->
+                        val m = Wobble.motion(st, i / frames.toFloat())
+                        Wobble.drawFrame(canvas, planes, canvas.width, canvas.height, m[0], m[1], m[2], k)
+                        mark?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+                    }, { p -> progress = p }, aac)
+                } finally { mark?.recycle() }
             }
             if (ok) {
                 val inGallery = withContext(Dispatchers.IO) { Exporter.saveVideoToGallery(context, file) }

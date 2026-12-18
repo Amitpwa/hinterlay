@@ -154,6 +154,9 @@ object VideoStore {
                 JSONObject().put("id", c.id).put("uri", c.uri.toString()).put("sourceMs", c.sourceMs).put("trimStartMs", c.trimStartMs)
                     .put("trimEndMs", c.trimEndMs).put("speed", c.speed.toDouble()).put("volume", c.volume.toDouble())
                     .put("transition", c.transition.name).put("transitionMs", c.transitionMs).put("reversed", c.reversed)
+                    .put("adjust", c.adjust.let { a -> JSONObject().put("look", a.look.name).put("brightness", a.brightness.toDouble())
+                        .put("contrast", a.contrast.toDouble()).put("saturation", a.saturation.toDouble()).put("warmth", a.warmth.toDouble())
+                        .put("vignette", a.vignette.toDouble()) })
             }))
             .put("texts", JSONArray(p.texts.map { t ->
                 JSONObject().put("id", t.id).put("style", HistoryStore.layersToJson(listOf(t.style)).getJSONObject(0))
@@ -182,6 +185,12 @@ object VideoStore {
                 trimStartMs = c.getLong("trimStartMs"), trimEndMs = c.getLong("trimEndMs"), speed = c.getDouble("speed").toFloat(),
                 volume = c.getDouble("volume").toFloat(), transition = enumOr(c.optString("transition"), Transition.NONE), transitionMs = c.optLong("transitionMs", 500),
                 reversed = c.optBoolean("reversed", false),
+                adjust = c.optJSONObject("adjust")?.let { a -> com.hinterlay.app.render.PhotoAdjust(
+                    look = enumOr(a.optString("look"), com.hinterlay.app.render.Look.NORMAL),
+                    brightness = a.optDouble("brightness", 0.0).toFloat(), contrast = a.optDouble("contrast", 0.0).toFloat(),
+                    saturation = a.optDouble("saturation", 0.0).toFloat(), warmth = a.optDouble("warmth", 0.0).toFloat(),
+                    vignette = a.optDouble("vignette", 0.0).toFloat(),
+                ) } ?: com.hinterlay.app.render.PhotoAdjust(),
             )
         } }
         val texts = o.getJSONArray("texts").let { a -> List(a.length()) { i ->

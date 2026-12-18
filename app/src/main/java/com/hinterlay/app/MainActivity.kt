@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
     // Every time the app comes to the front: is a (forced or soft) update waiting on Google Play?
     override fun onResume() {
         super.onResume()
+        com.hinterlay.app.data.AdFree.active() // ends an ad-free hour that ran out while the app was away
         lifecycleScope.launch {
             com.hinterlay.app.update.UpdateManager.check(this@MainActivity, updateLauncher)
         }
