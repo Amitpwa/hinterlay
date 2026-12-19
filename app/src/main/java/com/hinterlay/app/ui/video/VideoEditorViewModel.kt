@@ -535,28 +535,55 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     fun pause() { _playing.value = false; playJob?.cancel(); playJob = null; stopAudio(); requestStill() }
 
     private suspend fun startAudio(p: VideoProject, fromMs: Long) {
-        val mix = mixCache?.takeIf { it.first.clips == p.clips && it.first.music == p.music && it.first.voices == p.voices && it.first.duckMusic == p.duckMusic }?.second
-            ?: withContext(Dispatchers.IO) { AudioMix.mix(ctx, p) }.also { mixCache = p to it }
+        val cached = mixCache?.takeIf { it.first.clips == p.clips && it.first.music == p.music && it.first.voices == p.voices && it.first.duckMusic == p.duckMusic }?.second
+        if (cached == null) mixCache = null // let the old sound go before the new one is made (both are long arrays)
+        val mix = cached ?: withContext(Dispatchers.IO) {
+            try { AudioMix.mix(ctx, p) } catch (e: OutOfMemoryError) {
+                android.util.Log.w("VideoPreview", "not enough memory for the sound of ${p.durationMs} ms; playing silent", e); null
+            }
+        }.also { if (cached == null && it != null) mixCache = p to it }
         mix ?: return
         val start = ((fromMs * Music.RATE / 1000).toInt() * Music.CHANNELS).coerceIn(0, mix.size)
         if (start >= mix.size) return
-        val data = mix.copyOfRange(start, mix.size)
-        audio = runCatching {
+        // Streamed from the mix in small pieces: no copy of the rest of the video's sound (a static buffer of a long
+        // video was another ~50 MB and ran the app out of memory).
+        val track = runCatching {
+            val min = AudioTrack.getMinBufferSize(Music.RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
             AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(Music.RATE).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(data.size * 2).build()
-                .also { it.write(data, 0, data.size); it.play() }
-        }.getOrNull()
+                .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(maxOf(min, Music.RATE)).build() // ~0.25 s
+        }.getOrNull() ?: return
+        var pos = start
+        pos += track.write(mix, pos, minOf(Music.RATE / 2, mix.size - pos), AudioTrack.WRITE_NON_BLOCKING).coerceAtLeast(0)
+        runCatching { track.play() }
+        audio = track
+        audioFeed = viewModelScope.launch(Dispatchers.IO) {
+            while (isActive && pos < mix.size) {
+                val n = synchronized(track) {
+                    if (audio !== track) -1 else track.write(mix, pos, minOf(8192, mix.size - pos), AudioTrack.WRITE_NON_BLOCKING)
+                }
+                if (n < 0) break
+                pos += n
+                if (n == 0) delay(20)
+            }
+        }
     }
 
-    private fun stopAudio() { audio?.let { runCatching { it.stop(); it.release() } }; audio = null }
+    private var audioFeed: Job? = null
+
+    private fun stopAudio() {
+        audioFeed?.cancel(); audioFeed = null
+        val t = audio ?: return
+        synchronized(t) { audio = null; runCatching { t.stop(); t.release() } }
+    }
 
     // ---- Export -----------------------------------------------------------------------------------------
 
     fun exportVideo(quality: VideoExport.Quality) {
         if (_export.value is ExportUi.Running) return
         pause()
+        mixCache = null // the export makes its own sound
         _export.value = ExportUi.Running(0f)
         val p = _project.value
         viewModelScope.launch(Dispatchers.Default) {

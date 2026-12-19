@@ -219,29 +219,36 @@ object Music {
         } finally { r.release() }
     }.getOrDefault(0L)
 
+    /** Receives sound one 44.1 kHz stereo frame at a time: frame number from the start, left, right. */
+    fun interface FrameSink { fun put(frame: Int, l: Int, r: Int) }
+
     /**
-     * Decodes [lengthMs] of the audio at [uri] starting at [offsetMs], as 44.1 kHz stereo PCM. Returns null if the
-     * file can't be decoded. If the song is shorter than asked, the rest is silence, or with [pad] = false the result
-     * simply ends where the song does (so callers can loop it).
+     * Streams [lengthMs] of the audio at [uri] starting at [offsetMs] into [sink] as 44.1 kHz stereo frames, never
+     * holding more than one decoder buffer: a 5 minute video's sound is ~50 MB as one array, and the editor used to make
+     * several of those at once (out of memory on phones). Returns the number of frames sent (fewer than asked when the
+     * song is shorter), or -1 when the file has no sound or can't be decoded.
      */
-    fun decode(context: Context, uri: Uri, offsetMs: Long, lengthMs: Long, pad: Boolean = true): ShortArray? {
+    fun stream(context: Context, uri: Uri, offsetMs: Long, lengthMs: Long, sink: FrameSink): Int {
         val ex = MediaExtractor()
         var codec: MediaCodec? = null
         return try {
             ex.setDataSource(context, uri, null)
-            val idx = (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return null
+            val idx = (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return -1
             ex.selectTrack(idx)
             val fmt = ex.getTrackFormat(idx)
-            val mime = fmt.getString(MediaFormat.KEY_MIME) ?: return null
+            val mime = fmt.getString(MediaFormat.KEY_MIME) ?: return -1
             ex.seekTo(offsetMs * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             codec = MediaCodec.createDecoderByType(mime).also { it.configure(fmt, null, null, 0); it.start() }
             val c = codec!!
             var srcRate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var srcCh = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            val want = (lengthMs * srcRate / 1000).toInt() + srcRate // a little extra for resampling
-            // A plain growable ShortArray (a list of boxed Shorts made a minute of sound take many seconds).
-            var pcm = ShortArray(want * srcCh)
-            var size = 0
+            val outFrames = (lengthMs * RATE / 1000).toInt()
+            // Linear resampling on the fly: output frame n sits at source position n * srcRate / RATE, between the
+            // previous source frame (pl, pr) and the current one.
+            var srcIdx = -1L
+            var pl = 0; var pr = 0
+            var next = 0
+            var chunk = ShortArray(0)
             val info = MediaCodec.BufferInfo()
             var inputDone = false
             var outputDone = false
@@ -260,44 +267,55 @@ object Music {
                 if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     val of = c.outputFormat
                     srcRate = of.getInteger(MediaFormat.KEY_SAMPLE_RATE); srcCh = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    val need = ((lengthMs * srcRate / 1000).toInt() + srcRate) * srcCh
-                    if (need > pcm.size) pcm = pcm.copyOf(need)
                 } else if (o >= 0) {
                     val out = c.getOutputBuffer(o)!!
                     if (info.size > 0 && info.presentationTimeUs >= skipUs - 50_000) {
                         out.position(info.offset); out.limit(info.offset + info.size)
                         val sb = out.order(java.nio.ByteOrder.nativeOrder()).asShortBuffer()
-                        val n = min(sb.remaining(), pcm.size - size)
-                        sb.get(pcm, size, n); size += n
+                        val n = sb.remaining()
+                        if (chunk.size < n) chunk = ShortArray(n)
+                        sb.get(chunk, 0, n)
+                        val ch = max(1, srcCh)
+                        val step = srcRate.toDouble() / RATE
+                        var f = 0
+                        while (f + ch <= n && next < outFrames) {
+                            val l = chunk[f].toInt(); val r = chunk[f + min(1, ch - 1)].toInt()
+                            srcIdx++
+                            if (srcIdx > 0) {
+                                while (next < outFrames) {
+                                    val sp = next * step
+                                    if (sp >= srcIdx) break
+                                    val t = (sp - (srcIdx - 1)).toFloat()
+                                    sink.put(next, (pl + (l - pl) * t).toInt(), (pr + (r - pr) * t).toInt())
+                                    next++
+                                }
+                            }
+                            pl = l; pr = r
+                            f += ch
+                        }
                     }
                     c.releaseOutputBuffer(o, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || size >= pcm.size) outputDone = true
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || next >= outFrames) outputDone = true
                 }
             }
-            // To stereo at 44.1 kHz (linear resampling is plenty for a short clip under video).
-            val srcFrames = size / max(1, srcCh)
-            val outFrames = (lengthMs * RATE / 1000).toInt()
-            val out = ShortArray(outFrames * 2)
-            var written = 0
-            for (i in 0 until outFrames) {
-                val sp = i.toDouble() * srcRate / RATE
-                val i0 = sp.toInt()
-                if (i0 + 1 >= srcFrames) break
-                written = i + 1
-                val f = (sp - i0).toFloat()
-                for (chn in 0 until 2) {
-                    val sc = min(chn, srcCh - 1)
-                    val a = pcm[i0 * srcCh + sc].toFloat()
-                    val b = pcm[(i0 + 1) * srcCh + sc].toFloat()
-                    out[2 * i + chn] = (a + (b - a) * f).toInt().toShort()
-                }
-            }
-            if (pad || written == outFrames) out else out.copyOf(written * 2)
+            next
         } catch (e: Exception) {
-            null
+            -1
         } finally {
             runCatching { codec?.stop() }; runCatching { codec?.release() }; runCatching { ex.release() }
         }
+    }
+
+    /**
+     * Decodes [lengthMs] of the audio at [uri] starting at [offsetMs], as 44.1 kHz stereo PCM. Returns null if the
+     * file can't be decoded. If the song is shorter than asked, the rest is silence, or with [pad] = false the result
+     * simply ends where the song does (so callers can loop it). Holds the whole result: for long sound use [stream].
+     */
+    fun decode(context: Context, uri: Uri, offsetMs: Long, lengthMs: Long, pad: Boolean = true): ShortArray? {
+        val out = ShortArray((lengthMs * RATE / 1000).toInt() * 2)
+        val written = stream(context, uri, offsetMs, lengthMs) { f, l, r -> out[2 * f] = l.toShort(); out[2 * f + 1] = r.toShort() }
+        if (written < 0) return null
+        return if (pad || written * 2 == out.size) out else out.copyOf(written * 2)
     }
 
     /** Fades the start and end so the music never starts or stops with a click. */

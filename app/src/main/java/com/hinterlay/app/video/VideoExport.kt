@@ -11,34 +11,103 @@ import kotlin.math.roundToInt
 
 /** The whole video's sound: every clip's own audio (trimmed, sped, at its volume) plus the music. */
 object AudioMix {
-    /** 44.1 kHz stereo 16-bit interleaved, exactly as long as the project. Null when silent. */
+    /**
+     * 44.1 kHz stereo 16-bit interleaved, exactly as long as the project. Null when silent.
+     *
+     * Memory: this one array is the only full-length buffer (~10 MB a minute). Sounds are streamed into it and added
+     * with clipping at each step; a float mix buffer plus whole decoded copies of every clip and the music made a
+     * 4.5 minute video need ~280 MB and closed the app.
+     */
     fun mix(context: Context, project: VideoProject): ShortArray? {
         val total = project.durationMs
         if (total <= 0) return null
         val frames = (total * Music.RATE / 1000).toInt()
-        val acc = FloatArray(frames * Music.CHANNELS)
+        val acc = ShortArray(frames * Music.CHANNELS)
         var any = false
+        fun add(i: Int, v: Float) { acc[i] = (acc[i] + v).toInt().coerceIn(-32768, 32767).toShort() }
+
+        // How much each moment is "speaking" (voice-overs), for ducking the music: only when it is needed, as bytes.
+        val duck: ByteArray? = if (project.duckMusic && project.voices.isNotEmpty() && project.music != null) {
+            val speaking = ByteArray(frames)
+            for (v in project.voices) {
+                val n = com.hinterlay.app.audio.VoiceRecorder.read(File(v.path))?.size ?: continue
+                val base = (v.startMs * Music.RATE / 1000).toInt()
+                for (k in 0 until n) { val f = base + k; if (f >= frames) break; speaking[f] = 1 }
+            }
+            // Smooth on/off into a gentle envelope: ~0.15 s down, ~0.6 s back up (0..100 in a byte).
+            val down = 1f / (0.15f * Music.RATE); val up = 1f / (0.6f * Music.RATE)
+            var e = 0f
+            for (f in 0 until frames) { e = if (speaking[f] > 0) minOf(1f, e + down) else maxOf(0f, e - up); speaking[f] = (e * 100).toInt().toByte() }
+            speaking
+        } else null
+
+        // Music first, while the buffer is still empty: a short song is looped by copying what was already written.
+        project.music?.let { m ->
+            var n = 0
+            if (m.builtIn != null) {
+                val pcm = Music.synth(m.builtIn, total / 1000.0)
+                n = minOf(pcm.size, acc.size) / Music.CHANNELS
+                System.arraycopy(pcm, 0, acc, 0, n * Music.CHANNELS)
+            } else if (m.uri != null) {
+                n = Music.stream(context, m.uri, 0, total) { f, l, r -> acc[2 * f] = l.toShort(); acc[2 * f + 1] = r.toShort() }.coerceAtLeast(0)
+            }
+            if (n > 0) {
+                any = true
+                // Loop to the video's length, then fade the whole bed once, so the only fades are at the video's
+                // real start and end (not a dip at every loop seam); volume and ducking in the same pass.
+                for (i in n * Music.CHANNELS until acc.size) acc[i] = acc[i % (n * Music.CHANNELS)]
+                val fi = 150 * Music.RATE / 1000; val fo = 1200 * Music.RATE / 1000
+                for (f in 0 until frames) {
+                    var g = m.volume
+                    if (f < fi) g *= f / fi.toFloat()
+                    if (f > frames - fo) g *= (frames - f) / fo.toFloat()
+                    if (duck != null) g *= 1f - 0.7f * duck[f] / 100f
+                    acc[2 * f] = (acc[2 * f] * g).toInt().toShort(); acc[2 * f + 1] = (acc[2 * f + 1] * g).toInt().toShort()
+                }
+            }
+        }
+
         var startMs = 0L
         for (clip in project.clips) {
             if (clip.volume > 0.01f && !clip.photo) { // a photo has no sound
-                val src = Music.decode(context, clip.uri, clip.trimStartMs, clip.trimEndMs - clip.trimStartMs)
-                if (src != null && src.isNotEmpty()) {
-                    any = true
-                    val srcFrames = src.size / Music.CHANNELS
-                    val outFrames = (clip.playedMs * Music.RATE / 1000).toInt()
-                    val base = (startMs * Music.RATE / 1000).toInt()
-                    for (f in 0 until outFrames) {
-                        val fwd = (f * clip.speed).toInt()          // speed changes pitch too, like a tape
-                        if (fwd >= srcFrames || base + f >= frames) break
-                        val sf = if (clip.reversed) srcFrames - 1 - fwd else fwd
-                        for (ch in 0 until Music.CHANNELS) acc[(base + f) * Music.CHANNELS + ch] += src[sf * Music.CHANNELS + ch] * clip.volume
+                val outFrames = (clip.playedMs * Music.RATE / 1000).toInt()
+                val base = (startMs * Music.RATE / 1000).toInt()
+                val vol = clip.volume
+                val lenMs = clip.trimEndMs - clip.trimStartMs
+                if (clip.reversed) {
+                    // Played backwards: needs the whole part at once (only this clip's part, not the video).
+                    val src = Music.decode(context, clip.uri, clip.trimStartMs, lenMs)
+                    if (src != null && src.isNotEmpty()) {
+                        any = true
+                        val srcFrames = src.size / Music.CHANNELS
+                        for (f in 0 until outFrames) {
+                            val fwd = (f * clip.speed).toInt()
+                            if (fwd >= srcFrames || base + f >= frames) break
+                            val sf = srcFrames - 1 - fwd
+                            for (ch in 0 until Music.CHANNELS) add((base + f) * Music.CHANNELS + ch, src[sf * Music.CHANNELS + ch] * vol)
+                        }
                     }
+                } else {
+                    // Source frame k plays at output frames f with floor(f * speed) == k (speed changes pitch too,
+                    // like a tape): one frame or several when slowed down, none for some when sped up.
+                    val sp = clip.speed.toDouble()
+                    val got = Music.stream(context, clip.uri, clip.trimStartMs, lenMs) { k, l, r ->
+                        var f = kotlin.math.ceil(k / sp).toInt()
+                        val end = minOf(kotlin.math.ceil((k + 1) / sp).toInt(), outFrames)
+                        while (f < end) {
+                            val o = base + f
+                            if (o >= frames) break
+                            add(o * 2, l * vol); add(o * 2 + 1, r * vol)
+                            f++
+                        }
+                    }
+                    if (got > 0) any = true
                 }
             }
             startMs += clip.playedMs
         }
-        // Voice-overs (cleaned at their noise setting), and how much each moment is "speaking" for ducking.
-        val speaking = FloatArray(frames)
+
+        // Voice-overs, cleaned at their noise setting.
         for (v in project.voices) {
             val raw = com.hinterlay.app.audio.VoiceRecorder.read(File(v.path)) ?: continue
             val pcm = com.hinterlay.app.audio.Denoise.apply("${v.path}#${v.noise}", raw, v.noise.strength)
@@ -48,33 +117,10 @@ object AudioMix {
                 val f = base + k
                 if (f >= frames) break
                 val sample = pcm[k] * v.volume
-                for (ch in 0 until Music.CHANNELS) acc[f * Music.CHANNELS + ch] += sample
-                speaking[f] = 1f
+                add(f * 2, sample); add(f * 2 + 1, sample)
             }
         }
-        // Smooth on/off into a gentle envelope: ~0.15 s down, ~0.6 s back up.
-        if (project.duckMusic && project.voices.isNotEmpty()) {
-            val down = 1f / (0.15f * Music.RATE); val up = 1f / (0.6f * Music.RATE)
-            var e = 0f
-            for (f in 0 until frames) { e = if (speaking[f] > e) minOf(1f, e + down) else maxOf(0f, e - up); speaking[f] = e }
-        } else speaking.fill(0f)
-        project.music?.let { m ->
-            val pcm = when {
-                m.builtIn != null -> Music.synth(m.builtIn, total / 1000.0)
-                m.uri != null -> Music.decode(context, m.uri, 0, total, pad = false)
-                else -> null
-            }
-            if (pcm != null && pcm.isNotEmpty()) {
-                any = true
-                // Loop a short song to the video's length first, then fade the whole bed, so the only fades are at
-                // the video's real start and end (not a dip at every loop seam).
-                val bed = ShortArray(acc.size) { pcm[it % pcm.size] }
-                Music.fade(bed, 150, 1200)
-                for (i in acc.indices) acc[i] += bed[i] * m.volume * (1f - 0.7f * speaking[i / Music.CHANNELS])
-            }
-        }
-        if (!any) return null
-        return ShortArray(acc.size) { acc[it].roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort() }
+        return if (any) acc else null
     }
 }
 
