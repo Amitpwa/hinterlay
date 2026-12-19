@@ -125,7 +125,6 @@ import com.hinterlay.app.export.Exporter
 import com.hinterlay.app.render.Compositor
 import com.hinterlay.app.ui.components.Chip
 import com.hinterlay.app.ui.components.EmptyState
-import com.hinterlay.app.ui.components.HairlineProgress
 import com.hinterlay.app.ui.components.LabeledSlider
 import com.hinterlay.app.ui.components.PrimaryButton
 import com.hinterlay.app.ui.components.SecondaryButton
@@ -856,8 +855,11 @@ private fun ExportDialog(state: ExportUi, onDismiss: () -> Unit) {
             title = { Text("Making your video") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HairlineProgress(state.progress)
+                    com.hinterlay.app.ui.components.MonkeyProgress(state.progress)
                     Text("${(state.progress * 100).toInt()}% · keep the app open", style = MaterialTheme.typography.bodySmall)
+                    // An ad under the progress while the video is made: it never covers the progress, and the
+                    // export keeps running whether or not one loads.
+                    com.hinterlay.app.ads.NativeAdCard(Modifier.fillMaxWidth())
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

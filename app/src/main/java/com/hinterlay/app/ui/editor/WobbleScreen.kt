@@ -270,8 +270,9 @@ fun WobbleDialog(planes: Wobble.Planes, onClose: () -> Unit) {
                     val file = saved
                     when {
                         p != null -> {
-                            com.hinterlay.app.ui.components.HairlineProgress(progress = p, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                            com.hinterlay.app.ui.components.MonkeyProgress(p, Modifier.padding(vertical = 4.dp))
                             Text("Making your video… ${(p * 100).roundToInt()}%", style = MaterialTheme.typography.bodyMedium)
+                            com.hinterlay.app.ads.NativeAdCard(Modifier.fillMaxWidth().padding(top = 8.dp), showMedia = false)
                         }
                         file != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

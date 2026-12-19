@@ -46,13 +46,13 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.hinterlay.app.ui.components.halftone
+import com.hinterlay.app.ui.components.gridBackdrop
 
 class NavItem(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
 /**
  * A floating, rounded black-and-white bar with a raised camera button in the middle. No shadows:
- * the bar is defined by a hairline border and a faint halftone dot screen. A single pill slides
+ * the bar is defined by a hairline border and a faint graph grid. A single pill slides
  * between the items. [items] are split around the centre button.
  */
 @Composable
@@ -75,7 +75,7 @@ fun FloatingNavBar(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth().height(68.dp),
         ) {
-            BoxWithConstraints(Modifier.halftone(ink.copy(alpha = 0.09f), spacing = 9.dp, maxRadius = 1.4.dp, fromTop = false)) {
+            BoxWithConstraints(Modifier.gridBackdrop(ink.copy(alpha = 0.06f), tunnel = false, fromTop = false)) {
                 val slot = maxWidth / (items.size + 1)
                 val slotIndex = if (selected < half) selected else selected + 1
                 // The pill glides to the selected slot.

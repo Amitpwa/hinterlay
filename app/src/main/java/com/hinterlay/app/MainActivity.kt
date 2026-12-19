@@ -14,7 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.composed
-import com.hinterlay.app.ui.components.halftone
+import com.hinterlay.app.ui.components.gridBackdrop
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -142,8 +142,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun Modifier.com_halftone(): Modifier = composed {
-    this.halftone(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), spacing = 12.dp, maxRadius = 1.7.dp, fromTop = false)
+private fun Modifier.gridBackground(): Modifier = composed {
+    this.gridBackdrop(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f))
 }
 
 private enum class Screen { Home, Stickers, Support, Privacy, Onboarding, Camera, DepthClock, ArVideo, Video }
@@ -328,7 +328,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
                     Modifier.padding(bottom = padding.calculateBottomPadding() - 8.dp)
                         .background(MaterialTheme.colorScheme.background)
                         // Faint dot grid behind every tab; the screens above are transparent so it shows through.
-                        .com_halftone(),
+                        .gridBackground(),
                 ) {
                     androidx.compose.animation.AnimatedContent(
                         targetState = tab,
