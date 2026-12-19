@@ -32,6 +32,7 @@ import com.hinterlay.app.video.VideoText
 import com.hinterlay.app.video.VoiceOver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -413,7 +414,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     }
 
     fun requestStill() {
-        if (_playing.value) return
+        if (_playing.value || _export.value is ExportUi.Running) return // no preview decoders while exporting
         stillJob?.cancel()
         stillJob = viewModelScope.launch(Dispatchers.Default) {
             delay(16) // coalesce bursts of edits
@@ -506,11 +507,19 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         _export.value = ExportUi.Running(0f)
         val p = _project.value
         viewModelScope.launch(Dispatchers.Default) {
-            val res = runCatching { VideoExport.export(ctx, p, quality, proxies) { _export.value = ExportUi.Running(it) } }.getOrNull()
+            // Phones allow only so many hardware video codecs at once. The preview keeps up to 3 clip decoders open and
+            // the cut-out builder 1 more; with them open a 1080p encoder (about twice the load of 720p) could be refused.
+            stillJob?.cancelAndJoin()
+            proxies.pause()
+            renderLock.withLock { renderer?.close(); renderer = null; buffers = arrayOfNulls(2) } // dropped, never recycled: may be on screen
+            val res = runCatching { VideoExport.export(ctx, p, quality, proxies) { _export.value = ExportUi.Running(it) } }
+                .onFailure { android.util.Log.e("VideoExport", "export ${quality.label} failed", it) }.getOrNull()
+            proxies.resume()
             // The finished video goes to Library and this draft leaves Drafts (it comes back if edited further).
             val kept = res?.let { saveJob?.cancel(); VideoStore.addToLibrary(ctx, draftId, p, it.file) }
             if (kept != null) exported = p
             _export.value = if (res != null) ExportUi.Done(kept?.video ?: res.file, res.savedToGallery) else ExportUi.Failed
+            requestStill() // brings the preview back
         }
     }
 

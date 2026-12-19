@@ -46,6 +46,8 @@ class ProxyStore(context: Context) : Closeable {
     @Volatile private var needs: Map<Uri, List<LongRange>> = emptyMap()
     private val running = AtomicBoolean(false)
     @Volatile private var closed = false
+    /** Set while a video is exported: the builder stops and closes its decoder so the export has the phone's codecs. */
+    @Volatile private var paused = false
 
     // Small cache of read cut-outs (the render thread).
     private val maskLru = object : LinkedHashMap<String, Bitmap>(16, 0.75f, true) {
@@ -68,7 +70,7 @@ class ProxyStore(context: Context) : Closeable {
         wanted = uris.distinct()
         needs = cutouts
         uris.forEach { loadMarkers(key(it)) }
-        if (missingMasks().isEmpty()) return
+        if (paused || missingMasks().isEmpty()) return
         if (running.compareAndSet(false, true)) worker.execute { try { buildAll() } catch (e: Exception) { Log.w("ProxyStore", "cut-outs failed: ${e.message}") } finally { running.set(false); _status.value = null } }
     }
 
@@ -101,7 +103,7 @@ class ProxyStore(context: Context) : Closeable {
 
     private fun buildAll() {
         var stuck = 0
-        while (!closed) {
+        while (!closed && !paused) {
             val missing = missingMasks()
             if (missing.isEmpty()) break
             val total = missing.values.sumOf { it.size }
@@ -110,7 +112,20 @@ class ProxyStore(context: Context) : Closeable {
         }
     }
 
-    private fun stillWanted(uri: Uri) = !closed && uri in wanted
+    private fun stillWanted(uri: Uri) = !closed && !paused && uri in wanted
+
+    /**
+     * Stops making cut-outs (the one in progress finishes) and waits up to [waitMs] for the builder to close its video
+     * decoder. Phones allow only so many hardware codecs at once, and a 1080p export needs several of its own.
+     */
+    fun pause(waitMs: Long = 3_000) {
+        paused = true
+        val end = android.os.SystemClock.elapsedRealtime() + waitMs
+        while (running.get() && android.os.SystemClock.elapsedRealtime() < end) Thread.sleep(20)
+    }
+
+    /** Carries on with the cut-outs [pause] stopped. */
+    fun resume() { paused = false; ensure(wanted, needs) }
 
     /** Makes the cut-outs [todo] of [uri] ([total] = all still missing, for the badge). Returns how many it made. */
     private fun buildMasks(uri: Uri, todo: List<Int>, total: Int): Int {

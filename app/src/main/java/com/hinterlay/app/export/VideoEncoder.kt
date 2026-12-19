@@ -34,6 +34,36 @@ object VideoEncoder {
 
     class AacTrack(val format: MediaFormat, val frames: List<Pair<ByteArray, MediaCodec.BufferInfo>>)
 
+    /**
+     * An H.264 encoder configured for [format] (not started). Tries every encoder that says it can make this size, in
+     * the platform's order (hardware first), so one that refuses (busy, or no 1080x1920) doesn't end the export; the
+     * platform default if none says so. [surface]: called between configure and start (to take the input surface).
+     */
+    private fun openAvcEncoder(format: MediaFormat, surface: ((MediaCodec) -> Unit)? = null): MediaCodec {
+        val w = format.getInteger(MediaFormat.KEY_WIDTH); val h = format.getInteger(MediaFormat.KEY_HEIGHT)
+        val names = runCatching {
+            android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.filter { info ->
+                info.isEncoder && info.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_AVC, true) } &&
+                    runCatching { info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities.isSizeSupported(w, h) }.getOrDefault(false)
+            }.map { it.name }
+        }.getOrDefault(emptyList())
+        var last: Exception? = null
+        for (name in names.ifEmpty { listOf(null) }) {
+            var c: MediaCodec? = null
+            try {
+                c = if (name != null) MediaCodec.createByCodecName(name) else MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                c.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                surface?.invoke(c)
+                return c
+            } catch (e: Exception) {
+                android.util.Log.w("VideoEncoder", "encoder ${name ?: c?.name} refused ${w}x$h: ${e.message}")
+                runCatching { c?.release() }
+                last = e
+            }
+        }
+        throw last ?: IllegalStateException("no H.264 encoder for ${w}x$h")
+    }
+
     /** Compresses 44.1 kHz stereo 16-bit [pcm] to AAC (128 kbps). Returns null if the phone can't do it. */
     fun encodeAac(pcm: ShortArray, sampleRate: Int = 44100): AacTrack? {
         var codec: MediaCodec? = null
@@ -120,10 +150,7 @@ object VideoEncoder {
                 setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
-            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).also {
-                it.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                it.start()
-            }
+            codec = openAvcEncoder(format).also { it.start() }
             muxer = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
@@ -182,6 +209,7 @@ object VideoEncoder {
             onProgress(1f)
             true
         } catch (e: Exception) {
+            android.util.Log.w("VideoEncoder", "buffer encode ${w}x$h failed", e)
             out.delete()
             false
         } finally {
@@ -213,9 +241,7 @@ object VideoEncoder {
                 setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
-            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            gl = GlInput(codec.createInputSurface(), w, h)
+            codec = openAvcEncoder(format) { c -> gl = GlInput(c.createInputSurface(), w, h) }
             codec.start()
         } catch (e: Exception) {
             android.util.Log.w("VideoEncoder", "surface input unavailable, using buffers: ${e.message}")
