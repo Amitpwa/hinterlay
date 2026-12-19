@@ -35,7 +35,7 @@ fun Modifier.gridBackdrop(
         val spokes = 56
         val grow = 1f + 2f * PI.toFloat() / spokes
         val vx = w * 0.5f
-        val vy = -h * 0.32f // the far end of the tunnel sits above the screen, so no empty hole shows
+        val vy = -h * 0.32f // the far end of the tunnel sits beyond the screen edge (below, after the flip), so no empty hole shows
         val big = kotlin.math.hypot(w * 0.5f, h - vy) / 0.86f * 1.05f // reaches the bottom corners
         val small = big * 0.01f
         val rings = (ln(big / small) / ln(grow)).toInt() + 2
@@ -49,7 +49,7 @@ fun Modifier.gridBackdrop(
             val cy = vy + h * 0.14f * s.pow(0.8f) // the tube bends gently towards the viewer
             val ring = List(spokes + 1) { i ->
                 val a = 2 * PI * i / spokes - PI / 2
-                Offset(vx + r * cos(a).toFloat(), cy + r * 0.86f * sin(a).toFloat())
+                Offset(vx + r * cos(a).toFloat(), h - (cy + r * 0.86f * sin(a).toFloat())) // mirrored: the tunnel opens upwards
             }
             val path = Path()
             ring.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }

@@ -161,7 +161,7 @@ private fun Modifier.gridBackground(): Modifier = composed {
             }
         }
     }
-    this.gridBackdrop(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f), travel = { travel.floatValue })
+    this.gridBackdrop(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), travel = { travel.floatValue })
         .nestedScroll(scroll)
 }
 
