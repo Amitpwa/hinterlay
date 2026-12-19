@@ -1,25 +1,35 @@
 <en-US>
+• Photos in videos: add photos next to your clips, with a slow zoom or pan
+• Drag and drop on the timeline: reorder clips, drop a picture into the video
+• Text on a wall: perspective for left wall, right wall, floor and ceiling
+• Blend modes: text takes the light and texture of the video, like real paint
 • Fixed: exporting a video in 1080p could close the app
-• Video export is more reliable on more phones
-• Fixes and small improvements
 </en-US>
 <es-419>
+• Fotos en videos: agrega fotos junto a tus clips, con zoom o paneo suave
+• Arrastra y suelta: reordena clips y suelta una imagen dentro del video
+• Texto en la pared: perspectiva de pared izquierda, derecha, piso y techo
+• Modos de fusión: el texto toma la luz y textura del video, como pintura real
 • Corregido: exportar un video en 1080p podía cerrar la app
-• Exportar videos es más confiable en más teléfonos
-• Correcciones y mejoras
 </es-419>
 <hi-IN>
+• वीडियो में फ़ोटो: क्लिप के साथ फ़ोटो जोड़ें, धीमे ज़ूम या पैन के साथ
+• टाइमलाइन पर ड्रैग और ड्रॉप: क्लिप का क्रम बदलें, तस्वीर को वीडियो में छोड़ें
+• दीवार पर टेक्स्ट: बाईं दीवार, दाईं दीवार, फ़र्श और छत का पर्सपेक्टिव
+• ब्लेंड मोड: टेक्स्ट वीडियो की रोशनी और बनावट ले लेता है, असली पेंट जैसा
 • ठीक किया: 1080p में वीडियो एक्सपोर्ट करने पर ऐप बंद हो सकता था
-• अब ज़्यादा फ़ोन पर वीडियो एक्सपोर्ट भरोसेमंद है
-• सुधार और छोटे बदलाव
 </hi-IN>
 <id>
+• Foto di video: tambahkan foto di samping klip, dengan zoom atau geser pelan
+• Seret dan lepas: ubah urutan klip, lepas gambar ke dalam video
+• Teks di dinding: perspektif dinding kiri, dinding kanan, lantai dan langit-langit
+• Mode blend: teks mengikuti cahaya dan tekstur video, seperti cat asli
 • Diperbaiki: ekspor video 1080p bisa menutup aplikasi
-• Ekspor video lebih andal di lebih banyak ponsel
-• Perbaikan dan peningkatan kecil
 </id>
 <pt-BR>
+• Fotos nos vídeos: adicione fotos junto aos clipes, com zoom ou movimento suave
+• Arrastar e soltar: reordene clipes e solte uma imagem dentro do vídeo
+• Texto na parede: perspectiva de parede esquerda, direita, chão e teto
+• Modos de mesclagem: o texto pega a luz e a textura do vídeo, como tinta real
 • Corrigido: exportar um vídeo em 1080p podia fechar o app
-• Exportar vídeos ficou mais confiável em mais celulares
-• Correções e pequenas melhorias
 </pt-BR>
