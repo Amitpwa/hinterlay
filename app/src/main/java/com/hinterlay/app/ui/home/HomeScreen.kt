@@ -77,7 +77,6 @@ import com.hinterlay.app.ui.screens.wave
 import com.hinterlay.app.cloud.Track
 import com.hinterlay.app.data.HistoryItem
 import com.hinterlay.app.ui.components.PrimaryButton
-import com.hinterlay.app.ui.components.gridBackdrop
 import com.hinterlay.app.ui.screens.CreationThumb
 
 /** "Create" tab: a depth hero that shows the idea, quick ways in, your recent work and looks to try. */
@@ -115,7 +114,6 @@ fun CreateTab(
 
     Column(
         Modifier.fillMaxSize()
-            .gridBackdrop(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f))
             .verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 16.dp),

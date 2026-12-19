@@ -14,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.composed
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.hinterlay.app.ui.components.gridBackdrop
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -142,8 +143,26 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * The tunnel grid behind every tab. Scrolling anywhere inside (Home, Inspire, Library, More: plain or lazy lists)
+ * moves it forward, so it keeps going as far as the content does.
+ */
 private fun Modifier.gridBackground(): Modifier = composed {
-    this.gridBackdrop(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f))
+    val travel = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val scroll = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset,
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                travel.floatValue -= consumed.y // content moving up = going deeper
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+    this.gridBackdrop(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f), travel = { travel.floatValue })
+        .nestedScroll(scroll)
 }
 
 private enum class Screen { Home, Stickers, Support, Privacy, Onboarding, Camera, DepthClock, ArVideo, Video }
@@ -327,7 +346,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
                 Box(
                     Modifier.padding(bottom = padding.calculateBottomPadding() - 8.dp)
                         .background(MaterialTheme.colorScheme.background)
-                        // Faint dot grid behind every tab; the screens above are transparent so it shows through.
+                        // Faint tunnel grid behind every tab; the screens above are transparent so it shows through.
                         .gridBackground(),
                 ) {
                     androidx.compose.animation.AnimatedContent(
