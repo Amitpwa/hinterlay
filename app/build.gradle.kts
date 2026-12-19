@@ -59,8 +59,8 @@ android {
         applicationId = "com.hinterlay.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.9"
+        versionCode = 13
+        versionName = "2.0"
 
         buildConfigField("String", "FACEBOOK_APP_ID", "\"${prop("FACEBOOK_APP_ID", "")}\"")
         // Comma-separated AdMob test device ids (printed in logcat the first time ads load). Blank = none.

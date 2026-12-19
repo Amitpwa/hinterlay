@@ -1,0 +1,25 @@
+<en-US>
+• Fixed: exporting a video in 1080p could close the app
+• Video export is more reliable on more phones
+• Fixes and small improvements
+</en-US>
+<es-419>
+• Corregido: exportar un video en 1080p podía cerrar la app
+• Exportar videos es más confiable en más teléfonos
+• Correcciones y mejoras
+</es-419>
+<hi-IN>
+• ठीक किया: 1080p में वीडियो एक्सपोर्ट करने पर ऐप बंद हो सकता था
+• अब ज़्यादा फ़ोन पर वीडियो एक्सपोर्ट भरोसेमंद है
+• सुधार और छोटे बदलाव
+</hi-IN>
+<id>
+• Diperbaiki: ekspor video 1080p bisa menutup aplikasi
+• Ekspor video lebih andal di lebih banyak ponsel
+• Perbaikan dan peningkatan kecil
+</id>
+<pt-BR>
+• Corrigido: exportar um vídeo em 1080p podia fechar o app
+• Exportar vídeos ficou mais confiável em mais celulares
+• Correções e pequenas melhorias
+</pt-BR>
