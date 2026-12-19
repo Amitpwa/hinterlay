@@ -1,0 +1,40 @@
+<en-US>
+• Voice clean-up: AI removes traffic, wind, hum and hiss from voice-overs and clip sound
+• Boost speech: a clearer, fuller voice at a steady level
+• Five levels, from Light to Studio
+• Icons on every option, so tools are easier to find
+• A playful monkey keeps you company while your video is made
+• A new, quieter grid background
+</en-US>
+<es-419>
+• Limpieza de voz: la IA quita tráfico, viento, zumbido y siseo de la voz en off y del sonido de los clips
+• Realzar voz: una voz más clara y llena, a un nivel estable
+• Cinco niveles, de Suave a Estudio
+• Íconos en cada opción para encontrar las herramientas más fácil
+• Un mono juguetón te acompaña mientras se crea tu video
+• Un nuevo fondo de cuadrícula más sutil
+</es-419>
+<hi-IN>
+• आवाज़ की सफ़ाई: AI वॉइस-ओवर और क्लिप की आवाज़ से ट्रैफ़िक, हवा, भनभनाहट और सिसकार हटाता है
+• आवाज़ बढ़ाएँ: साफ़, भरी हुई आवाज़, एक जैसे स्तर पर
+• पाँच स्तर, हल्के से स्टूडियो तक
+• हर विकल्प पर आइकन, ताकि टूल आसानी से मिलें
+• वीडियो बनते समय एक मज़ेदार बंदर आपका साथ देता है
+• नया, हल्का ग्रिड बैकग्राउंड
+</hi-IN>
+<id>
+• Pembersih suara: AI menghapus suara lalu lintas, angin, dengung, dan desis dari sulih suara dan suara klip
+• Perkuat suara: suara lebih jelas dan penuh, dengan level stabil
+• Lima tingkat, dari Ringan sampai Studio
+• Ikon di setiap opsi agar alat lebih mudah ditemukan
+• Monyet lucu menemani saat videomu dibuat
+• Latar grid baru yang lebih halus
+</id>
+<pt-BR>
+• Limpeza de voz: a IA remove trânsito, vento, zumbido e chiado da narração e do som dos clipes
+• Realçar voz: uma voz mais clara e cheia, em nível estável
+• Cinco níveis, de Leve a Estúdio
+• Ícones em todas as opções para achar as ferramentas mais fácil
+• Um macaco divertido te acompanha enquanto o vídeo é feito
+• Um novo fundo de grade mais discreto
+</pt-BR>
