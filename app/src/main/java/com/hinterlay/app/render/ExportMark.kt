@@ -10,8 +10,9 @@ import android.graphics.Typeface
 
 /**
  * The small "Made with Hinterlay" mark in the bottom-right corner of exported photos, so every
- * shared picture tells people where it was made. On by default; people can turn it off in the
- * export sheet or in More. Lifetime supporters start with it off.
+ * shared picture tells people where it was made. Always on until the person has paid once (any
+ * tip or the lifetime pack, see [paid]); after that it can be switched off in the export sheet
+ * or in More. Lifetime supporters start with it off.
  *
  * Quiet by design: a translucent pill with a soft edge, about 2.4% of the image width tall, no
  * hard shadow.
@@ -19,8 +20,30 @@ import android.graphics.Typeface
 object ExportMark {
     private const val PREFS = "export_mark"
     private const val KEY = "enabled"
+    private const val KEY_PAID = "paid"
 
-    fun isOn(context: Context): Boolean =
+    private val _paid = kotlinx.coroutines.flow.MutableStateFlow<Boolean?>(null)
+
+    /**
+     * Whether the mark may be turned off: true once any purchase went through (a tip of any size
+     * or the lifetime pack). Tips are consumed, so this is remembered on the device only.
+     */
+    fun paid(context: Context): kotlinx.coroutines.flow.StateFlow<Boolean?> {
+        if (_paid.value == null) _paid.value = isPaid(context)
+        return _paid
+    }
+
+    private fun isPaid(context: Context) = com.hinterlay.app.data.AdFree.lifetime.value ||
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAID, false)
+
+    /** Called by billing when a purchase completes (or the lifetime pack is restored). */
+    fun unlock(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_PAID, true).apply()
+        _paid.value = true
+    }
+
+    /** On for everyone who hasn't paid (even if they switched it off in an older version). */
+    fun isOn(context: Context): Boolean = !isPaid(context) ||
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(KEY, !com.hinterlay.app.data.AdFree.lifetime.value)
 

@@ -407,6 +407,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                 .consumeWindowInsets(padding)
                 .imePadding()
         ) {
+            com.hinterlay.app.ads.EditorBanner()
             Box(
                 Modifier
                     .weight(1f)
@@ -1699,13 +1700,12 @@ private fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportFormat) -> Unit)
                 }
             }
             Spacer(Modifier.height(4.dp))
-            val markContext = LocalContext.current
-            var mark by remember { mutableStateOf(com.hinterlay.app.render.ExportMark.isOn(markContext)) }
+            val (mark, setMark) = com.hinterlay.app.ui.components.rememberMarkToggle()
             com.hinterlay.app.ui.components.SwitchRow(
                 title = "Made with Hinterlay mark",
                 subtitle = "A small corner mark that helps friends find the app",
                 checked = mark,
-                onCheckedChange = { mark = it; com.hinterlay.app.render.ExportMark.setOn(markContext, it) },
+                onCheckedChange = setMark,
             )
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {

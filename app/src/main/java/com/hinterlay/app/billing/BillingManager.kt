@@ -33,6 +33,7 @@ object BillingManager {
     private val TIPS = listOf(TIP_SMALL, TIP_MEDIUM, TIP_LARGE)
 
     private lateinit var client: BillingClient
+    private lateinit var appContext: Context
     private var started = false
 
     private val _products = MutableStateFlow<Map<String, ProductDetails>>(emptyMap())
@@ -46,6 +47,7 @@ object BillingManager {
     fun start(context: Context) {
         if (started) return
         started = true
+        appContext = context.applicationContext
         client = BillingClient.newBuilder(context.applicationContext)
             .setListener { result, purchases ->
                 when {
@@ -116,6 +118,7 @@ object BillingManager {
         when {
             id == LIFETIME -> {
                 AdFree.setLifetime(true)
+                com.hinterlay.app.render.ExportMark.unlock(appContext)
                 com.hinterlay.app.cloud.Track.event("purchase_completed", "product" to id)
                 if (!purchase.isAcknowledged) {
                     client.acknowledgePurchase(
@@ -128,6 +131,7 @@ object BillingManager {
                 ConsumeParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build()
             ) { r, _ ->
                 if (r.responseCode == BillingClient.BillingResponseCode.OK) {
+                    com.hinterlay.app.render.ExportMark.unlock(appContext)
                     com.hinterlay.app.cloud.Track.event("purchase_completed", "product" to id)
                     _message.value = "Thank you for supporting Hinterlay!"
                 }

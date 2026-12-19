@@ -257,6 +257,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
             if (panel == Panel.TEXT && t != null && (t.layerAt(playhead)?.opacity ?: 0f) < 0.9f) vm.seek((t.startMs + t.endMs) / 2)
         }
         Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().navigationBarsPadding().imePadding()) {
+            com.hinterlay.app.ads.EditorBanner()
             // ---- Preview ----
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Box(
@@ -808,13 +809,12 @@ private fun ExportSheet(onDismiss: () -> Unit, onExport: (VideoExport.Quality) -
             ChipRow { VideoExport.Quality.entries.forEach { e -> Chip(q == e, { q = e }, { Text(e.label) }) } }
             Text("Text behind the subject is worked out for every frame, so longer videos take a little while. A short full-screen ad plays first.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val markContext = LocalContext.current
-            var mark by remember { mutableStateOf(com.hinterlay.app.render.ExportMark.isOn(markContext)) }
+            val (mark, setMark) = com.hinterlay.app.ui.components.rememberMarkToggle()
             com.hinterlay.app.ui.components.SwitchRow(
                 title = "Made with Hinterlay mark",
                 subtitle = "A small corner mark that helps friends find the app",
                 checked = mark,
-                onCheckedChange = { mark = it; com.hinterlay.app.render.ExportMark.setOn(markContext, it) },
+                onCheckedChange = setMark,
             )
             PrimaryButton("Export", { onExport(q) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Share)
         }

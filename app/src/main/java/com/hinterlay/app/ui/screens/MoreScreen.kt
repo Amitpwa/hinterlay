@@ -110,12 +110,12 @@ fun MoreScreen(
                     })
                 },
             )
-            var mark by remember { mutableStateOf(com.hinterlay.app.render.ExportMark.isOn(context)) }
+            val (mark, setMark) = com.hinterlay.app.ui.components.rememberMarkToggle()
             ListItem(
                 headlineContent = { Text("Made with Hinterlay mark") },
                 supportingContent = { Text("A small corner mark on exported photos") },
                 leadingContent = { Icon(Icons.Outlined.Copyright, null) },
-                trailingContent = { com.hinterlay.app.ui.components.ThemedSwitch(checked = mark, onCheckedChange = { mark = it; com.hinterlay.app.render.ExportMark.setOn(context, it) }) },
+                trailingContent = { com.hinterlay.app.ui.components.ThemedSwitch(checked = mark, onCheckedChange = setMark) },
             )
             var sound by remember { mutableStateOf(com.hinterlay.app.fx.Fx.enabled) }
             ListItem(
