@@ -238,21 +238,21 @@ fun WobbleDialog(planes: Wobble.Planes, onClose: () -> Unit) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Wobble.Style.entries.forEach { s ->
-                            Chip(selected = style == s && !tiltMode, onClick = { style = s; tiltMode = false }, label = { Text(s.label) })
+                            Chip(selected = style == s && !tiltMode, onClick = { style = s; tiltMode = false }, label = { Text(s.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(s.label))
                         }
-                        Chip(selected = tiltMode, onClick = { tiltMode = !tiltMode }, label = { Text("Tilt") })
+                        Chip(selected = tiltMode, onClick = { tiltMode = !tiltMode }, label = { Text("Tilt") }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor("Tilt"))
                     }
                     LabeledSlider("Depth", strength, 0.1f..1f, "${(strength * 100).roundToInt()}") { strength = it }
 
                     Text("Music", style = MaterialTheme.typography.labelLarge)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip(selected = music is MusicChoice.None, onClick = { saved = null; music = MusicChoice.None }, label = { Text("None") })
+                        Chip(selected = music is MusicChoice.None, onClick = { saved = null; music = MusicChoice.None }, label = { Text("None") }, leadingIcon = com.hinterlay.app.ui.components.chipIcon(com.hinterlay.app.ui.components.OptionGlyphs.MusicOff))
                         Music.Track.entries.forEach { t ->
-                            Chip(selected = (music as? MusicChoice.Built)?.track == t, onClick = { saved = null; music = MusicChoice.Built(t) }, label = { Text(t.label) })
+                            Chip(selected = (music as? MusicChoice.Built)?.track == t, onClick = { saved = null; music = MusicChoice.Built(t) }, label = { Text(t.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIcon(com.hinterlay.app.ui.components.OptionGlyphs.MusicNote))
                         }
                         Chip(
                             selected = music is MusicChoice.Mine, onClick = { pickSong.launch(arrayOf("audio/*")) },
-                            label = { Text((music as? MusicChoice.Mine)?.name?.take(18) ?: "My song…") },
+                            label = { Text((music as? MusicChoice.Mine)?.name?.take(18) ?: "My song…") }, leadingIcon = com.hinterlay.app.ui.components.chipIcon(com.hinterlay.app.ui.components.OptionGlyphs.LibraryMusic),
                         )
                     }
                     (music as? MusicChoice.Mine)?.let { mine ->

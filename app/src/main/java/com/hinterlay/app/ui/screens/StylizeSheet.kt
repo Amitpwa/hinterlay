@@ -169,7 +169,7 @@ fun StylizeSheet(onDismiss: () -> Unit, onAdded: () -> Unit) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Toonify.Look.entries.forEach { l ->
-                        Chip(look == l, { if (!busy) { look = l; toon = null; subject = null; preview = null; added = false; message = null } }, { Text(l.label) })
+                        Chip(look == l, { if (!busy) { look = l; toon = null; subject = null; preview = null; added = false; message = null } }, { Text(l.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(l.label))
                     }
                 }
                 Text(look.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -17,7 +17,49 @@ object VideoBench {
     fun start(context: Context, name: String?) {
         if (name == null || !com.hinterlay.app.BuildConfig.DEBUG) return
         val app = context.applicationContext
-        Thread({ runCatching { run(app, File(app.cacheDir, name)) }.onFailure { Log.e(TAG, "bench failed", it) } }, "video-bench").start()
+        Thread({ runCatching { if (name.endsWith(".wav")) voice(app, File(app.cacheDir, name)) else run(app, File(app.cacheDir, name)) }
+            .onFailure { Log.e(TAG, "bench failed", it) } }, "video-bench").start()
+    }
+
+    /** Runs a mono 44.1 kHz WAV through every clean-up level (boost off and on) into cacheDir/voicebench/. */
+    private fun voice(context: Context, file: File) {
+        val pcm = com.hinterlay.app.audio.VoiceRecorder.read(file) ?: return
+        val dir = File(context.cacheDir, "voicebench").apply { mkdirs() }
+        for (level in NoiseReduction.entries) for (boost in listOf(false, true)) {
+            if (level == NoiseReduction.OFF && !boost) continue
+            val t = SystemClock.elapsedRealtime()
+            val out = com.hinterlay.app.audio.VoiceEnhance.voiceOver(context, file.path + System.nanoTime(), pcm, level, boost)
+            val ms = SystemClock.elapsedRealtime() - t
+            val f = File(dir, "${level.name.lowercase()}_${if (boost) "boost" else "plain"}.wav")
+            java.io.RandomAccessFile(f, "rw").use { w ->
+                w.setLength(0)
+                val bb = java.nio.ByteBuffer.allocate(44 + out.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                bb.put("RIFF".toByteArray()).putInt(36 + out.size * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+                    .putInt(44100).putInt(88200).putShort(2).putShort(16).put("data".toByteArray()).putInt(out.size * 2)
+                for (v in out) bb.putShort(v)
+                w.write(bb.array())
+            }
+            Log.d(TAG, "voice $level boost=$boost: ${pcm.size / 44} ms of sound in $ms ms -> ${f.name}")
+        }
+        // The clip-sound path: the same recording as stereo through the streaming version.
+        for (boost in listOf(false, true)) {
+            val t = SystemClock.elapsedRealtime()
+            val out = ShortArray(pcm.size)
+            val st = com.hinterlay.app.audio.VoiceEnhance.Stream(context, NoiseReduction.MEDIUM, boost) { k, l, _ -> out[k] = l.toShort() }
+            for (v in pcm) st.put(v.toInt(), v.toInt())
+            st.finish()
+            val f = File(dir, "stream_medium_${if (boost) "boost" else "plain"}.wav")
+            java.io.RandomAccessFile(f, "rw").use { w ->
+                w.setLength(0)
+                val bb = java.nio.ByteBuffer.allocate(44 + out.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                bb.put("RIFF".toByteArray()).putInt(36 + out.size * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+                    .putInt(44100).putInt(88200).putShort(2).putShort(16).put("data".toByteArray()).putInt(out.size * 2)
+                for (v in out) bb.putShort(v)
+                w.write(bb.array())
+            }
+            Log.d(TAG, "stream MEDIUM boost=$boost (stereo): ${SystemClock.elapsedRealtime() - t} ms")
+        }
+        Log.d(TAG, "voice bench done, ai=${com.hinterlay.app.audio.VoiceEnhance.aiAvailable(context)}")
     }
 
     private fun run(context: Context, file: File) {

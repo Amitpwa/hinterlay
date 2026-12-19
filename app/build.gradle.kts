@@ -54,6 +54,9 @@ android {
         }
     }
     compileSdk = 36
+    ndkVersion = "28.2.13676358"
+    // RNNoise voice clean-up (src/main/cpp).
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
 
     defaultConfig {
         applicationId = "com.hinterlay.app"

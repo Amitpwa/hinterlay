@@ -171,7 +171,7 @@ fun CropOverlay(
                     Chip(
                         selected = ratio == c.value,
                         onClick = { ratio = c.value; c.value?.let { fitRatio(it) } },
-                        label = { Text(c.label) },
+                        label = { Text(c.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(c.label),
                     )
                 }
             }

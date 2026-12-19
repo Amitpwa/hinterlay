@@ -92,7 +92,7 @@ fun ClockPanel(
             Section("Effect")
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ClockEffect.entries.forEach { e ->
-                    Chip(selected = config.clockEffect == e, onClick = { onConfig { it.copy(effect = e.name) } }, label = { Text(e.label) })
+                    Chip(selected = config.clockEffect == e, onClick = { onConfig { it.copy(effect = e.name) } }, label = { Text(e.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(e.label))
                 }
             }
 

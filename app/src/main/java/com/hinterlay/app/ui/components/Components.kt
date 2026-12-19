@@ -218,6 +218,7 @@ fun Chip(
         colors = FilterChipDefaults.filterChipColors(
             containerColor = Color.Transparent, labelColor = ink,
             selectedContainerColor = ink, selectedLabelColor = MaterialTheme.colorScheme.surface,
+            iconColor = ink, selectedLeadingIconColor = MaterialTheme.colorScheme.surface,
             disabledLabelColor = ink.copy(alpha = 0.38f),
         ),
         border = FilterChipDefaults.filterChipBorder(
@@ -281,10 +282,15 @@ fun LabeledSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     display: String,
+    icon: ImageVector? = optionIcon(label),
     onValueChange: (Float) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(10.dp))
+            }
             Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             Text(display, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -299,11 +305,16 @@ fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     subtitle: String? = null,
     enabled: Boolean = true,
+    icon: ImageVector? = optionIcon(title),
 ) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(14.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (subtitle != null) {

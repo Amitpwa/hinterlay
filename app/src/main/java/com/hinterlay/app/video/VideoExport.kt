@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import com.hinterlay.app.audio.Music
+import com.hinterlay.app.audio.VoiceEnhance
 import com.hinterlay.app.export.Exporter
 import com.hinterlay.app.export.VideoEncoder
 import java.io.File
@@ -76,7 +77,7 @@ object AudioMix {
                 val lenMs = clip.trimEndMs - clip.trimStartMs
                 if (clip.reversed) {
                     // Played backwards: needs the whole part at once (only this clip's part, not the video).
-                    val src = Music.decode(context, clip.uri, clip.trimStartMs, lenMs)
+                    val src = Music.decode(context, clip.uri, clip.trimStartMs, lenMs)?.let { cleanUp(context, clip, it) }
                     if (src != null && src.isNotEmpty()) {
                         any = true
                         val srcFrames = src.size / Music.CHANNELS
@@ -91,7 +92,7 @@ object AudioMix {
                     // Source frame k plays at output frames f with floor(f * speed) == k (speed changes pitch too,
                     // like a tape): one frame or several when slowed down, none for some when sped up.
                     val sp = clip.speed.toDouble()
-                    val got = Music.stream(context, clip.uri, clip.trimStartMs, lenMs) { k, l, r ->
+                    val place = { k: Int, l: Int, r: Int ->
                         var f = kotlin.math.ceil(k / sp).toInt()
                         val end = minOf(kotlin.math.ceil((k + 1) / sp).toInt(), outFrames)
                         while (f < end) {
@@ -101,16 +102,20 @@ object AudioMix {
                             f++
                         }
                     }
+                    // Speech clean-up / boost streams with the sound (same frame numbers out as in).
+                    val enh = if (clip.clean != NoiseReduction.OFF || clip.boost) VoiceEnhance.Stream(context, clip.clean, clip.boost, place) else null
+                    val got = Music.stream(context, clip.uri, clip.trimStartMs, lenMs) { k, l, r -> if (enh != null) enh.put(l, r) else place(k, l, r) }
+                    enh?.finish()
                     if (got > 0) any = true
                 }
             }
             startMs += clip.playedMs
         }
 
-        // Voice-overs, cleaned at their noise setting.
+        // Voice-overs, cleaned at their noise setting and boosted.
         for (v in project.voices) {
             val raw = com.hinterlay.app.audio.VoiceRecorder.read(File(v.path)) ?: continue
-            val pcm = com.hinterlay.app.audio.Denoise.apply("${v.path}#${v.noise}", raw, v.noise.strength)
+            val pcm = com.hinterlay.app.audio.VoiceEnhance.voiceOver(context, v.path, raw, v.noise, v.boost)
             val base = (v.startMs * Music.RATE / 1000).toInt()
             any = true
             for (k in pcm.indices) {
@@ -121,6 +126,16 @@ object AudioMix {
             }
         }
         return if (any) acc else null
+    }
+
+    /** A clip's decoded stereo sound with its speech clean-up and boost (unchanged when both are off). */
+    private fun cleanUp(context: Context, clip: VideoClip, src: ShortArray): ShortArray {
+        if (clip.clean == NoiseReduction.OFF && !clip.boost) return src
+        val out = ShortArray(src.size)
+        val s = VoiceEnhance.Stream(context, clip.clean, clip.boost) { k, l, r -> out[2 * k] = l.toShort(); out[2 * k + 1] = r.toShort() }
+        for (f in 0 until src.size / 2) s.put(src[2 * f].toInt(), src[2 * f + 1].toInt())
+        s.finish()
+        return out
     }
 }
 

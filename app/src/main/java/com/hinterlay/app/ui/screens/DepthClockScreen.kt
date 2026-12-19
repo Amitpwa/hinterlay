@@ -206,7 +206,7 @@ fun DepthClockScreen(onBack: () -> Unit, initialUri: Uri? = null) {
 
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ClockTab.entries.forEach { t ->
-                            Chip(selected = tab == t, onClick = { tab = t }, label = { Text(t.label) })
+                            Chip(selected = tab == t, onClick = { tab = t }, label = { Text(t.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(t.label))
                         }
                     }
 
@@ -251,7 +251,7 @@ fun DepthClockScreen(onBack: () -> Unit, initialUri: Uri? = null) {
                                     Chip(
                                         selected = config.clockEffect == e,
                                         onClick = { config = config.copy(effect = e.name) },
-                                        label = { Text(e.label) },
+                                        label = { Text(e.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(e.label),
                                     )
                                 }
                             }

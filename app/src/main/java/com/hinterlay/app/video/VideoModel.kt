@@ -86,6 +86,10 @@ data class VideoClip(
     val photo: Boolean = false,
     /** Photos only: the slow zoom or pan over the picture. */
     val motion: PhotoMotion = PhotoMotion.ZOOM_IN,
+    /** Noise taken out of this clip's own sound (people talking in it). */
+    val clean: NoiseReduction = NoiseReduction.OFF,
+    /** Speech boost on this clip's own sound. */
+    val boost: Boolean = false,
 ) {
     /** How long the clip lasts on the timeline. */
     val playedMs: Long get() = ((trimEndMs - trimStartMs) / speed).toLong().coerceAtLeast(MIN_CLIP_MS)
@@ -205,9 +209,19 @@ data class VideoText(
 }
 
 /** Background music for the whole video. */
-/** How much background hiss and hum is taken out of a voice-over. */
-enum class NoiseReduction(val label: String, val strength: Float) {
-    OFF("Off", 0f), LIGHT("Light", 1.2f), MEDIUM("Medium", 2f), STRONG("Strong", 2.8f)
+/**
+ * How hard background noise is taken out of speech ([com.hinterlay.app.audio.VoiceEnhance]): [ai] = how much of
+ * the neural noise remover's result is used (1 = all), [passes] = times it runs, [wiener] = how hard the steady
+ * noise that is left is pushed down (0 = off), [floorDb] = the lowest a noisy frequency goes, [gate] = how much
+ * the pauses are quieted (0..1), [expandDb] = sounds this far below the main voice (background voices) are
+ * pushed down (0 = off). Saved by name: the first four names come from the older version.
+ */
+enum class NoiseReduction(val label: String, val ai: Float, val passes: Int, val wiener: Float, val floorDb: Float, val gate: Float, val expandDb: Float) {
+    OFF("Off", 0f, 0, 0f, 0f, 0f, 0f),
+    LIGHT("Light", 0.7f, 1, 0.7f, -14f, 0f, 0f),
+    MEDIUM("Smart", 1f, 1, 1.2f, -22f, 0.35f, 0f),
+    STRONG("Strong", 1f, 1, 1.8f, -30f, 0.7f, 24f),
+    STUDIO("Studio", 1f, 1, 2.4f, -40f, 1f, 12f),
 }
 
 /** A recorded voice-over: a mono WAV in the app's files, placed at [startMs] on the timeline. */
@@ -218,6 +232,8 @@ data class VoiceOver(
     val durationMs: Long,
     val volume: Float = 1f,
     val noise: NoiseReduction = NoiseReduction.MEDIUM,
+    /** Speech boost: voice EQ, de-esser, even level, compressor, limiter. */
+    val boost: Boolean = true,
 ) {
     val endMs get() = startMs + durationMs
 }

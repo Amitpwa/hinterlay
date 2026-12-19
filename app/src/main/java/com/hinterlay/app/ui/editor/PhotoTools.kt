@@ -192,7 +192,7 @@ private fun ParamControls(
     val p = params[i]
     if (params.size > 1) {
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(params.size) { k -> Chip(selected = k == i, onClick = { onActive(k) }, label = { Text(params[k].label) }) }
+            items(params.size) { k -> Chip(selected = k == i, onClick = { onActive(k) }, label = { Text(params[k].label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(params[k].label)) }
         }
     }
     val v = p.get(adjust, fx)
@@ -307,7 +307,11 @@ private fun LabeledSlider(
     onValueChange: (Float) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(96.dp), maxLines = 1)
+        com.hinterlay.app.ui.components.optionIcon(label)?.let {
+            androidx.compose.material3.Icon(it, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+        }
+        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(88.dp), maxLines = 1)
         com.hinterlay.app.ui.components.HairlineSlider(value, onValueChange, range, Modifier.weight(1f))
         Text(
             display, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
@@ -397,7 +401,7 @@ fun PhotoToolsPanel(
                     PhotoTool.BRUSH -> {
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             BrushKind.entries.forEach { k ->
-                                Chip(selected = brush.kind == k, onClick = { onBrush(brush.copy(kind = k)) }, label = { Text(k.label) })
+                                Chip(selected = brush.kind == k, onClick = { onBrush(brush.copy(kind = k)) }, label = { Text(k.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(k.label))
                             }
                         }
                         LabeledSlider("Size", brush.size, 0.01f..0.2f, pct(brush.size)) { v -> onBrush(brush.copy(size = v)) }
@@ -416,12 +420,12 @@ fun PhotoToolsPanel(
                     PhotoTool.FRAMES -> {
                         val fr = fx.frame
                         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            item { Chip(selected = fr == null, onClick = { onFx { it.copy(frame = null) } }, label = { Text("None") }) }
+                            item { Chip(selected = fr == null, onClick = { onFx { it.copy(frame = null) } }, label = { Text("None") }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor("None")) }
                             items(com.hinterlay.app.render.FrameStyle.entries.toList()) { s ->
                                 Chip(
                                     selected = fr?.style == s,
                                     onClick = { onFx { it.copy(frame = (it.frame ?: com.hinterlay.app.render.FrameParams()).copy(style = s)) } },
-                                    label = { Text(s.label) },
+                                    label = { Text(s.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(s.label),
                                 )
                             }
                         }
@@ -429,7 +433,7 @@ fun PhotoToolsPanel(
                             Text("Colour", style = MaterialTheme.typography.labelLarge)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 com.hinterlay.app.render.FrameColor.entries.forEach { col ->
-                                    Chip(selected = fr.color == col, onClick = { onFx { it.copy(frame = fr.copy(color = col)) } }, label = { Text(col.label) })
+                                    Chip(selected = fr.color == col, onClick = { onFx { it.copy(frame = fr.copy(color = col)) } }, label = { Text(col.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(col.label))
                                 }
                             }
                             LabeledSlider("Width", fr.size, 0.01f..0.15f, pct(fr.size)) { v -> onFx { it.copy(frame = fr.copy(size = v)) } }
@@ -494,7 +498,7 @@ private fun BlendControls(
     Text("Mode", style = MaterialTheme.typography.labelLarge)
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(com.hinterlay.app.render.BlendMode.entries.toList()) { m ->
-            Chip(selected = blend.mode == m, onClick = { onChange { it.copy(mode = m) } }, label = { Text(m.label) })
+            Chip(selected = blend.mode == m, onClick = { onChange { it.copy(mode = m) } }, label = { Text(m.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(m.label))
         }
     }
     Text("Where it shows", style = MaterialTheme.typography.labelLarge)
@@ -502,7 +506,7 @@ private fun BlendControls(
         com.hinterlay.app.render.BlendArea.entries.forEach { a ->
             Chip(
                 selected = blend.area == a, enabled = hasSubject || a == com.hinterlay.app.render.BlendArea.EVERYWHERE,
-                onClick = { onChange { it.copy(area = a) } }, label = { Text(a.label) },
+                onClick = { onChange { it.copy(area = a) } }, label = { Text(a.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(a.label),
             )
         }
     }
@@ -512,7 +516,7 @@ private fun BlendControls(
     LabeledSlider("Move across", blend.dx, -1f..1f, pct(blend.dx)) { v -> onChange { it.copy(dx = v) } }
     LabeledSlider("Move up/down", blend.dy, -1f..1f, pct(blend.dy)) { v -> onChange { it.copy(dy = v) } }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Chip(selected = blend.flip, onClick = { onChange { it.copy(flip = !it.flip) } }, label = { Text("Flip") })
+        Chip(selected = blend.flip, onClick = { onChange { it.copy(flip = !it.flip) } }, label = { Text("Flip") }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor("Flip"))
         com.hinterlay.app.ui.components.ActionText(onClick = { pick() }) { Text("Change photo") }
         com.hinterlay.app.ui.components.ActionText(onClick = onRemove) { Text("Remove") }
     }

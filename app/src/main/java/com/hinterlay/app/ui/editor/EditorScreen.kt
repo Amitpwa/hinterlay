@@ -1179,9 +1179,9 @@ private fun LayerStrip(
             )
         }
         // One-tap capsules: today's day, date and your place. Action chips, so never "selected".
-        item { Chip(selected = false, enabled = enabled, onClick = stamps.day, label = { Text(com.hinterlay.app.util.Place.dayName()) }) }
-        item { Chip(selected = false, enabled = enabled, onClick = stamps.date, label = { Text(com.hinterlay.app.util.Place.dateText()) }) }
-        item { Chip(selected = false, enabled = enabled, onClick = stamps.place, label = { Text("📍 Place") }) }
+        item { Chip(selected = false, enabled = enabled, onClick = stamps.day, label = { Text(com.hinterlay.app.util.Place.dayName()) }, leadingIcon = com.hinterlay.app.ui.components.chipIcon(com.hinterlay.app.ui.components.OptionGlyphs.Today)) }
+        item { Chip(selected = false, enabled = enabled, onClick = stamps.date, label = { Text(com.hinterlay.app.util.Place.dateText()) }, leadingIcon = com.hinterlay.app.ui.components.chipIcon(com.hinterlay.app.ui.components.OptionGlyphs.CalendarMonth)) }
+        item { Chip(selected = false, enabled = enabled, onClick = stamps.place, label = { Text("Place") }, leadingIcon = com.hinterlay.app.ui.components.chipIcon(com.hinterlay.app.ui.components.OptionGlyphs.Place)) }
         items(layers.asReversed(), key = { it.id }) { layer ->
             Chip(
                 selected = layer.id == selectedId,
@@ -1269,9 +1269,11 @@ private fun TextPanel(layer: TextLayer, onChange: Edit, suggestions: List<String
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(suggestions) { word ->
-                androidx.compose.material3.SuggestionChip(
+                com.hinterlay.app.ui.components.Chip(
+                    selected = false,
                     onClick = { onChange { it.copy(text = word) } },
                     label = { Text(word) },
+                    leadingIcon = com.hinterlay.app.ui.components.chipIcon(com.hinterlay.app.ui.components.OptionGlyphs.Idea),
                 )
             }
         }
@@ -1326,7 +1328,7 @@ private fun FontPanel(layer: TextLayer, onChange: Edit) {
             Chip(
                 selected = layer.textCase == c,
                 onClick = { onChange { it.copy(textCase = c) } },
-                label = { Text(c.label) },
+                label = { Text(c.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(c.label),
             )
         }
     }
@@ -1339,14 +1341,14 @@ private fun FontPanel(layer: TextLayer, onChange: Edit) {
                 selected = layer.weight == w,
                 enabled = styleable,
                 onClick = { onChange { it.copy(weight = w) } },
-                label = { Text(w.label) },
+                label = { Text(w.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(w.label),
             )
         }
         Chip(
             selected = layer.italic,
             enabled = styleable,
             onClick = { onChange { it.copy(italic = !it.italic) } },
-            label = { Text("Italic") },
+            label = { Text("Italic") }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor("Italic"),
         )
     }
     if (!styleable) {
@@ -1381,12 +1383,12 @@ private fun ErasePanel(
             SegmentedButton(
                 selected = !subject, onClick = { onTarget(false) },
                 shape = SegmentedButtonDefaults.itemShape(0, 2),
-                icon = { SegmentedButtonDefaults.Icon(!subject) },
+                icon = { SegmentedButtonDefaults.Icon(!subject, inactiveContent = { Icon(com.hinterlay.app.ui.components.OptionGlyphs.TextLayer, null, Modifier.size(SegmentedButtonDefaults.IconSize)) }) },
             ) { Text("Text") }
             SegmentedButton(
                 selected = subject, onClick = { onTarget(true) },
                 shape = SegmentedButtonDefaults.itemShape(1, 2),
-                icon = { SegmentedButtonDefaults.Icon(subject) },
+                icon = { SegmentedButtonDefaults.Icon(subject, inactiveContent = { Icon(com.hinterlay.app.ui.components.OptionGlyphs.Subject, null, Modifier.size(SegmentedButtonDefaults.IconSize)) }) },
             ) { Text("Subject") }
         }
     }
@@ -1394,12 +1396,12 @@ private fun ErasePanel(
         SegmentedButton(
             selected = !restore, onClick = { onRestore(false) },
             shape = SegmentedButtonDefaults.itemShape(0, 2),
-            icon = { SegmentedButtonDefaults.Icon(!restore) },
+            icon = { SegmentedButtonDefaults.Icon(!restore, inactiveContent = { Icon(com.hinterlay.app.ui.components.OptionGlyphs.Erase, null, Modifier.size(SegmentedButtonDefaults.IconSize)) }) },
         ) { Text("Erase") }
         SegmentedButton(
             selected = restore, onClick = { onRestore(true) },
             shape = SegmentedButtonDefaults.itemShape(1, 2),
-            icon = { SegmentedButtonDefaults.Icon(restore) },
+            icon = { SegmentedButtonDefaults.Icon(restore, inactiveContent = { Icon(com.hinterlay.app.ui.components.OptionGlyphs.Restore, null, Modifier.size(SegmentedButtonDefaults.IconSize)) }) },
         ) { Text("Bring back") }
     }
     LabeledSlider("Brush size", brush, 0.01f..0.15f, "${(brush * 100).roundToInt()}") { onBrush(it) }
@@ -1464,7 +1466,7 @@ private fun PerspectivePanel(layer: TextLayer, onChange: Edit) {
         Text("Shapes", style = MaterialTheme.typography.labelLarge)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CurvePresets.forEach { (name, points) ->
-                Chip(selected = layer.curve == points, onClick = { onChange { it.copy(curve = points) } }, label = { Text(name) })
+                Chip(selected = layer.curve == points, onClick = { onChange { it.copy(curve = points) } }, label = { Text(name) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(name))
             }
         }
         // Bend: lifts or drops both handles together, keeping where they sit along the line.
@@ -1496,9 +1498,9 @@ private fun PerspectivePanel(layer: TextLayer, onChange: Edit) {
         Text("Quick angles", style = MaterialTheme.typography.labelLarge)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PerspectivePresets.forEach { (name, offsets) ->
-                Chip(selected = false, onClick = { onChange { it.copy(perspective = offsets) } }, label = { Text(name) })
+                Chip(selected = false, onClick = { onChange { it.copy(perspective = offsets) } }, label = { Text(name) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(name))
             }
-            Chip(selected = false, onClick = { onChange { it.copy(perspective = List(8) { 0f }) } }, label = { Text("Reset") })
+            Chip(selected = false, onClick = { onChange { it.copy(perspective = List(8) { 0f }) } }, label = { Text("Reset") }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor("Reset"))
         }
         Text(
             "Tip: turn on Behind subject, then line the corners up with the edges of the surface so the text looks painted on.",

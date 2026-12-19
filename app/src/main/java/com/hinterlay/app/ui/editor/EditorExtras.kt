@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.hinterlay.app.ui.components.Chip
 import androidx.compose.material3.MaterialTheme
@@ -97,10 +96,10 @@ fun StampPanel(onStamp: (String, Boolean) -> Unit) {
     val stamps = rememberStampActions { onStamp(it, false) }
     Text("Tap to add to your photo", style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AssistChip(onClick = stamps.day, label = { Text(Place.dayName()) })
-        AssistChip(onClick = stamps.date, label = { Text(Place.dateText()) })
-        AssistChip(onClick = stamps.time, label = { Text(Place.timeText()) })
-        AssistChip(onClick = stamps.place, label = { Text("📍 My location") })
+        com.hinterlay.app.ui.components.Chip(selected = false, onClick = stamps.day, label = { Text(Place.dayName()) }, leadingIcon = com.hinterlay.app.ui.components.chipIcon(com.hinterlay.app.ui.components.OptionGlyphs.Today))
+        com.hinterlay.app.ui.components.Chip(selected = false, onClick = stamps.date, label = { Text(Place.dateText()) }, leadingIcon = com.hinterlay.app.ui.components.chipIcon(com.hinterlay.app.ui.components.OptionGlyphs.CalendarMonth))
+        com.hinterlay.app.ui.components.Chip(selected = false, onClick = stamps.time, label = { Text(Place.timeText()) }, leadingIcon = com.hinterlay.app.ui.components.chipIcon(com.hinterlay.app.ui.components.OptionGlyphs.Schedule))
+        com.hinterlay.app.ui.components.Chip(selected = false, onClick = stamps.place, label = { Text("My location") }, leadingIcon = com.hinterlay.app.ui.components.chipIcon(com.hinterlay.app.ui.components.OptionGlyphs.Place))
     }
     Text("Emoji", style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -120,7 +119,7 @@ fun AdjustPanel(adjust: PhotoAdjust, onChange: ((PhotoAdjust) -> PhotoAdjust) ->
     Text("Look", style = MaterialTheme.typography.labelLarge)
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(Look.entries) { l ->
-            Chip(selected = adjust.look == l, onClick = { onChange { it.copy(look = l) } }, label = { Text(l.label) })
+            Chip(selected = adjust.look == l, onClick = { onChange { it.copy(look = l) } }, label = { Text(l.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(l.label))
         }
     }
     LabeledSlider("Brightness", adjust.brightness, -1f..1f, "${(adjust.brightness * 100).roundToInt()}") { v -> onChange { it.copy(brightness = v) } }

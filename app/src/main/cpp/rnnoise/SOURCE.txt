@@ -1,0 +1,1 @@
+xiph/rnnoise commit 70f1d256acd4b34a572f999a05c87bf00b67730d (2025-02-22), model 0a8755f8 (sha256 verified). Weights converted to assets/audio/rnnoise.bin by tools/rnnoise_blob.py.

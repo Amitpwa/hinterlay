@@ -42,6 +42,23 @@ import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.West
+import androidx.compose.material.icons.outlined.East
+import androidx.compose.material.icons.outlined.South
+import androidx.compose.material.icons.outlined.North
+import androidx.compose.material.icons.outlined.CropSquare
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.FilterAlt
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.SlowMotionVideo
+import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.MusicOff
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Hd
+import androidx.compose.material.icons.outlined.HighQuality
+import com.hinterlay.app.ui.components.chipIcon
+import com.hinterlay.app.ui.components.chipIconFor
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CompareArrows
@@ -509,7 +526,7 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                     }
                 }
                 Text("3D look", style = MaterialTheme.typography.labelLarge)
-                ChipRow { TextMaterial.entries.forEach { m -> Chip(t.style.material == m, { vm.updateText(t.id) { it.copy(style = it.style.copy(material = m)) } }, { Text(m.name.lowercase().replaceFirstChar { it.uppercase() }) }) } }
+                ChipRow { TextMaterial.entries.forEach { m -> Chip(t.style.material == m, { vm.updateText(t.id) { it.copy(style = it.style.copy(material = m)) } }, { Text(m.name.lowercase().replaceFirstChar { it.uppercase() }) }, leadingIcon = chipIconFor(m.label)) } }
                 SwitchRow("Outline", t.style.strokeWidth > 0f, { on -> vm.updateText(t.id) { it.copy(style = it.style.copy(strokeWidth = if (on) 0.04f else 0f)) } })
                 SwitchRow("Shadow", t.style.shadow, { on -> vm.updateText(t.id) { it.copy(style = it.style.copy(shadow = on)) } })
             }
@@ -556,7 +573,7 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                 Text("Perspective · lay it on a wall, the floor or the ceiling", style = MaterialTheme.typography.labelLarge)
                 ChipRow {
                     PerspectiveShapes.forEach { (name, corners) ->
-                        Chip(t.style.perspective == corners, { vm.setPerspective(t.id, corners) }, { Text(name) })
+                        Chip(t.style.perspective == corners, { vm.setPerspective(t.id, corners) }, { Text(name) }, leadingIcon = chipIcon(perspectiveIcon(name)))
                     }
                 }
                 if (!t.isImage) Text("Bend the words into an arch (right) or a smile (left). With keyframes the bend animates too. Bending makes the text flat again.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -575,7 +592,7 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                 Text("Blend mode", style = MaterialTheme.typography.labelLarge)
                 ChipRow {
                     com.hinterlay.app.video.TextBlend.entries.forEach { b ->
-                        Chip(t.blend == b, { vm.updateText(t.id) { it.copy(blend = b) } }, { Text(b.label) })
+                        Chip(t.blend == b, { vm.updateText(t.id) { it.copy(blend = b) } }, { Text(b.label) }, leadingIcon = chipIconFor(b.label))
                     }
                 }
                 ChipRow {
@@ -600,13 +617,13 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                             vm.updateClip(c.id) { it.copy(motion = m) }
                             val p = vm.project.value; val i = p.clips.indexOfFirst { it.id == c.id }
                             if (i >= 0) { val start = p.clipStarts()[i]; vm.previewRange(start, start + p.clips[i].playedMs) }
-                        }, { Text(m.label) })
+                        }, { Text(m.label) }, leadingIcon = chipIcon(motionIcon(m)))
                     }
                 }
                 Text("Length", style = MaterialTheme.typography.labelLarge)
                 ChipRow {
                     listOf(1500L, 2000L, 3000L, 5000L, 8000L, 10000L).forEach { ms ->
-                        Chip(c.playedMs == ms, { vm.updateClip(c.id) { it.copy(trimStartMs = 0, trimEndMs = (ms * it.speed).toLong()) } }, { Text("%.1f s".format(ms / 1000f).replace(".0 s", " s")) })
+                        Chip(c.playedMs == ms, { vm.updateClip(c.id) { it.copy(trimStartMs = 0, trimEndMs = (ms * it.speed).toLong()) } }, { Text("%.1f s".format(ms / 1000f).replace(".0 s", " s")) }, leadingIcon = chipIcon(Icons.Outlined.Timer))
                     }
                 }
                 Text("Or drag the clip's right edge on the timeline (up to a minute).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -636,7 +653,7 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                             vm.updateClip(c.id) { it.copy(speed = s) }
                             val p = vm.project.value; val i = p.clips.indexOfFirst { it.id == c.id }
                             if (i >= 0) { val start = p.clipStarts()[i]; vm.previewRange(start, start + minOf(p.clips[i].playedMs, 3000L)) }
-                        }, { Text("${s}×") })
+                        }, { Text("${s}×") }, leadingIcon = chipIcon(when { s < 1f -> Icons.Outlined.SlowMotionVideo; s == 1f -> Icons.Outlined.PlayCircleOutline; else -> Icons.Outlined.Speed }))
                     }
                 }
                 Text("Speed changes the clip's length and the pitch of its sound.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -648,7 +665,7 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                 }
                 ChipRow {
                     com.hinterlay.app.render.Look.entries.forEach { look ->
-                        Chip(a.look == look, { set({ it.copy(look = look) }, true) }, { Text(look.label) })
+                        Chip(a.look == look, { set({ it.copy(look = look) }, true) }, { Text(look.label) }, leadingIcon = chipIconFor(look.label))
                     }
                 }
                 LabeledSlider("Brightness", a.brightness, -1f..1f, "%+.0f".format(a.brightness * 100)) { v -> set({ it.copy(brightness = v) }, false) }
@@ -663,6 +680,12 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
             }
             Panel.VOLUME -> if (c != null) {
                 LabeledSlider("Clip sound", c.volume, 0f..2f, "%.0f%%".format(c.volume * 100)) { v -> vm.updateClip(c.id, record = false) { it.copy(volume = v) } }
+                val start = project.clipStarts()[project.clips.indexOfFirst { it.id == c.id }.coerceAtLeast(0)]
+                val hear = { vm.previewRange(start, start + minOf(c.playedMs, 6000)) }
+                SpeechCleanUp(c.clean, c.boost,
+                    onLevel = { n -> vm.updateClip(c.id) { it.copy(clean = n) }; hear() },
+                    onBoost = { on -> vm.updateClip(c.id) { it.copy(boost = on) }; hear() },
+                    forClip = true)
             }
             Panel.TRANSITION -> if (c != null) {
                 val idx = project.clips.indexOfFirst { it.id == c.id }
@@ -694,9 +717,9 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
             }
             Panel.MUSIC -> {
                 ChipRow {
-                    Chip(project.music == null, { vm.setMusic(null) }, { Text("None") })
-                    Music.Track.entries.forEach { tr -> Chip(project.music?.builtIn == tr, { vm.builtInMusic(tr) }, { Text(tr.label) }) }
-                    Chip(project.music?.uri != null, onPickMusic, { Text(project.music?.uri?.let { project.music?.name ?: "My song" } ?: "My song…") })
+                    Chip(project.music == null, { vm.setMusic(null) }, { Text("None") }, leadingIcon = chipIcon(Icons.Outlined.MusicOff))
+                    Music.Track.entries.forEach { tr -> Chip(project.music?.builtIn == tr, { vm.builtInMusic(tr) }, { Text(tr.label) }, leadingIcon = chipIcon(Icons.Outlined.MusicNote)) }
+                    Chip(project.music?.uri != null, onPickMusic, { Text(project.music?.uri?.let { project.music?.name ?: "My song" } ?: "My song…") }, leadingIcon = chipIcon(Icons.Outlined.LibraryMusic))
                 }
                 // Always laid out (dimmed with no music) so choosing a track doesn't push the chips up under the finger.
                 val m = project.music
@@ -707,10 +730,10 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
             Panel.REVERSE -> if (c != null) ReversePanel(vm, c, playhead)
             Panel.VOICE -> if (v != null) {
                 Text("Voice-over · ${fmtTime(v.startMs)} – ${fmtTime(v.endMs)}", style = MaterialTheme.typography.labelLarge)
-                Text("Noise reduction", style = MaterialTheme.typography.labelLarge)
-                ChipRow { NoiseReduction.entries.forEach { n -> Chip(v.noise == n, { vm.updateVoice(v.id) { it.copy(noise = n) }; vm.previewRange(v.startMs, minOf(v.endMs, v.startMs + 4000)) }, { Text(n.label) }) } }
-                Text("Takes out steady background sound (fan, hiss, hum, traffic) learnt from the pauses between your words.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val hear = { vm.previewRange(v.startMs, minOf(v.endMs, v.startMs + 6000)) }
+                SpeechCleanUp(v.noise, v.boost,
+                    onLevel = { n -> vm.updateVoice(v.id) { it.copy(noise = n) }; hear() },
+                    onBoost = { on -> vm.updateVoice(v.id) { it.copy(boost = on) }; hear() })
                 LabeledSlider("Voice volume", v.volume, 0f..2f, "%.0f%%".format(v.volume * 100)) { x -> vm.updateVoice(v.id, record = false) { it.copy(volume = x) } }
                 SwitchRow("Lower the music while you speak", project.duckMusic, { vm.setDuckMusic(it) })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -806,7 +829,7 @@ private fun ExportSheet(onDismiss: () -> Unit, onExport: (VideoExport.Quality) -
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Export video", style = MaterialTheme.typography.titleLarge)
-            ChipRow { VideoExport.Quality.entries.forEach { e -> Chip(q == e, { q = e }, { Text(e.label) }) } }
+            ChipRow { VideoExport.Quality.entries.forEach { e -> Chip(q == e, { q = e }, { Text(e.label) }, leadingIcon = chipIcon(if (e == VideoExport.Quality.HD) Icons.Outlined.Hd else Icons.Outlined.HighQuality)) } }
             Text("Text behind the subject is worked out for every frame, so longer videos take a little while. A short full-screen ad plays first.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val (mark, setMark) = com.hinterlay.app.ui.components.rememberMarkToggle()
@@ -884,3 +907,47 @@ private fun ProxyBadge(vm: VideoEditorViewModel, modifier: Modifier) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun keyboardOpen(): Boolean = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+
+/** Voice clean-up level chips, what the chosen one does, and the speech boost switch (voice-overs and clip sound). */
+@Composable
+private fun SpeechCleanUp(level: NoiseReduction, boost: Boolean, onLevel: (NoiseReduction) -> Unit, onBoost: (Boolean) -> Unit, forClip: Boolean = false) {
+    val context = LocalContext.current
+    val ai = remember { com.hinterlay.app.audio.VoiceEnhance.aiAvailable(context) }
+    Text(if (forClip) "Clean up speech in this clip" else "Voice clean-up", style = MaterialTheme.typography.labelLarge)
+    ChipRow { NoiseReduction.entries.forEach { n -> Chip(level == n, { onLevel(n) }, { Text(n.label) }, leadingIcon = chipIcon(cleanIcon(n))) } }
+    Text(
+        when (level) {
+            NoiseReduction.OFF -> if (forClip) "The clip's sound as recorded." else "Your voice as recorded."
+            NoiseReduction.LIGHT -> "Softens the background and keeps the feel of the place."
+            NoiseReduction.MEDIUM -> "Takes out traffic, fans, wind, hum, hiss and clicks, and keeps the voice natural."
+            NoiseReduction.STRONG -> "Takes out more noise, quiets the pauses and softens faint voices in the background."
+            NoiseReduction.STUDIO -> "The cleanest voice: silent pauses and quieter background voices. For very noisy places."
+        } + if (level != NoiseReduction.OFF && !ai) " (Basic mode on this phone.)" else "",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    SwitchRow("Boost speech", boost, onBoost, subtitle = "Clearer, fuller voice at a steady, strong level")
+}
+
+private fun perspectiveIcon(name: String) = when (name) {
+    "Left wall" -> Icons.Outlined.West
+    "Right wall" -> Icons.Outlined.East
+    "Floor" -> Icons.Outlined.South
+    "Ceiling" -> Icons.Outlined.North
+    else -> Icons.Outlined.CropSquare
+}
+
+private fun motionIcon(m: com.hinterlay.app.video.PhotoMotion) = when (m) {
+    com.hinterlay.app.video.PhotoMotion.NONE -> Icons.Outlined.Image
+    com.hinterlay.app.video.PhotoMotion.ZOOM_IN -> Icons.Outlined.ZoomIn
+    com.hinterlay.app.video.PhotoMotion.ZOOM_OUT -> Icons.Outlined.ZoomOut
+    com.hinterlay.app.video.PhotoMotion.PAN_LEFT -> Icons.Outlined.West
+    com.hinterlay.app.video.PhotoMotion.PAN_RIGHT -> Icons.Outlined.East
+}
+
+private fun cleanIcon(n: NoiseReduction) = when (n) {
+    NoiseReduction.OFF -> Icons.Outlined.Block
+    NoiseReduction.LIGHT -> Icons.Outlined.Air
+    NoiseReduction.MEDIUM -> Icons.Outlined.AutoAwesome
+    NoiseReduction.STRONG -> Icons.Outlined.FilterAlt
+    NoiseReduction.STUDIO -> Icons.Outlined.Mic
+}
