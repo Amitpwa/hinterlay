@@ -15,6 +15,11 @@ import com.hinterlay.app.audio.Music
 import com.hinterlay.app.editor.DEFAULT_TEXT
 import com.hinterlay.app.editor.TextLayer
 import com.hinterlay.app.video.AudioMix
+import com.hinterlay.app.video.Animated
+import com.hinterlay.app.video.MIN_CLIP_MS
+import com.hinterlay.app.video.PHOTO_DEFAULT_MS
+import com.hinterlay.app.video.PHOTO_MAX_MS
+import com.hinterlay.app.video.PhotoMotion
 import com.hinterlay.app.video.Easing
 import com.hinterlay.app.video.PathShape
 import com.hinterlay.app.video.ProxyStore
@@ -166,22 +171,57 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
 
     fun select(s: Selection) { _selection.value = s }
 
-    fun addClips(uris: List<Uri>) {
+    /** Adds videos and photos (in the order picked) at the end, or at clip position [at]. */
+    fun addClips(uris: List<Uri>, at: Int? = null) {
         viewModelScope.launch {
             _busy.value = "Adding clips…"
             val clips = withContext(Dispatchers.IO) {
                 uris.mapNotNull { uri ->
                     runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                    val d = VideoProbe.duration(ctx, uri)
-                    if (d <= 0) null else VideoClip(newId(), uri, d)
+                    if (VideoProbe.isPhoto(ctx, uri)) photoClip(uri)
+                    else VideoProbe.duration(ctx, uri).takeIf { it > 0 }?.let { VideoClip(newId(), uri, it) }
                 }
             }
             _busy.value = null
             if (clips.isEmpty()) return@launch
-            val firstNew = _project.value.durationMs
-            edit { p -> p.copy(clips = p.clips + clips) }
-            if (_project.value.clips.size == clips.size) seek(0) else seek(firstNew)
+            val index = (at ?: _project.value.clips.size).coerceIn(0, _project.value.clips.size)
+            edit { p -> p.copy(clips = p.clips.toMutableList().apply { addAll(index, clips) }) }
+            seek(_project.value.clipStarts().getOrElse(index) { 0L })
+            _selection.value = Selection.Clip(clips.first().id)
         }
+    }
+
+    private fun photoClip(uri: Uri, lengthMs: Long = PHOTO_DEFAULT_MS) =
+        VideoClip(newId(), uri, PHOTO_MAX_MS, trimEndMs = lengthMs.coerceIn(MIN_CLIP_MS, PHOTO_MAX_MS), photo = true, volume = 0f)
+
+    /** Moves a clip so it becomes clip number [index] (0 = first). */
+    fun moveClipTo(id: Long, index: Int) = edit { p ->
+        val i = p.clips.indexOfFirst { it.id == id }
+        if (i < 0) p else p.copy(clips = p.clips.toMutableList().apply { val c = removeAt(i); add(index.coerceIn(0, size), c) })
+    }
+
+    /**
+     * Turns a picture or sticker layer into a photo clip at clip position [index] (dragged from its lane into the
+     * video lane). It keeps the time it was on screen as its length.
+     */
+    fun pictureToClip(textId: Long, index: Int) {
+        val t = text(textId) ?: return
+        val path = t.image ?: return
+        val clip = photoClip(Uri.fromFile(java.io.File(path)), t.endMs - t.startMs).copy(motion = PhotoMotion.NONE)
+        edit { p -> p.copy(texts = p.texts.filterNot { it.id == textId }, clips = p.clips.toMutableList().apply { add(index.coerceIn(0, size), clip) }) }
+        _selection.value = Selection.Clip(clip.id)
+        seek(_project.value.clipStarts().getOrElse(index.coerceIn(0, _project.value.clips.lastIndex)) { 0L })
+    }
+
+    /** Moves a text or picture (with its keyframes) so it starts at [startMs]. */
+    fun moveTextTo(id: Long, startMs: Long) = updateText(id) { v ->
+        val len = v.endMs - v.startMs
+        v.shifted(startMs.coerceIn(0, (_project.value.durationMs - len).coerceAtLeast(0)) - v.startMs)
+    }
+
+    /** Perspective corners (see TextLayer.perspective), or null for flat; a bent text is straightened first. */
+    fun setPerspective(id: Long, corners: List<Float>?) = updateText(id) { v ->
+        v.copy(style = v.style.copy(perspective = corners, curve = null), bend = if (corners != null) Animated(0f) else v.bend)
     }
 
     fun clip(id: Long) = _project.value.clips.firstOrNull { it.id == id }
@@ -213,6 +253,14 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         val p = _project.value
         val (i, local) = p.clipAt(_playhead.value) ?: return
         val c = p.clips[i]
+        if (c.photo) { // a photo is split by length: both halves show the whole picture
+            if (local < 200 || c.playedMs - local < 200) return
+            val first = (local * c.speed).toLong()
+            val second = c.copy(id = newId(), trimStartMs = 0, trimEndMs = c.trimEndMs - c.trimStartMs - first, transition = Transition.NONE)
+            edit { it.copy(clips = it.clips.toMutableList().apply { set(i, c.copy(trimStartMs = 0, trimEndMs = first)); add(i + 1, second) }) }
+            _selection.value = Selection.Clip(second.id)
+            return
+        }
         val cut = c.sourceTimeMs(local)
         if (cut - c.trimStartMs < 200 || c.trimEndMs - cut < 200) return
         val second = c.copy(id = newId(), trimStartMs = cut, transition = Transition.NONE)

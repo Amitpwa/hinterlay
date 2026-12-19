@@ -40,7 +40,13 @@ class ClipFrames(
     private val cache = LinkedHashMap<Int, Bitmap>()
     private var lastIndex = -10
 
+    /** A still photo (a photo clip): decoded once, the same picture for every moment. */
+    private val isPhoto by lazy { VideoProbe.isPhoto(context, uri) }
+    private var still: Bitmap? = null
+
     fun frameAt(sourceMs: Long): Bitmap? {
+        // A little bigger than the frame, so the slow zoom / pan over a photo stays sharp.
+        if (isPhoto) return still ?: VideoProbe.photo(context, uri, (maxDim * 1.2f).toInt())?.also { still = it }
         if (!streamTried) { streamTried = true; stream = FrameStream.open(context, uri, maxDim, cover) }
         val s = stream ?: return slowFrameAt(sourceMs)
         val got = if (readAhead) aheadFrameAt(s, sourceMs) else s.frameAt(sourceMs)
@@ -165,6 +171,7 @@ class ClipFrames(
         lanes?.forEach { it.close() }
         stream?.close(); stream = null
         cache.values.forEach { it.recycle() }; cache.clear()
+        still?.recycle(); still = null
         if (retriever.isInitialized()) runCatching { r.release() }
     }
 
@@ -281,14 +288,14 @@ class VideoRenderer(
         val (i, local) = at
         val clip = project.clips[i]
         val toSrc = clip.sourceTimeMs(local)
-        val toRect = drawClip(project, clip, toSrc, toBmp)
+        val toRect = drawClip(project, clip, toSrc, toBmp, local / clip.playedMs.toFloat())
         val frame = Canvas(frameBmp)
         // Which clip's stored cut-out lines up with the picture (preview only): the incoming one, or during the
         // first half of a transition the outgoing one.
         var maskClip = clip; var maskSrc = toSrc; var maskRect = toRect
         if (i > 0 && clip.transition != Transition.NONE && local < clip.transitionMs) {
             val prev = project.clips[i - 1]
-            val fromRect = drawClip(project, prev, prev.lastSourceMs, fromBmp)
+            val fromRect = drawClip(project, prev, prev.lastSourceMs, fromBmp, 1f)
             val p = local / clip.transitionMs.toFloat()
             TransitionPainter.draw(frame, fromBmp, toBmp, clip.transition, p)
             if (p < 0.5f) { maskClip = prev; maskSrc = prev.lastSourceMs; maskRect = fromRect }
@@ -298,7 +305,7 @@ class VideoRenderer(
         out.drawBitmap(frameBmp, 0f, 0f, null)
         val behind = active.filter { it.second.behindSubject }
         if (behind.isNotEmpty()) {
-            behind.forEach { (t, layer) -> drawItem(out, t, layer) }
+            behind.forEach { (t, layer) -> drawItem(out, t, layer, frameBmp) }
             // People back on top of the text behind them. Preview: the clip's stored cut-out (instant) placed
             // where the clip is drawn; otherwise (export, or not prepared yet) worked out on this very frame.
             val stored = if (proxies != null && maskRect != null) proxies.mask(maskClip.uri, maskSrc) else null
@@ -311,31 +318,43 @@ class VideoRenderer(
                 out.drawBitmap(subjectBmp, 0f, 0f, null)
             }
         }
-        active.filter { !it.second.behindSubject }.forEach { (t, layer) -> drawItem(out, t, layer) }
+        active.filter { !it.second.behindSubject }.forEach { (t, layer) -> drawItem(out, t, layer, frameBmp) }
     }
 
-    private val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val images = object : LinkedHashMap<String, Bitmap>(8, 0.75f, true) {
-        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>) = size > 8
+    // Blending: the item is drawn into its own layer first, then mixed with the picture under it.
+    private var layerBmp: Bitmap? = null
+    private var alphaBmp: Bitmap? = null
+    /** The picture under the item, grey, hard-light: darker than mid-grey darkens the letters, lighter lightens. */
+    private val scenePaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+        blendMode = android.graphics.BlendMode.HARD_LIGHT
     }
+    private val keepShape = Paint().apply { blendMode = android.graphics.BlendMode.DST_IN }
+    private val mixPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    /** One text, picture or sticker as it looks now ([layer] = its animated state). */
-    private fun drawItem(out: Canvas, t: VideoText, layer: com.hinterlay.app.editor.TextLayer) {
-        val path = t.image ?: return Compositor.drawLayer(out, layer, width, height)
-        val bmp = synchronized(images) {
-            images[path] ?: android.graphics.BitmapFactory.decodeFile(path)?.let { b ->
-                val s = 1280f / max(b.width, b.height)
-                (if (s < 1f) Bitmap.createScaledBitmap(b, (b.width * s).toInt(), (b.height * s).toInt(), true).also { if (it !== b) b.recycle() } else b)
-                    .also { images[path] = it }
-            }
-        } ?: return
-        val w = layer.sizeRel * width; val h = w * t.imageAspect
-        out.save()
-        out.translate(layer.x * width, layer.y * height)
-        out.rotate(layer.rotation)
-        imgPaint.alpha = (layer.opacity.coerceIn(0f, 1f) * 255).toInt()
-        out.drawBitmap(bmp, null, RectF(-w / 2, -h / 2, w / 2, h / 2), imgPaint)
-        out.restore()
+    /**
+     * One text, picture or sticker as it looks now ([layer] = its animated state). [backdrop]: the picture it sits
+     * on ([width] x [height]), for its blend mode and scene blend.
+     */
+    private fun drawItem(out: Canvas, t: VideoText, layer: com.hinterlay.app.editor.TextLayer, backdrop: Bitmap?) {
+        // Pictures go through the photo Compositor too, so perspective works on them like on text.
+        val l = if (t.image != null) layer.copy(image = t.image, imageAspect = t.imageAspect) else layer
+        if (!t.mixesWithVideo || backdrop == null) return Compositor.drawLayer(out, l, width, height)
+        val lay = layerBmp ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { layerBmp = it }
+        lay.eraseColor(Color.TRANSPARENT)
+        val c = Canvas(lay)
+        Compositor.drawLayer(c, l, width, height)
+        if (t.sceneBlend > 0.01f) {
+            // The wall's own texture and light over the letters, then cut back to the letters' shape.
+            val a = alphaBmp ?: Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8).also { alphaBmp = it }
+            a.eraseColor(Color.TRANSPARENT)
+            Canvas(a).drawBitmap(lay, 0f, 0f, null)
+            scenePaint.alpha = (t.sceneBlend.coerceIn(0f, 1f) * 255).toInt()
+            c.drawBitmap(backdrop, 0f, 0f, scenePaint)
+            c.drawBitmap(a, 0f, 0f, keepShape)
+        }
+        mixPaint.blendMode = t.blend.mode
+        out.drawBitmap(lay, 0f, 0f, mixPaint)
     }
 
     // ---- Export in stages, so the slow subject cut-out of the next frames can run in parallel ----------------
@@ -359,11 +378,11 @@ class VideoRenderer(
         val moving = i > 0 && clip.transition != Transition.NONE && local < clip.transitionMs
         val rect: RectF?
         if (moving) {
-            rect = drawClip(project, clip, src, toBmp)
+            rect = drawClip(project, clip, src, toBmp, local / clip.playedMs.toFloat())
             val prev = project.clips[i - 1]
-            drawClip(project, prev, prev.lastSourceMs, fromBmp)
+            drawClip(project, prev, prev.lastSourceMs, fromBmp, 1f)
             TransitionPainter.draw(c, fromBmp, toBmp, clip.transition, local / clip.transitionMs.toFloat())
-        } else rect = drawClip(project, clip, src, into) // straight into the slot: one full-frame copy less
+        } else rect = drawClip(project, clip, src, into, local / clip.playedMs.toFloat()) // straight into the slot: one full-frame copy less
         if (project.texts.none { it.layerAt(timeMs)?.behindSubject == true }) return null
         return CutNeed(clip.uri, src, rect?.let { RectF(it) }, moving)
     }
@@ -377,7 +396,7 @@ class VideoRenderer(
         val active = project.texts.mapNotNull { t -> t.layerAt(timeMs)?.let { t to it } }
         val behind = active.filter { it.second.behindSubject }
         if (behind.isNotEmpty()) {
-            behind.forEach { (t, layer) -> drawItem(out, t, layer) }
+            behind.forEach { (t, layer) -> drawItem(out, t, layer, picture) }
             if (mask != null) {
                 val c = Canvas(subjectBmp)
                 c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
@@ -386,25 +405,25 @@ class VideoRenderer(
                 out.drawBitmap(subjectBmp, 0f, 0f, null)
             }
         }
-        active.filter { !it.second.behindSubject }.forEach { (t, layer) -> drawItem(out, t, layer) }
+        active.filter { !it.second.behindSubject }.forEach { (t, layer) -> drawItem(out, t, layer, picture) }
     }
 
     /** GPU export: draws the items behind ([behind] = true) or in front of the subject at [timeMs]. False if none. */
     fun drawItems(project: VideoProject, timeMs: Long, out: Canvas, behind: Boolean): Boolean {
         var any = false
-        project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (it.behindSubject == behind) { drawItem(out, t, it); any = true } } }
+        project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (it.behindSubject == behind) { drawItem(out, t, it, null); any = true } } }
         return any
     }
 
     private fun drawTexts(project: VideoProject, timeMs: Long, out: Canvas, behind: Boolean?) {
-        project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (behind == null || it.behindSubject == behind) drawItem(out, t, it) } }
+        project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (behind == null || it.behindSubject == behind) drawItem(out, t, it, null) } }
     }
 
     /**
      * One clip frame into [target], covering the frame or fitted on soft blurred bars. Returns where the
      * picture was drawn (so a stored cut-out can be placed on it), or null if there was no frame.
      */
-    private fun drawClip(project: VideoProject, clip: VideoClip, sourceMs: Long, target: Bitmap): RectF? {
+    private fun drawClip(project: VideoProject, clip: VideoClip, sourceMs: Long, target: Bitmap, progress: Float = 0f): RectF? {
         val c = Canvas(target)
         c.drawColor(Color.BLACK)
         val r = reader(clip, project.fill) ?: return null
@@ -417,7 +436,7 @@ class VideoRenderer(
             val s = max(width / src.first.toFloat(), height / src.second.toFloat())
             val dw = src.first * s; val dh = src.second * s
             RectF((width - dw) / 2, (height - dh) / 2, (width + dw) / 2, (height + dh) / 2)
-        } else drawClipPicture(project, clip, f, c)
+        } else drawClipPicture(project, clip, f, c, progress)
         clip.adjust.drawVignette(c, target.width, target.height)
         return rect
     }
@@ -429,13 +448,29 @@ class VideoRenderer(
         lookPaints.getOrPut(clip.adjust) { clip.adjust.paint(paint) ?: paint }
     }
 
-    private fun drawClipPicture(project: VideoProject, clip: VideoClip, f: Bitmap, c: Canvas): RectF {
+    /** A photo clip's slow zoom or pan: [r] (where the picture fills the frame) at [progress] 0..1 through the clip. */
+    private fun moved(r: RectF, clip: VideoClip, progress: Float): RectF {
+        if (!clip.photo || clip.motion == PhotoMotion.NONE) return r
+        val e = Easing.EASE_IN_OUT.apply(progress.coerceIn(0f, 1f))
+        val (z, dx) = when (clip.motion) {
+            PhotoMotion.ZOOM_IN -> (1f + 0.12f * e) to 0f
+            PhotoMotion.ZOOM_OUT -> (1.12f - 0.12f * e) to 0f
+            PhotoMotion.PAN_LEFT -> 1.12f to (0.5f - e) * 0.1f
+            PhotoMotion.PAN_RIGHT -> 1.12f to (e - 0.5f) * 0.1f
+            PhotoMotion.NONE -> 1f to 0f
+        }
+        val cx = r.centerX() + dx * width; val cy = r.centerY()
+        val hw = r.width() / 2 * z; val hh = r.height() / 2 * z
+        return RectF(cx - hw, cy - hh, cx + hw, cy + hh)
+    }
+
+    private fun drawClipPicture(project: VideoProject, clip: VideoClip, f: Bitmap, c: Canvas, progress: Float = 0f): RectF {
         val paint = clipPaint(clip)
         val w = width.toFloat(); val h = height.toFloat()
         val cover = max(w / f.width, h / f.height)
         if (project.fill) {
             val dw = f.width * cover; val dh = f.height * cover
-            return RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2).also { c.drawBitmap(f, null, it, paint) }
+            return moved(RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), clip, progress).also { c.drawBitmap(f, null, it, paint) }
         } else {
             // Blurred bars: a tiny copy stretched over the frame, dimmed, then the whole clip on top.
             val tiny = Bitmap.createScaledBitmap(f, 12, (12f * f.height / f.width).toInt().coerceAtLeast(2), true)
@@ -445,13 +480,14 @@ class VideoRenderer(
             c.drawColor(Color.argb(90, 0, 0, 0))
             val fit = min(w / f.width, h / f.height)
             val fw = f.width * fit; val fh = f.height * fit
-            return RectF((w - fw) / 2, (h - fh) / 2, (w + fw) / 2, (h + fh) / 2).also { c.drawBitmap(f, null, it, paint) }
+            return moved(RectF((w - fw) / 2, (h - fh) / 2, (w + fw) / 2, (h + fh) / 2), clip, progress).also { c.drawBitmap(f, null, it, paint) }
         }
     }
 
     override fun close() {
         readers.values.forEach { it.close() }; readers.clear(); people.close()
         frameBmp.recycle(); fromBmp.recycle(); toBmp.recycle(); subjectBmp.recycle()
+        layerBmp?.recycle(); layerBmp = null; alphaBmp?.recycle(); alphaBmp = null
     }
 
     companion object {

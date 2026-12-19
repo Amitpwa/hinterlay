@@ -154,6 +154,7 @@ object VideoStore {
                 JSONObject().put("id", c.id).put("uri", c.uri.toString()).put("sourceMs", c.sourceMs).put("trimStartMs", c.trimStartMs)
                     .put("trimEndMs", c.trimEndMs).put("speed", c.speed.toDouble()).put("volume", c.volume.toDouble())
                     .put("transition", c.transition.name).put("transitionMs", c.transitionMs).put("reversed", c.reversed)
+                    .put("photo", c.photo).put("motion", c.motion.name)
                     .put("adjust", c.adjust.let { a -> JSONObject().put("look", a.look.name).put("brightness", a.brightness.toDouble())
                         .put("contrast", a.contrast.toDouble()).put("saturation", a.saturation.toDouble()).put("warmth", a.warmth.toDouble())
                         .put("vignette", a.vignette.toDouble()) })
@@ -165,6 +166,7 @@ object VideoStore {
                     .put("opacity", animJson(t.opacity)).put("bend", animJson(t.bend)).put("spacing", animJson(t.spacing))
                     .put("enter", t.enter.name).put("exit", t.exit.name).put("enterMs", t.enterMs).put("exitMs", t.exitMs)
                     .put("image", t.image ?: JSONObject.NULL).put("imageAspect", t.imageAspect.toDouble())
+                    .put("blend", t.blend.name).put("sceneBlend", t.sceneBlend.toDouble())
             }))
             .put("voices", JSONArray(p.voices.map { v ->
                 JSONObject().put("id", v.id).put("path", v.path).put("startMs", v.startMs).put("durationMs", v.durationMs)
@@ -185,6 +187,7 @@ object VideoStore {
                 trimStartMs = c.getLong("trimStartMs"), trimEndMs = c.getLong("trimEndMs"), speed = c.getDouble("speed").toFloat(),
                 volume = c.getDouble("volume").toFloat(), transition = enumOr(c.optString("transition"), Transition.NONE), transitionMs = c.optLong("transitionMs", 500),
                 reversed = c.optBoolean("reversed", false),
+                photo = c.optBoolean("photo", false), motion = enumOr(c.optString("motion"), PhotoMotion.ZOOM_IN),
                 adjust = c.optJSONObject("adjust")?.let { a -> com.hinterlay.app.render.PhotoAdjust(
                     look = enumOr(a.optString("look"), com.hinterlay.app.render.Look.NORMAL),
                     brightness = a.optDouble("brightness", 0.0).toFloat(), contrast = a.optDouble("contrast", 0.0).toFloat(),
@@ -203,6 +206,7 @@ object VideoStore {
                 enter = enumOr(t.optString("enter"), TextAnim.FADE), exit = enumOr(t.optString("exit"), TextAnim.FADE),
                 enterMs = t.optLong("enterMs", 450), exitMs = t.optLong("exitMs", 350),
                 image = t.optString("image").takeIf { it.isNotEmpty() && it != "null" }, imageAspect = t.optDouble("imageAspect", 1.0).toFloat(),
+                blend = enumOr(t.optString("blend"), TextBlend.NORMAL), sceneBlend = t.optDouble("sceneBlend", 0.0).toFloat(),
             )
         } }
         val music = o.optJSONObject("music")?.let { m ->

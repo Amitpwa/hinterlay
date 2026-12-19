@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -41,6 +42,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -69,6 +75,12 @@ private val CLIP_H = 52.dp
 private val TEXT_H = 30.dp
 private val LANE_ICON_W = 44.dp
 private val RULER_H = 20.dp
+
+/**
+ * An item being moved by long-press and drag: a clip ([clipId]) or a text / picture ([textId]). [grab] is where the
+ * finger first held it (inside the item, px), [move] how far it has gone since (px).
+ */
+private data class TimelineDrag(val clipId: Long?, val textId: Long?, val grab: Offset, val move: Offset = Offset.Zero)
 
 /**
  * The timeline. The playhead stays in the middle and the tracks scroll under it, like CapCut: drag the
@@ -120,11 +132,65 @@ fun VideoTimeline(
     }
     val contentH = RULER_H + lanes.fold(0.dp) { acc, l -> acc + l.height }
 
+    // ---- Long-press and drag: clips change place; texts and pictures move in time; a picture dropped on the video
+    // lane becomes a photo clip there. Lane tops (dp, from the top of the timeline) tell where the finger is.
+    var drag by remember { mutableStateOf<TimelineDrag?>(null) }
+    val textTop = RULER_H + TEXT_H
+    val picTop = textTop + TEXT_H * textRows.size.coerceAtLeast(1)
+    val videoTop = picTop + TEXT_H * picRows.size.coerceAtLeast(1)
+    fun laneTopOf(d: TimelineDrag): Dp = when {
+        d.clipId != null -> videoTop + 4.dp
+        else -> {
+            val r = textRows.indexOfFirst { row -> row.any { it.id == d.textId } }
+            if (r >= 0) textTop + TEXT_H * r + 3.dp else picTop + TEXT_H * picRows.indexOfFirst { row -> row.any { it.id == d.textId } }.coerceAtLeast(0) + 3.dp
+        }
+    }
+    fun itemStartMs(d: TimelineDrag): Long = d.clipId?.let { id -> project.clipStarts()[project.clips.indexOfFirst { it.id == id }.coerceAtLeast(0)] }
+        ?: project.texts.firstOrNull { it.id == d.textId }?.startMs ?: 0L
+    /** Timeline time under the finger. */
+    fun fingerMs(d: TimelineDrag) = itemStartMs(d) + ((d.grab.x + d.move.x) / pxPerMs).toLong()
+    fun overVideoLane(d: TimelineDrag): Boolean {
+        val y = with(density) { (d.grab.y + d.move.y).toDp() } + laneTopOf(d)
+        return y in (videoTop - 10.dp)..(videoTop + CLIP_H + 18.dp)
+    }
+    /** Where a clip dropped at [ms] lands: the number of other clips whose middle is before it. */
+    fun clipIndexAt(ms: Long, except: Long?): Int {
+        val starts = project.clipStarts()
+        return project.clips.indices.count { i -> project.clips[i].id != except && starts[i] + project.clips[i].playedMs / 2 < ms }
+    }
+    val dropIndex: Int? = drag?.let { d ->
+        val isPicture = d.textId != null && project.texts.firstOrNull { it.id == d.textId }?.isImage == true
+        if (d.clipId != null || (isPicture && overVideoLane(d))) clipIndexAt(fingerMs(d), d.clipId) else null
+    }
+    fun endDrag() {
+        val d = drag ?: return
+        drag = null
+        when {
+            d.clipId != null -> {
+                val target = clipIndexAt(fingerMs(d), d.clipId)
+                if (target != project.clips.indexOfFirst { it.id == d.clipId }) vm.moveClipTo(d.clipId, target)
+            }
+            d.textId != null -> {
+                val t = project.texts.firstOrNull { it.id == d.textId } ?: return
+                if (t.isImage && overVideoLane(d)) vm.pictureToClip(t.id, clipIndexAt(fingerMs(d), null))
+                else vm.moveTextTo(t.id, t.startMs + (d.move.x / pxPerMs).toLong())
+            }
+        }
+    }
+    val dragCallbacks = DragCallbacks(
+        start = { clipId, textId, at -> drag = TimelineDrag(clipId, textId, at) },
+        move = { by -> drag = drag?.let { it.copy(move = it.move + by) } },
+        end = { endDrag() },
+        cancel = { drag = null },
+    )
+
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val half = maxWidth / 2
         val totalDp = (project.durationMs / msPerDp).dp
-        Box(Modifier.fillMaxWidth().horizontalScroll(scroll)) {
-            Column(Modifier.padding(horizontal = half).width(totalDp.coerceAtLeast(1.dp))) {
+        // Room after the end for the "+" tile; the half-screen padding gives the open space past the end.
+        val after = 56.dp
+        Box(Modifier.fillMaxWidth().horizontalScroll(scroll, enabled = drag == null)) {
+            Column(Modifier.padding(horizontal = half).width(totalDp.coerceAtLeast(1.dp) + after)) {
                 Ruler(project.durationMs, msPerDp)
                 // Music: the song runs under the whole video (it loops), or an empty lane to tap.
                 Box(Modifier.width(totalDp).height(TEXT_H)) {
@@ -134,17 +200,37 @@ fun VideoTimeline(
                 }
                 // Text rows, then sticker / picture rows.
                 if (textRows.isEmpty()) Box(Modifier.width(totalDp).height(TEXT_H)) { EmptyLane(totalDp, "Tap to add text", onAddText) }
-                textRows.forEach { row -> Box(Modifier.width(totalDp).height(TEXT_H)) { row.forEach { t -> TextBar(vm, t, msPerDp, selected = selection == Selection.Text(t.id)) } } }
+                textRows.forEach { row ->
+                    Box(Modifier.width(totalDp).height(TEXT_H).zIndex(if (row.any { it.id == drag?.textId }) 2f else 0f)) {
+                        row.forEach { t -> TextBar(vm, t, msPerDp, selected = selection == Selection.Text(t.id), drag = drag?.takeIf { it.textId == t.id }, callbacks = dragCallbacks) }
+                    }
+                }
                 if (picRows.isEmpty()) Box(Modifier.width(totalDp).height(TEXT_H)) { EmptyLane(totalDp, "Tap to add sticker or picture", onAddPicture) }
-                picRows.forEach { row -> Box(Modifier.width(totalDp).height(TEXT_H)) { row.forEach { t -> TextBar(vm, t, msPerDp, selected = selection == Selection.Text(t.id)) } } }
+                picRows.forEach { row ->
+                    Box(Modifier.width(totalDp).height(TEXT_H).zIndex(if (row.any { it.id == drag?.textId }) 2f else 0f)) {
+                        row.forEach { t -> TextBar(vm, t, msPerDp, selected = selection == Selection.Text(t.id), drag = drag?.takeIf { it.textId == t.id }, callbacks = dragCallbacks) }
+                    }
+                }
                 // Clips, with the transition buttons sitting on each cut.
-                Box(Modifier.width(totalDp).height(CLIP_H + 8.dp)) {
+                Box(Modifier.width(totalDp + after).height(CLIP_H + 8.dp).zIndex(if (drag?.clipId != null) 2f else 1f)) {
                     val starts = project.clipStarts()
                     project.clips.forEachIndexed { i, clip ->
                         ClipBlock(
                             vm, clip, x = (starts[i] / msPerDp).dp, w = (clip.playedMs / msPerDp).dp,
                             selected = selection == Selection.Clip(clip.id), msPerDp = msPerDp,
+                            drag = drag?.takeIf { it.clipId == clip.id }, callbacks = dragCallbacks,
                         )
+                    }
+                    // "+" after the last clip: add more videos or photos at the end.
+                    Box(
+                        Modifier.offset(x = totalDp + 6.dp, y = 4.dp).width(44.dp).height(CLIP_H).clip(RoundedCornerShape(8.dp))
+                            .border(1.dp, ink.copy(alpha = 0.5f), RoundedCornerShape(8.dp)).clickable(onClick = onAddClips),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.Add, "Add videos or photos", Modifier.size(22.dp), tint = ink) }
+                    // Where the dragged clip or picture would land.
+                    dropIndex?.let { k ->
+                        val at = if (k < starts.size) starts[k] else project.durationMs
+                        Box(Modifier.offset(x = (at / msPerDp).dp - 2.dp).width(4.dp).height(CLIP_H + 8.dp).clip(RoundedCornerShape(2.dp)).background(ink))
                     }
                     project.clips.forEachIndexed { i, clip ->
                         if (i == 0) return@forEachIndexed
@@ -242,8 +328,34 @@ private fun Ruler(durationMs: Long, msPerDp: Float) {
     }
 }
 
+/** What a timeline item calls while it is long-pressed and dragged. */
+private class DragCallbacks(
+    val start: (clipId: Long?, textId: Long?, at: Offset) -> Unit,
+    val move: (Offset) -> Unit,
+    val end: () -> Unit,
+    val cancel: () -> Unit,
+)
+
+/**
+ * Long-press, then drag; the item follows the finger while [drag] is its drag. The gesture sits outside the moving
+ * layer, so its coordinates stay put while the item moves (else the finger would never seem to move).
+ */
+private fun Modifier.longDrag(clipId: Long?, textId: Long?, drag: TimelineDrag?, cb: DragCallbacks): Modifier = this
+    .pointerInput(clipId, textId) {
+        detectDragGesturesAfterLongPress(
+            onDragStart = { at -> cb.start(clipId, textId, at) },
+            onDrag = { change, by -> change.consume(); cb.move(by) },
+            onDragEnd = { cb.end() },
+            onDragCancel = { cb.cancel() },
+        )
+    }
+    .zIndex(if (drag != null) 5f else 0f)
+    .graphicsLayer {
+        if (drag != null) { translationX = drag.move.x; translationY = drag.move.y; scaleX = 1.04f; scaleY = 1.04f; alpha = 0.85f }
+    }
+
 @Composable
-private fun ClipBlock(vm: VideoEditorViewModel, clip: VideoClip, x: Dp, w: Dp, selected: Boolean, msPerDp: Float) {
+private fun ClipBlock(vm: VideoEditorViewModel, clip: VideoClip, x: Dp, w: Dp, selected: Boolean, msPerDp: Float, drag: TimelineDrag?, callbacks: DragCallbacks) {
     val context = LocalContext.current
     val ink = MaterialTheme.colorScheme.onSurface
     val thumbs = remember(clip.uri) { mutableStateMapOf<Long, Bitmap>() }
@@ -258,7 +370,7 @@ private fun ClipBlock(vm: VideoEditorViewModel, clip: VideoClip, x: Dp, w: Dp, s
         }
     }
     Box(
-        Modifier.offset(x = x, y = 4.dp).width(w - 2.dp).height(CLIP_H).clip(RoundedCornerShape(8.dp))
+        Modifier.offset(x = x, y = 4.dp).longDrag(clip.id, null, drag, callbacks).width(w - 2.dp).height(CLIP_H).clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .border(if (selected) 2.dp else 0.dp, if (selected) ink else Color.Transparent, RoundedCornerShape(8.dp))
             .clickable { vm.select(if (selected) Selection.None else Selection.Clip(clip.id)) },
@@ -274,7 +386,7 @@ private fun ClipBlock(vm: VideoEditorViewModel, clip: VideoClip, x: Dp, w: Dp, s
             }
         }
         // Small badges: speed and "◀◀" for a clip that plays backwards.
-        val badge = listOfNotNull(if (clip.reversed) "◀◀" else null, if (clip.speed != 1f) "${clip.speed}×" else null).joinToString(" ")
+        val badge = listOfNotNull(if (clip.photo) "Photo" else null, if (clip.reversed) "◀◀" else null, if (clip.speed != 1f) "${clip.speed}×" else null).joinToString(" ")
         if (badge.isNotEmpty()) Text(badge, style = MaterialTheme.typography.labelSmall, color = Color.White,
             modifier = Modifier.align(Alignment.TopEnd).padding(end = if (selected) 20.dp else 6.dp, top = 4.dp).background(Color(0x99000000), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
         if (selected) {
@@ -283,7 +395,7 @@ private fun ClipBlock(vm: VideoEditorViewModel, clip: VideoClip, x: Dp, w: Dp, s
                 vm.updateClip(clip.id, record = false) { c -> c.copy(trimStartMs = (c.trimStartMs + (dxDp * msPerDp * c.speed).toLong()).coerceIn(0, c.trimEndMs - 300)) }
             }
             TrimHandle(Modifier.align(Alignment.CenterEnd)) { dxDp ->
-                vm.updateClip(clip.id, record = false) { c -> c.copy(trimEndMs = (c.trimEndMs + (dxDp * msPerDp * c.speed).toLong()).coerceIn(c.trimStartMs + 300, c.sourceMs)) }
+                vm.updateClip(clip.id, record = false) { c -> c.copy(trimEndMs = (c.trimEndMs + (dxDp * msPerDp * c.speed).toLong()).coerceIn(c.trimStartMs + 300, c.sourceMs)) } // a photo stretches up to a minute
             }
         }
     }
@@ -305,7 +417,7 @@ private fun TrimHandle(modifier: Modifier, onDragDp: (Float) -> Unit) {
 }
 
 @Composable
-private fun TextBar(vm: VideoEditorViewModel, t: VideoText, msPerDp: Float, selected: Boolean) {
+private fun TextBar(vm: VideoEditorViewModel, t: VideoText, msPerDp: Float, selected: Boolean, drag: TimelineDrag?, callbacks: DragCallbacks) {
     val density = LocalDensity.current
     val ink = MaterialTheme.colorScheme.onSurface
     val paper = MaterialTheme.colorScheme.surface
@@ -313,7 +425,7 @@ private fun TextBar(vm: VideoEditorViewModel, t: VideoText, msPerDp: Float, sele
         val x = (t.startMs / msPerDp).dp
         val w = ((t.endMs - t.startMs) / msPerDp).dp
         Box(
-            Modifier.offset(x = x, y = 3.dp).width(w).height(TEXT_H - 6.dp).clip(RoundedCornerShape(6.dp))
+            Modifier.offset(x = x, y = 3.dp).longDrag(null, t.id, drag, callbacks).width(w).height(TEXT_H - 6.dp).clip(RoundedCornerShape(6.dp))
                 .background(if (selected) ink else MaterialTheme.colorScheme.surfaceContainerHighest)
                 .clickable { vm.select(if (selected) Selection.None else Selection.Text(t.id)) }
                 .pointerInput(t.id, selected) {

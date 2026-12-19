@@ -38,6 +38,30 @@ enum class TextAnim(val label: String) {
     ZOOM("Zoom"), SPIN("Spin"), BLUR("Soft"), TYPEWRITER("Typewriter"), BEND("Unbend"),
 }
 
+/**
+ * How text or a picture mixes with the video under it, like a layer's blend mode in a photo app. NORMAL simply covers
+ * it; the others mix colours (Multiply darkens like ink printed on the surface, Screen lightens like a projection...).
+ */
+enum class TextBlend(val label: String, val mode: android.graphics.BlendMode) {
+    NORMAL("Normal", android.graphics.BlendMode.SRC_OVER),
+    MULTIPLY("Multiply", android.graphics.BlendMode.MULTIPLY),
+    SCREEN("Screen", android.graphics.BlendMode.SCREEN),
+    OVERLAY("Overlay", android.graphics.BlendMode.OVERLAY),
+    SOFT_LIGHT("Soft light", android.graphics.BlendMode.SOFT_LIGHT),
+    HARD_LIGHT("Hard light", android.graphics.BlendMode.HARD_LIGHT),
+    DARKEN("Darken", android.graphics.BlendMode.DARKEN),
+    LIGHTEN("Lighten", android.graphics.BlendMode.LIGHTEN),
+    COLOR_BURN("Burn", android.graphics.BlendMode.COLOR_BURN),
+    COLOR_DODGE("Dodge", android.graphics.BlendMode.COLOR_DODGE),
+    DIFFERENCE("Difference", android.graphics.BlendMode.DIFFERENCE),
+    LUMINOSITY("Luminosity", android.graphics.BlendMode.LUMINOSITY),
+}
+
+/** Slow movement over a photo clip (the "Ken Burns" look), so a still picture doesn't feel frozen in a video. */
+enum class PhotoMotion(val label: String) {
+    NONE("Still"), ZOOM_IN("Zoom in"), ZOOM_OUT("Zoom out"), PAN_LEFT("Pan left"), PAN_RIGHT("Pan right")
+}
+
 data class VideoClip(
     val id: Long,
     val uri: Uri,
@@ -55,17 +79,25 @@ data class VideoClip(
     val reversed: Boolean = false,
     /** Colour look and sliders (the photo editor's looks), applied to this clip's picture. */
     val adjust: com.hinterlay.app.render.PhotoAdjust = com.hinterlay.app.render.PhotoAdjust(),
+    /**
+     * A photo shown for a while instead of a video. Its length on the timeline is its trim (trimEndMs - trimStartMs,
+     * [sourceMs] = the longest it can be stretched to); every moment shows the same picture, at source time 0.
+     */
+    val photo: Boolean = false,
+    /** Photos only: the slow zoom or pan over the picture. */
+    val motion: PhotoMotion = PhotoMotion.ZOOM_IN,
 ) {
     /** How long the clip lasts on the timeline. */
     val playedMs: Long get() = ((trimEndMs - trimStartMs) / speed).toLong().coerceAtLeast(MIN_CLIP_MS)
 
     /** Source time (inside the file) for a time [localMs] since this clip started on the timeline. */
     fun sourceTimeMs(localMs: Long): Long =
-        if (reversed) (trimEndMs - 1 - localMs * speed).toLong().coerceIn(trimStartMs, trimEndMs - 1)
+        if (photo) 0L
+        else if (reversed) (trimEndMs - 1 - localMs * speed).toLong().coerceIn(trimStartMs, trimEndMs - 1)
         else (trimStartMs + localMs * speed).toLong().coerceIn(trimStartMs, trimEndMs)
 
     /** The source time of the clip's last shown frame (what a transition fades out of). */
-    val lastSourceMs: Long get() = if (reversed) trimStartMs else trimEndMs - 1
+    val lastSourceMs: Long get() = if (photo) 0L else if (reversed) trimStartMs else trimEndMs - 1
 }
 
 /**
@@ -96,8 +128,17 @@ data class VideoText(
     val image: String? = null,
     /** Height / width of [image]. */
     val imageAspect: Float = 1f,
+    /** How it mixes with the video under it. */
+    val blend: TextBlend = TextBlend.NORMAL,
+    /**
+     * 0..1: lays the video's own texture and light over the letters (a grey copy of the picture under them, overlaid),
+     * so the words look painted on the wall or printed on the shirt rather than stuck on top.
+     */
+    val sceneBlend: Float = 0f,
 ) {
     val isImage get() = image != null
+    /** Needs the picture under it to be drawn (blend modes and scene blend), so it can't go the GPU export way. */
+    val mixesWithVideo get() = blend != TextBlend.NORMAL || sceneBlend > 0.01f
 
     val hasKeys get() = position.keys.isNotEmpty() || scale.keys.isNotEmpty() || rotation.keys.isNotEmpty() ||
         opacity.keys.isNotEmpty() || bend.keys.isNotEmpty() || spacing.keys.isNotEmpty()
@@ -240,8 +281,29 @@ data class VideoProject(
 }
 
 const val MIN_CLIP_MS = 300L
+/** A new photo clip lasts this long; it can be stretched up to [PHOTO_MAX_MS]. */
+const val PHOTO_DEFAULT_MS = 3000L
+const val PHOTO_MAX_MS = 60_000L
 
 object VideoProbe {
+    /** A still picture (by its type, or for app files by the name's ending) rather than a video. */
+    fun isPhoto(context: Context, uri: Uri): Boolean {
+        val type = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+        if (type != null) return type.startsWith("image/")
+        val name = (uri.lastPathSegment ?: "").lowercase()
+        return listOf(".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif", ".gif", ".bmp").any { name.endsWith(it) }
+    }
+
+    /** A photo, upright (EXIF turn applied), its long side at most [maxDim]. */
+    fun photo(context: Context, uri: Uri, maxDim: Int): android.graphics.Bitmap? = runCatching {
+        val src = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
+        android.graphics.ImageDecoder.decodeBitmap(src) { d, info, _ ->
+            d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+            val s = maxDim.toFloat() / maxOf(info.size.width, info.size.height)
+            if (s < 1f) d.setTargetSize((info.size.width * s).toInt().coerceAtLeast(1), (info.size.height * s).toInt().coerceAtLeast(1))
+        }
+    }.getOrNull()
+
     /** Length of a video in ms (0 if unreadable). */
     fun duration(context: Context, uri: Uri): Long = runCatching {
         MediaMetadataRetriever().use { r ->
@@ -251,7 +313,7 @@ object VideoProbe {
     }.getOrDefault(0L)
 
     /** A small frame for the timeline strip. */
-    fun thumb(context: Context, uri: Uri, atMs: Long = 0, size: Int = 160): android.graphics.Bitmap? = runCatching {
+    fun thumb(context: Context, uri: Uri, atMs: Long = 0, size: Int = 160): android.graphics.Bitmap? = if (isPhoto(context, uri)) photo(context, uri, size) else runCatching {
         MediaMetadataRetriever().use { r ->
             r.setDataSource(context, uri)
             r.getScaledFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, size, size)

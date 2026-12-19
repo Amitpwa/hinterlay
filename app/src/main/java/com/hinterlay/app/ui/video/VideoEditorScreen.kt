@@ -63,6 +63,7 @@ import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -132,7 +133,16 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 
-private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC, REVERSE, VOICE, ADD, FILTER }
+private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, BLEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC, REVERSE, VOICE, ADD, FILTER, PHOTO }
+
+/** The photo editor's perspective starting shapes (corner offsets, see TextLayer.perspective). */
+private val PerspectiveShapes = listOf(
+    "Flat" to null,
+    "Left wall" to listOf(0f, 0.18f, 0f, 0.02f, 0f, -0.02f, 0f, -0.18f),
+    "Right wall" to listOf(0f, 0.02f, 0f, 0.18f, 0f, -0.18f, 0f, -0.02f),
+    "Floor" to listOf(0.28f, 0.1f, -0.28f, 0.1f, 0f, 0f, 0f, 0f),
+    "Ceiling" to listOf(0f, 0f, 0f, 0f, -0.28f, -0.1f, 0.28f, -0.1f),
+)
 
 /**
  * The video editor. Text behind people is the heart of it: every text sits behind the people in the
@@ -182,7 +192,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
     }
 
     val clipPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris: List<Uri> -> if (uris.isNotEmpty()) vm.addClips(uris) }
-    val pickClips = { clipPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
+    val pickClips = { clipPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
     // A new video starts by choosing its clips.
     var askedForClips by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) { if (vm.isNew && !askedForClips && project.clips.isEmpty()) { askedForClips = true; pickClips() } }
@@ -196,7 +206,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
     if (selection == Selection.None && panel !in setOf(Panel.RATIO, Panel.MUSIC, Panel.ADD, Panel.NONE)) panel = Panel.NONE
     if (selVoice != null && panel != Panel.VOICE) panel = Panel.VOICE
     if (selVoice == null && panel == Panel.VOICE) panel = Panel.NONE
-    if (selClip == null && (panel == Panel.REVERSE || panel == Panel.FILTER)) panel = Panel.NONE
+    if (selClip == null && (panel == Panel.REVERSE || panel == Panel.FILTER || panel == Panel.PHOTO)) panel = Panel.NONE
     val recording by vm.recording.collectAsState()
     // Pictures: picked from the gallery, either whole or cut out like a sticker.
     var cutOutPick by remember { mutableStateOf(true) }
@@ -416,7 +426,8 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
                     Tool("Style", Icons.Outlined.Palette, panel == Panel.STYLE) { onPanel(Panel.STYLE) }
                 }
                 Tool("Keyframes", Icons.Outlined.Timeline, panel == Panel.KEYS) { onPanel(Panel.KEYS) }
-                if (!selText.isImage) Tool("Bend", Icons.Outlined.Gesture, panel == Panel.BEND) { onPanel(Panel.BEND) }
+                Tool("Shape", Icons.Outlined.Gesture, panel == Panel.BEND || selText.style.perspective != null) { onPanel(Panel.BEND) }
+                Tool("Blend", Icons.Outlined.Layers, panel == Panel.BLEND || selText.mixesWithVideo) { onPanel(Panel.BLEND) }
                 Tool("In / out", Icons.Outlined.AutoAwesome, panel == Panel.MOTION) { onPanel(Panel.MOTION) }
                 Tool(if (selText.style.behindSubject) "Behind" else "In front", Icons.Outlined.PersonOutline, selText.style.behindSubject) {
                     vm.updateText(selText.id) { it.copy(style = it.style.copy(behindSubject = !it.style.behindSubject)) }
@@ -427,10 +438,13 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
             selClip != null -> {
                 Tool("Split", Icons.Outlined.ContentCut, false) { vm.splitAtPlayhead() }
                 Tool("Filter", Icons.Outlined.Tune, panel == Panel.FILTER || selClip.adjust != com.hinterlay.app.render.PhotoAdjust()) { onPanel(Panel.FILTER) }
-                Tool("Speed", Icons.Outlined.Speed, panel == Panel.SPEED) { onPanel(Panel.SPEED) }
-                Tool("Volume", Icons.Outlined.VolumeUp, panel == Panel.VOLUME) { onPanel(Panel.VOLUME) }
+                if (selClip.photo) Tool("Motion", Icons.Outlined.ZoomIn, panel == Panel.PHOTO) { onPanel(Panel.PHOTO) }
+                else {
+                    Tool("Speed", Icons.Outlined.Speed, panel == Panel.SPEED) { onPanel(Panel.SPEED) }
+                    Tool("Volume", Icons.Outlined.VolumeUp, panel == Panel.VOLUME) { onPanel(Panel.VOLUME) }
+                }
                 Tool("Transition", Icons.Outlined.CompareArrows, panel == Panel.TRANSITION) { onPanel(Panel.TRANSITION) }
-                Tool("Reverse", Icons.Outlined.SettingsBackupRestore, panel == Panel.REVERSE || selClip.reversed) { onPanel(Panel.REVERSE) }
+                if (!selClip.photo) Tool("Reverse", Icons.Outlined.SettingsBackupRestore, panel == Panel.REVERSE || selClip.reversed) { onPanel(Panel.REVERSE) }
                 Tool("Earlier", Icons.AutoMirrored.Filled.Undo, false) { vm.moveClip(selClip.id, -1) }
                 Tool("Later", Icons.AutoMirrored.Filled.Redo, false) { vm.moveClip(selClip.id, 1) }
                 Tool("Copy", Icons.Outlined.ContentCopy, false) { vm.duplicateSelected() }
@@ -538,13 +552,63 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                 LabeledSlider("Spacing", t.spacing.at(playhead), -0.1f..0.8f, "%.2f".format(t.spacing.at(playhead))) { vm.spacingText(t.id, it, record = false) }
             }
             Panel.BEND -> if (t != null) {
-                Text("Bend the words into an arch (right) or a smile (left). With keyframes the bend animates too.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LabeledSlider("Bend", t.bend.at(playhead), -1f..1f, "%.0f%%".format(t.bend.at(playhead) * 100)) { vm.bendText(t.id, it, record = false) }
-                TileRow {
+                Text("Perspective · lay it on a wall, the floor or the ceiling", style = MaterialTheme.typography.labelLarge)
+                ChipRow {
+                    PerspectiveShapes.forEach { (name, corners) ->
+                        Chip(t.style.perspective == corners, { vm.setPerspective(t.id, corners) }, { Text(name) })
+                    }
+                }
+                if (!t.isImage) Text("Bend the words into an arch (right) or a smile (left). With keyframes the bend animates too. Bending makes the text flat again.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!t.isImage) LabeledSlider("Bend", t.bend.at(playhead), -1f..1f, "%.0f%%".format(t.bend.at(playhead) * 100)) { vm.bendText(t.id, it, record = false) }
+                if (!t.isImage) TileRow {
                     listOf("Straight" to 0f, "Arch" to 0.7f, "Big arch" to 1f, "Smile" to -0.7f, "Big smile" to -1f).forEach { (n, v) ->
                         BendTile(n, v, kotlin.math.abs(t.bend.at(playhead) - v) < 0.02f) { vm.bendText(t.id, v, record = true) }
                     }
                 }
+            }
+            Panel.BLEND -> if (t != null) {
+                Text("Blend into the scene", style = MaterialTheme.typography.labelLarge)
+                Text("Takes the texture and light of the video under it, so it looks painted on the wall or printed on the shirt.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LabeledSlider("Scene blend", t.sceneBlend, 0f..1f, "%.0f%%".format(t.sceneBlend * 100)) { v -> vm.updateText(t.id, record = false) { it.copy(sceneBlend = v) } }
+                Text("Blend mode", style = MaterialTheme.typography.labelLarge)
+                ChipRow {
+                    com.hinterlay.app.video.TextBlend.entries.forEach { b ->
+                        Chip(t.blend == b, { vm.updateText(t.id) { it.copy(blend = b) } }, { Text(b.label) })
+                    }
+                }
+                ChipRow {
+                    // One-tap mixes that usually look right.
+                    listOf(
+                        "Painted wall" to (com.hinterlay.app.video.TextBlend.MULTIPLY to 0.7f),
+                        "Neon glow" to (com.hinterlay.app.video.TextBlend.SCREEN to 0.3f),
+                        "Print" to (com.hinterlay.app.video.TextBlend.OVERLAY to 0.5f),
+                        "Clean" to (com.hinterlay.app.video.TextBlend.NORMAL to 0f),
+                    ).forEach { (name, v) ->
+                        SecondaryButton(name, { vm.updateText(t.id) { it.copy(blend = v.first, sceneBlend = v.second) } })
+                    }
+                }
+                Text("Multiply darkens like ink, Screen lightens like light, Overlay and Soft light mix both. White text under Multiply disappears: pick a darker colour.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Panel.PHOTO -> if (c != null) {
+                Text("Movement over the photo", style = MaterialTheme.typography.labelLarge)
+                ChipRow {
+                    com.hinterlay.app.video.PhotoMotion.entries.forEach { m ->
+                        Chip(c.motion == m, {
+                            vm.updateClip(c.id) { it.copy(motion = m) }
+                            val p = vm.project.value; val i = p.clips.indexOfFirst { it.id == c.id }
+                            if (i >= 0) { val start = p.clipStarts()[i]; vm.previewRange(start, start + p.clips[i].playedMs) }
+                        }, { Text(m.label) })
+                    }
+                }
+                Text("Length", style = MaterialTheme.typography.labelLarge)
+                ChipRow {
+                    listOf(1500L, 2000L, 3000L, 5000L, 8000L, 10000L).forEach { ms ->
+                        Chip(c.playedMs == ms, { vm.updateClip(c.id) { it.copy(trimStartMs = 0, trimEndMs = (ms * it.speed).toLong()) } }, { Text("%.1f s".format(ms / 1000f).replace(".0 s", " s")) })
+                    }
+                }
+                Text("Or drag the clip's right edge on the timeline (up to a minute).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Panel.MOTION -> if (t != null) {
                 Text("Enter · tap to see it play", style = MaterialTheme.typography.labelLarge)

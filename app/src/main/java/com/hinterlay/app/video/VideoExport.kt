@@ -20,7 +20,7 @@ object AudioMix {
         var any = false
         var startMs = 0L
         for (clip in project.clips) {
-            if (clip.volume > 0.01f) {
+            if (clip.volume > 0.01f && !clip.photo) { // a photo has no sound
                 val src = Music.decode(context, clip.uri, clip.trimStartMs, clip.trimEndMs - clip.trimStartMs)
                 if (src != null && src.isNotEmpty()) {
                     any = true
@@ -121,7 +121,9 @@ object VideoExport {
         fun gpuPlan(t: Long): GpuPlan? {
             val (ci, local) = project.clipAt(t) ?: return null
             val clip = project.clips[ci]
-            if (clip.reversed || !project.fill) return null
+            if (clip.reversed || clip.photo || !project.fill) return null
+            // Blend modes mix with the picture under the text, which only the CPU way has.
+            if (project.texts.any { it.mixesWithVideo && it.layerAt(t) != null }) return null
             if (ci > 0 && clip.transition != Transition.NONE && local < clip.transitionMs) return null
             if (!readable.getOrPut(clip.uri) { FrameStream.readable(context, clip.uri) }) return null
             val src = clip.sourceTimeMs(local)
