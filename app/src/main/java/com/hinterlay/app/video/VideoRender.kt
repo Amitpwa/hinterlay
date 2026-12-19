@@ -44,8 +44,14 @@ class ClipFrames(
         if (!streamTried) { streamTried = true; stream = FrameStream.open(context, uri, maxDim, cover) }
         val s = stream ?: return slowFrameAt(sourceMs)
         val got = if (readAhead) aheadFrameAt(s, sourceMs) else s.frameAt(sourceMs)
+        if (got == null && s.broken && !readAhead) {
+            // The hardware decoder failed: open a fresh one next time (a few tries), else keep to the slow reader.
+            runCatching { s.close() }; stream = null
+            if (++reopens <= 2) streamTried = false
+        }
         return got ?: slowFrameAt(sourceMs)
     }
+    private var reopens = 0
 
     /**
      * When frames come back already cropped to [cover]: the clip's own upright size (to place a cut-out made from the

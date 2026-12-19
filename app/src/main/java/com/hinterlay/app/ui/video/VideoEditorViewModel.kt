@@ -407,7 +407,12 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     private fun renderInto(project: VideoProject, t: Long) {
         val r = ensureRenderer()
         val b = buffers[bufIndex]?.takeIf { it.width == r.width && it.height == r.height } ?: Bitmap.createBitmap(r.width, r.height, Bitmap.Config.ARGB_8888).also { buffers[bufIndex] = it }
-        r.render(project, t, Canvas(b))
+        // A preview frame that fails to draw is skipped; it must never close the app (1.9 crashed here when a
+        // decoder broke during a 1080p export).
+        try { r.render(project, t, Canvas(b)) } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("VideoPreview", "frame at $t ms failed", e); return
+        }
         _frame.value = b
         _frameVersion.value++
         bufIndex = 1 - bufIndex // draw the next frame into the other buffer while this one is on screen

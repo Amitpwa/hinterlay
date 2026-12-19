@@ -147,8 +147,11 @@ class FrameStream private constructor(
         val target = (sourceMs * 1000).coerceIn(0, max(0, durationUs - 1))
         if (lastPtsUs >= 0 && target in (lastPtsUs - tolUs)..(lastPtsUs + tolUs)) return true
         if (lastPtsUs >= 0 && outputDone && target >= lastPtsUs) return true
-        if (lastPtsUs < 0 || target < lastPtsUs - tolUs || target > lastPtsUs + SEEK_AHEAD_US) seek(target)
-        return try { decodeTo(target) || lastPtsUs >= 0 } catch (e: Exception) { Log.w(TAG, "decode failed: ${e.message}"); false }
+        if (broken) return false
+        return try {
+            if (lastPtsUs < 0 || target < lastPtsUs - tolUs || target > lastPtsUs + SEEK_AHEAD_US) seek(target)
+            decodeTo(target) || lastPtsUs >= 0
+        } catch (e: Exception) { fail(e); false }
     }
 
     /** The frame showing at [sourceMs] (nearest), or null if none could be decoded. */
@@ -156,11 +159,28 @@ class FrameStream private constructor(
         val target = (sourceMs * 1000).coerceIn(0, max(0, durationUs - 1))
         if (lastPtsUs >= 0 && target in (lastPtsUs - tolUs)..(lastPtsUs + tolUs)) return bmp
         if (lastPtsUs >= 0 && outputDone && target >= lastPtsUs) return bmp // past the last frame
-        if (lastPtsUs < 0 || target < lastPtsUs - tolUs || target > lastPtsUs + SEEK_AHEAD_US) seek(target)
+        if (broken) return null
         egl?.makeCurrent()
-        try { return if (decodeTo(target)) bmp else bmp.takeIf { lastPtsUs >= 0 } }
-        catch (e: Exception) { Log.w(TAG, "decode failed: ${e.message}"); return null }
+        try {
+            // seek() flushes the decoder, which throws once the decoder is in an error state (for example when the
+            // phone takes codecs back for a 1080p export), so it stays inside the try.
+            if (lastPtsUs < 0 || target < lastPtsUs - tolUs || target > lastPtsUs + SEEK_AHEAD_US) seek(target)
+            return if (decodeTo(target)) bmp else bmp.takeIf { lastPtsUs >= 0 }
+        }
+        catch (e: Exception) { fail(e); return null }
         finally { egl?.release() }
+    }
+
+    /**
+     * True after the decoder failed (MediaCodec.CodecException and friends): every later read returns nothing, so the
+     * owner can close this stream and read the clip another way.
+     */
+    @Volatile var broken = false
+        private set
+
+    private fun fail(e: Exception) {
+        Log.w(TAG, "decode failed (${e.javaClass.simpleName}): ${e.message}")
+        if (e is IllegalStateException) broken = true // CodecException is one: the decoder won't recover
     }
 
     private fun seek(targetUs: Long) {
