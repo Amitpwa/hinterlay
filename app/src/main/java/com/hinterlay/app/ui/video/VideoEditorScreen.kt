@@ -1,5 +1,11 @@
 package com.hinterlay.app.ui.video
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Link
@@ -207,6 +213,9 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
     val busy by vm.busy.collectAsState()
     var panel by remember { mutableStateOf(Panel.NONE) }
     var holdClip by remember { mutableStateOf<Long?>(null) }
+    var showCover by remember { mutableStateOf(false) }
+    var fullScreen by remember { mutableStateOf(false) }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let { vm.setCoverImage(it); showCover = false } }
     var msPerDp by remember { mutableFloatStateOf(16f) }
     // Timeline height, set by dragging the handle above it (kept for next time); at most ~55% of the screen.
     val sizePrefs = remember { context.getSharedPreferences("video_editor", android.content.Context.MODE_PRIVATE) }
@@ -264,6 +273,10 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
         onRecord = { showVoiceChoice = false; startRecording() },
         onSpeech = { showVoiceChoice = false; showSpeech = true },
     )
+    if (showCover) CoverSheet(vm, project, playhead, onPickPhoto = {
+        coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }, onDismiss = { showCover = false })
+    if (fullScreen) FullScreenPreview(vm, project, onClose = { fullScreen = false })
     holdClip?.let { id ->
         val c = project.clips.firstOrNull { it.id == id }
         if (c == null) holdClip = null else ClipSoundSheet(vm, c, onDismiss = { holdClip = null })
@@ -328,7 +341,8 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                 IconButton(onClick = { vm.seek(project.durationMs - 1) }) { Icon(Icons.Outlined.SkipNext, "To end") }
                 Spacer(Modifier.weight(1f))
                 if (selText != null) KeyframeButton(vm, selText, playhead) else Spacer(Modifier.width(48.dp))
-                Spacer(Modifier.width(96.dp)) // (pinch the timeline to zoom it)
+                Spacer(Modifier.width(48.dp)) // (pinch the timeline to zoom it)
+                IconButton(onClick = { fullScreen = true }) { Icon(Icons.Outlined.Fullscreen, "Full screen") }
             }
             // Drag this handle up to give the timeline more room (the preview gets smaller), down for a bigger preview.
             if (!typing) ResizeHandle { dy -> timelineH = (timelineH - dy).coerceIn(140.dp, maxTimeline) }
@@ -349,6 +363,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                     onAddVoice = recordVoice,
                     onZoom = { z -> msPerDp = (msPerDp / z).coerceIn(3f, 80f) },
                     onClipHold = { c -> holdClip = c.id },
+                    onCover = { showCover = true },
                 )
             }
             // ---- Panel + toolbar ----
@@ -524,6 +539,59 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
         }
     }
     @Suppress("UNUSED_EXPRESSION") selection
+}
+
+/** The cover: a moment of the video or a photo from the phone; it becomes the first frame of the export. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CoverSheet(vm: VideoEditorViewModel, project: VideoProject, playhead: Long, onPickPhoto: () -> Unit, onDismiss: () -> Unit) {
+    val pic by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, project.coverMs, project.coverImage) { value = vm.coverThumb() }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Cover", style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(72.dp).height(112.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                    pic?.let { Image(it.asImageBitmap(), "Cover", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                        ?: Icon(Icons.Outlined.Image, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(
+                    when {
+                        project.coverImage != null -> "A photo from your phone."
+                        project.coverMs != null -> "The frame at ${fmtTime(project.coverMs)}."
+                        else -> "No cover yet."
+                    } + " The cover is the first frame of the video, so galleries and apps show it.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 14.dp),
+                )
+            }
+            PrimaryButton(text = "Use the frame at ${fmtTime(playhead)}", icon = Icons.Outlined.Movie, onClick = { vm.setCoverAt(playhead); onDismiss() }, modifier = Modifier.fillMaxWidth())
+            Text("Move the timeline to the moment you like first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SecondaryButton(text = "Pick a photo", icon = Icons.Outlined.Image, onClick = onPickPhoto, modifier = Modifier.fillMaxWidth())
+            if (project.hasCover) SubtleButton(text = "Remove cover", onClick = { vm.clearCover(); onDismiss() })
+        }
+    }
+}
+
+/** The preview filling the screen: tap to play or pause; the system back or the cross closes it. */
+@Composable
+private fun FullScreenPreview(vm: VideoEditorViewModel, project: VideoProject, onClose: () -> Unit) {
+    val frame by vm.frame.collectAsState()
+    @Suppress("UNUSED_VARIABLE") val v by vm.frameVersion.collectAsState()
+    val playing by vm.playing.collectAsState()
+    val playhead by vm.playhead.collectAsState()
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { vm.togglePlay() }) {
+            frame?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)) {
+                Icon(Icons.Outlined.FullscreenExit, "Close full screen", tint = Color.White)
+            }
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f))
+                .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, null, tint = Color.White)
+                Text("  ${fmtTime(playhead)} / ${fmtTime(project.durationMs)}", style = MaterialTheme.typography.labelLarge, color = Color.White)
+            }
+        }
+    }
 }
 
 /** Long-press menu of a clip: take its sound off into the voice lane, put it back, or mute it. */

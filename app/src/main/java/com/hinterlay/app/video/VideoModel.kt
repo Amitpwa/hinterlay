@@ -266,7 +266,14 @@ data class VideoProject(
     val voices: List<VoiceOver> = emptyList(),
     /** Music gets quieter while a voice-over speaks. */
     val duckMusic: Boolean = true,
+    /**
+     * The cover: the first frame of the exported video shows it, so galleries and apps use it as the thumbnail.
+     * Either a moment of the video ([coverMs]) or a picture from the phone ([coverImage], a JPEG in app storage).
+     */
+    val coverMs: Long? = null,
+    val coverImage: String? = null,
 ) {
+    val hasCover: Boolean get() = coverMs != null || coverImage != null
     val durationMs: Long get() = clips.sumOf { it.playedMs }
 
     /** Where each clip starts on the timeline. */

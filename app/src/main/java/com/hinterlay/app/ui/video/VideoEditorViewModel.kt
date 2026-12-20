@@ -400,6 +400,49 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
      * Text to speech: the made WAV becomes a voice-over at the playhead (no noise clean-up or boost: it is already
      * clean), and with [asText] the words show as a text for as long as they are spoken.
      */
+    // ---- Cover: frame 0 of the export shows it.
+    fun setCoverAt(ms: Long) = edit { it.copy(coverMs = ms.coerceIn(0, (it.durationMs - 1).coerceAtLeast(0)), coverImage = null) }
+    fun clearCover() = edit { it.copy(coverMs = null, coverImage = null) }
+
+    /** Copies a picture from the phone (at most 2160 px) into app storage and makes it the cover. */
+    fun setCoverImage(uri: android.net.Uri) = viewModelScope.launch {
+        val f = withContext(Dispatchers.IO) {
+            runCatching {
+                val src = com.hinterlay.app.render.ImageLoader.decode(ctx, uri)
+                val sc = minOf(1f, 2160f / maxOf(src.width, src.height))
+                val b = if (sc < 1f) android.graphics.Bitmap.createScaledBitmap(src, (src.width * sc).toInt(), (src.height * sc).toInt(), true) else src
+                java.io.File(ctx.filesDir, "video/media").apply { mkdirs() }.let { java.io.File(it, "cover_${newId()}.jpg") }.also { out ->
+                    out.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+                }
+            }.getOrNull()
+        } ?: return@launch
+        edit { it.copy(coverImage = f.path, coverMs = null) }
+    }
+
+    /** A small picture of the cover for the timeline tile and the cover sheet (null = none set). */
+    suspend fun coverThumb(): android.graphics.Bitmap? = withContext(Dispatchers.IO) {
+        val p = _project.value
+        p.coverImage?.let { path ->
+            return@withContext runCatching { android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }) }.getOrNull()
+        }
+        val ms = p.coverMs ?: return@withContext null
+        val (ci, local) = p.clipAt(ms) ?: return@withContext null
+        val c = p.clips[ci]
+        VideoProbe.thumb(ctx, c.uri, c.sourceTimeMs(local), 240)
+    }
+
+    /** Words into lines of at most [width] characters (a longer single word gets its own line). */
+    private fun wrapWords(text: String, width: Int): List<String> {
+        val out = ArrayList<String>(); val line = StringBuilder()
+        for (w in text.trim().split(Regex("\\s+"))) {
+            if (line.isNotEmpty() && line.length + 1 + w.length > width) { out.add(line.toString()); line.clear() }
+            if (line.isNotEmpty()) line.append(' ')
+            line.append(w)
+        }
+        if (line.isNotEmpty()) out.add(line.toString())
+        return out
+    }
+
     fun addSpeech(file: java.io.File, ms: Long, words: String, asText: Boolean) {
         val p = _project.value
         val start = _playhead.value.coerceAtMost((p.durationMs - 300).coerceAtLeast(0))
@@ -407,7 +450,10 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         val v = VoiceOver(newId(), file.path, start, len, noise = com.hinterlay.app.video.NoiseReduction.OFF, boost = false)
         val t = if (asText) {
             val id = newId()
-            VideoText(id, TextLayer(id = id, text = words.take(120), sizeRel = 0.07f, y = 0.82f, behindSubject = false), start, start + len)
+            // Caption-style: wrapped into short lines so it stays inside the frame; smaller when it runs long.
+            val lines = wrapWords(words.take(140), 22)
+            val size = when (lines.size) { 1 -> 0.07f; 2 -> 0.06f; 3 -> 0.052f; else -> 0.045f }
+            VideoText(id, TextLayer(id = id, text = lines.joinToString("\n"), sizeRel = size, y = 0.8f, behindSubject = false), start, start + len)
         } else null
         edit { it.copy(voices = it.voices + v, texts = if (t != null) it.texts + t else it.texts) }
         _selection.value = Selection.Voice(v.id)

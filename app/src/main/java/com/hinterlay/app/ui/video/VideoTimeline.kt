@@ -108,6 +108,8 @@ fun VideoTimeline(
     onAddPicture: () -> Unit = {},
     onAddClips: () -> Unit = {},
     onAddVoice: () -> Unit = {},
+    /** The "Cover" tile after the end of the video (hidden while something is selected). */
+    onCover: () -> Unit = {},
     /** Long-press on a clip without moving it: the clip's sound menu (detach, mute, reattach). */
     onClipHold: (VideoClip) -> Unit = {},
     /** Two-finger pinch: the factor the fingers spread by since the last event (>1 = zoom in). */
@@ -228,7 +230,7 @@ fun VideoTimeline(
         val half = maxWidth / 2
         val totalDp = (project.durationMs / msPerDp).dp
         // Room after the end for the "+" tile; the half-screen padding gives the open space past the end.
-        val after = 56.dp
+        val after = 56.dp + COVER_W + 12.dp
         Box(Modifier.fillMaxWidth().horizontalScroll(scroll, enabled = drag == null)) {
             Column(Modifier.padding(horizontal = half).width(totalDp.coerceAtLeast(1.dp) + after)) {
                 Ruler(project.durationMs, msPerDp)
@@ -267,6 +269,8 @@ fun VideoTimeline(
                             .border(1.dp, ink.copy(alpha = 0.5f), RoundedCornerShape(8.dp)).clickable(onClick = onAddClips),
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Filled.Add, "Add videos or photos", Modifier.size(22.dp), tint = ink) }
+                    // Past the end, where the timeline runs out: the cover. Only while nothing is being edited.
+                    if (selection == Selection.None) CoverTile(vm, project, Modifier.offset(x = totalDp + 56.dp, y = 4.dp), onCover)
                     // Where the dragged clip or picture would land.
                     dropIndex?.let { k ->
                         val at = if (k < starts.size) starts[k] else project.durationMs
@@ -590,6 +594,24 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWave(wave: Floa
 }
 
 private const val LIVE_ID = -1L
+private val COVER_W = 64.dp
+
+/** The cover's picture (or a "Cover" label), tap to change it. */
+@Composable
+private fun CoverTile(vm: VideoEditorViewModel, project: VideoProject, modifier: Modifier, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val pic by androidx.compose.runtime.produceState<Bitmap?>(null, project.coverMs, project.coverImage) { value = vm.coverThumb() }
+    Box(
+        modifier.width(COVER_W).height(CLIP_H).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.5.dp, ink, RoundedCornerShape(8.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        pic?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        Text(if (project.hasCover) "Cover" else "Set\ncover", style = MaterialTheme.typography.labelSmall, color = if (pic != null) Color.White else ink,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = if (pic != null) Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x99000000)).padding(vertical = 2.dp) else Modifier)
+    }
+}
 
 /** Greedy rows for (id, start, end) spans: each goes in the first row where it overlaps nothing. */
 private fun packSpans(spans: List<Triple<Long, Long, Long>>): List<List<Long>> {

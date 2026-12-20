@@ -388,6 +388,21 @@ object VideoExport {
         // this thread puts the text on, then encodes, in order.
         // The frames are made on the GPU wherever it can (the picture never leaves it); the rest, or everything if the
         // GPU path fails on this phone, the CPU way below.
+        // The cover is frame 0: a moment of the video (made like any frame) or a picture from the phone (drawn
+        // filling the frame), so galleries and apps show it as the thumbnail. The rest of the video is unchanged.
+        val coverMs = project.coverMs?.coerceIn(0, (frames - 1).coerceAtLeast(0) * 1000L / fps) // at most the last frame's moment
+        val coverPic: Bitmap? = if (coverMs == null) project.coverImage?.let { path ->
+            runCatching { android.graphics.BitmapFactory.decodeFile(path) }.getOrNull()?.let { src ->
+                Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
+                    val sc = maxOf(w.toFloat() / src.width, h.toFloat() / src.height)
+                    val dw = src.width * sc; val dh = src.height * sc
+                    Canvas(b).drawBitmap(src, null, android.graphics.RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2),
+                        android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                    src.recycle()
+                }
+            }
+        } else null
+        fun tAt(j: Int): Long = if (j == 0 && coverMs != null) coverMs else j * 1000L / fps
         val readable = HashMap<android.net.Uri, Boolean>()
         fun gpuPlan(t: Long): GpuPlan? {
             val (ci, local) = project.clipAt(t) ?: return null
@@ -431,10 +446,14 @@ object VideoExport {
                             if (stopped.get()) return@Thread
                             val slot = slots[j % slots.size]
                             val tr = android.os.SystemClock.elapsedRealtime()
-                            val gp = if (useGpu) gpuPlan(j * 1000L / fps) else null
+                            if (j == 0 && coverPic != null) {
+                                Canvas(slot).drawBitmap(coverPic, 0f, 0f, null)
+                                planned[j].complete(null); ready[j].complete(null); continue
+                            }
+                            val gp = if (useGpu) gpuPlan(tAt(j)) else null
                             planned[j].complete(gp)
                             if (gp != null) { ready[j].complete(null); readMs.addAndGet(android.os.SystemClock.elapsedRealtime() - tr); continue }
-                            val need = renderer.picture(project, j * 1000L / fps, slot)
+                            val need = renderer.picture(project, tAt(j), slot)
                             readMs.addAndGet(android.os.SystemClock.elapsedRealtime() - tr)
                             // Reuse the cut-out the editor already stored for this moment (not mid-transition, where
                             // the picture mixes two clips); only frames without one are worked out here.
@@ -481,7 +500,8 @@ object VideoExport {
                                 ?: Bitmap.createBitmap(cut.w, cut.h, Bitmap.Config.ALPHA_8).also { maskBmp?.recycle(); maskBmp = it }
                             m.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(cut.bytes)); m
                         }
-                        renderer.finish(project, i * 1000L / fps, slots[i % slots.size], mask, canvas, a?.rect)
+                        if (i == 0 && coverPic != null) canvas.drawBitmap(slots[0], 0f, 0f, null)
+                        else renderer.finish(project, tAt(i), slots[i % slots.size], mask, canvas, a?.rect)
                         mark?.let { canvas.drawBitmap(it, 0f, 0f, null) }
                         drawMs += android.os.SystemClock.elapsedRealtime() - td
                         cuts.remove(i - 1)
@@ -516,6 +536,7 @@ object VideoExport {
         }
         val took = android.os.SystemClock.elapsedRealtime() - t0
         android.util.Log.d("VideoExport", "$frames frames ${w}x$h in $took ms (${took / frames.coerceAtLeast(1)} ms/frame; $gpuFrames on the GPU; reading ${readMs.get()} ms, waiting $waited ms, drawing $drawMs ms, $workers cut-out workers, ${reused.get()} cut-outs reused, ${segmented.get()} made)")
+        coverPic?.recycle()
         if (!ok) return null
         val saved = Exporter.saveVideoToGallery(context, out)
         onProgress(1f)

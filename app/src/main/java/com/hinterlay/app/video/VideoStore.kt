@@ -90,7 +90,9 @@ object VideoStore {
         MediaMetadataRetriever().let { r ->
             try {
                 r.setDataSource(video.path)
-                r.getScaledFrameAtTime(min(1_000_000L, p.durationMs * 500L), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 360, 640)
+                // With a cover, the first frame is the cover; else a moment a little in.
+                (if (p.hasCover) r.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 360, 640)
+                else r.getScaledFrameAtTime(min(1_000_000L, p.durationMs * 500L), MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 360, 640))
                     ?.let { b -> File(dir, "thumb.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 82, it) }; b.recycle() }
             } finally { runCatching { r.release() } }
         }
@@ -175,6 +177,7 @@ object VideoStore {
                     .put("fromClip", v.fromClip ?: JSONObject.NULL).put("pristine", v.pristine)
             }))
             .put("duckMusic", p.duckMusic)
+            .put("coverMs", p.coverMs ?: JSONObject.NULL).put("coverImage", p.coverImage ?: JSONObject.NULL)
         p.music?.let { m -> o.put("music", JSONObject().put("uri", m.uri?.toString() ?: JSONObject.NULL).put("builtIn", m.builtIn?.name ?: JSONObject.NULL).put("name", m.name).put("volume", m.volume.toDouble())) }
         return o
     }
@@ -226,7 +229,9 @@ object VideoStore {
                 v.optLong("offsetMs", 0), v.optString("source").takeIf { it.isNotEmpty() && it != "null" }?.let { android.net.Uri.parse(it) },
                 v.optDouble("speed", 1.0).toFloat(), if (v.isNull("fromClip") || !v.has("fromClip")) null else v.getLong("fromClip"), v.optBoolean("pristine", false))
         } }.orEmpty().filter { it.source != null || File(it.path).exists() }
-        VideoProject(clips, texts, enumOr(o.optString("ratio"), VideoRatio.Story), music, o.optBoolean("fill", true), voices, o.optBoolean("duckMusic", true))
+        VideoProject(clips, texts, enumOr(o.optString("ratio"), VideoRatio.Story), music, o.optBoolean("fill", true), voices, o.optBoolean("duckMusic", true),
+            coverMs = if (o.has("coverMs") && !o.isNull("coverMs")) o.getLong("coverMs") else null,
+            coverImage = o.optString("coverImage").takeIf { it.isNotEmpty() && it != "null" && File(it).exists() })
     }.getOrNull()
 
     private fun animJson(a: Animated) = JSONObject().put("base", a.base.toDouble())
