@@ -1,5 +1,7 @@
 package com.hinterlay.app.ui.video
 
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -215,6 +217,17 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
     val busy by vm.busy.collectAsState()
     var panel by remember { mutableStateOf(Panel.NONE) }
     var holdClip by remember { mutableStateOf<Long?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val srtPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            val n = vm.importSubtitles(uri)
+            android.widget.Toast.makeText(context, when {
+                n == null -> "Couldn't read that file"
+                n == 0 -> "No subtitles found in that file (it should be an .srt)"
+                else -> "Added $n caption${if (n == 1) "" else "s"}"
+            }, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     var showCover by remember { mutableStateOf(false) }
     var fullScreen by remember { mutableStateOf(false) }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let { vm.setCoverImage(it); showCover = false } }
@@ -379,7 +392,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                 }
             }
             if (recording) RecordingBar(vm)
-            else if (!typing) Toolbar(selection, selText, selClip, selVoice, panel, onPanel = { panel = if (panel == it) Panel.NONE else it }, vm = vm, onAddClips = pickClips, onRecord = recordVoice)
+            else if (!typing) Toolbar(selection, selText, selClip, selVoice, panel, onPanel = { panel = if (panel == it) Panel.NONE else it }, vm = vm, onAddClips = pickClips, onRecord = recordVoice, onSubtitles = { srtPicker.launch(arrayOf("application/x-subrip", "text/plain", "application/octet-stream", "*/*")) })
         }
     }
 
@@ -554,7 +567,7 @@ private fun KeyframeButton(vm: VideoEditorViewModel, t: VideoText, playhead: Lon
 }
 
 @Composable
-private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoClip?, selVoice: VoiceOver?, panel: Panel, onPanel: (Panel) -> Unit, vm: VideoEditorViewModel, onAddClips: () -> Unit, onRecord: () -> Unit) {
+private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoClip?, selVoice: VoiceOver?, panel: Panel, onPanel: (Panel) -> Unit, vm: VideoEditorViewModel, onAddClips: () -> Unit, onRecord: () -> Unit, onSubtitles: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         when {
             selText != null -> {
@@ -596,6 +609,7 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
             }
             else -> {
                 Tool("Text", Icons.Outlined.TextFields, false) { vm.addText() }
+                Tool("Captions", Icons.Outlined.ClosedCaption, false) { onSubtitles() }
                 Tool("Picture", Icons.Outlined.AddPhotoAlternate, panel == Panel.ADD) { onPanel(Panel.ADD) }
                 Tool("Voice", Icons.Outlined.Mic, false) { onRecord() }
                 Tool("Clips", Icons.Outlined.VideoLibrary, false) { onAddClips() }

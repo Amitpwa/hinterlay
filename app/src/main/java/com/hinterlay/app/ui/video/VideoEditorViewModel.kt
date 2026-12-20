@@ -455,6 +455,29 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         return out
     }
 
+    /**
+     * Subtitles from an .srt file: each cue becomes a caption (in front of the subject, near the bottom, wrapped)
+     * for its time. Cues past the end of the video are left out; ones running past it are cut. Returns how many
+     * were added (0 = none readable), or null when the file couldn't be read.
+     */
+    suspend fun importSubtitles(uri: android.net.Uri): Int? {
+        val raw = withContext(Dispatchers.IO) {
+            runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+        } ?: return null
+        if (raw.size > 2_000_000) return null
+        val cues = com.hinterlay.app.video.Srt.parse(String(raw, Charsets.UTF_8))
+        val dur = _project.value.durationMs
+        val texts = cues.filter { it.startMs < dur - 100 }.map { c ->
+            val id = newId()
+            val lines = wrapWords(c.text.take(160), 26)
+            val size = when (lines.size) { 1 -> 0.06f; 2 -> 0.052f; else -> 0.045f }
+            VideoText(id, TextLayer(id = id, text = lines.joinToString("\n"), sizeRel = size, y = 0.85f, behindSubject = false),
+                c.startMs, minOf(c.endMs, dur))
+        }
+        if (texts.isNotEmpty()) edit { it.copy(texts = it.texts + texts) }
+        return texts.size
+    }
+
     fun addSpeech(file: java.io.File, ms: Long, words: String, asText: Boolean) {
         val p = _project.value
         val start = _playhead.value.coerceAtMost((p.durationMs - 300).coerceAtLeast(0))
