@@ -1,5 +1,9 @@
 package com.hinterlay.app.ui.video
 
+import androidx.compose.runtime.mutableIntStateOf
+import kotlin.math.roundToInt
+import com.hinterlay.app.video.VideoRenderer
+import com.hinterlay.app.video.VideoProject
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -331,7 +335,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
         showStickers = false; panel = Panel.NONE
         vm.addPicture(null, f, cutOut = false, label = "Sticker")
     }
-    if (showExportSheet) ExportSheet(onDismiss = { showExportSheet = false }) { quality ->
+    if (showExportSheet) ExportSheet(project, onDismiss = { showExportSheet = false }) { quality ->
         showExportSheet = false
         val activity = context.findActivity()
         // Same revenue rule as photos: a full-screen ad at export (capped), the render runs right after.
@@ -823,22 +827,90 @@ internal fun StickerSheet(onDismiss: () -> Unit, onPick: (java.io.File) -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExportSheet(onDismiss: () -> Unit, onExport: (VideoExport.Quality) -> Unit) {
-    var q by remember { mutableStateOf(VideoExport.Quality.FULL_HD) }
+private fun ExportSheet(project: VideoProject, onDismiss: () -> Unit, onExport: (VideoExport.Settings) -> Unit) {
+    val context = LocalContext.current
+    // Manual choices are remembered for the next export.
+    val prefs = remember { context.getSharedPreferences("video_export", android.content.Context.MODE_PRIVATE) }
+    var manual by remember { mutableStateOf(prefs.getBoolean("manual", false)) }
+    var side by remember { mutableIntStateOf(prefs.getInt("side", 1080)) }
+    var fps by remember { mutableIntStateOf(prefs.getInt("fps", VideoExport.FPS)) }
+    var mbps by remember { mutableFloatStateOf(prefs.getFloat("mbps", 0f)) } // 0 = picked from size and rate
+    var audioOnly by remember { mutableStateOf(false) }
+    // What this phone's encoder can make, for this video's shape.
+    val sizeOk = remember(project.ratio) {
+        VideoExport.SIZES.associate { (s, _) -> s to VideoRenderer.sizeFor(project.ratio, s).let { (w, h) -> VideoExport.encoderTakes(w, h, 30) } }
+    }
+    val rateOk = remember(project.ratio, side) {
+        VideoExport.RATES.associateWith { r -> VideoRenderer.sizeFor(project.ratio, side).let { (w, h) -> VideoExport.encoderTakes(w, h, r) } }
+    }
+    LaunchedEffect(sizeOk, rateOk) {
+        if (sizeOk[side] != true) side = 1080
+        if (rateOk[fps] != true) fps = VideoExport.FPS
+    }
+    val (w, h) = VideoRenderer.sizeFor(project.ratio, if (manual) side else 1080)
+    val auto = VideoExport.autoBitrate(w, h, if (manual) fps else VideoExport.FPS)
+    val settings = when {
+        audioOnly -> VideoExport.Settings(audioOnly = true)
+        manual -> VideoExport.Settings(side, fps, if (mbps > 0f) (mbps * 1_000_000).toInt() else null)
+        else -> VideoExport.Settings()
+    }
+    val sizeName = VideoExport.SIZES.firstOrNull { it.first == settings.shortSide }?.second ?: "${settings.shortSide}p"
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text("Export video", style = MaterialTheme.typography.titleLarge)
-            ChipRow { VideoExport.Quality.entries.forEach { e -> Chip(q == e, { q = e }, { Text(e.label) }, leadingIcon = chipIcon(if (e == VideoExport.Quality.HD) Icons.Outlined.Hd else Icons.Outlined.HighQuality)) } }
-            Text("Text behind the subject is worked out for every frame, so longer videos take a little while. A short full-screen ad plays first.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val (mark, setMark) = com.hinterlay.app.ui.components.rememberMarkToggle()
             com.hinterlay.app.ui.components.SwitchRow(
-                title = "Made with Hinterlay mark",
-                subtitle = "A small corner mark that helps friends find the app",
-                checked = mark,
-                onCheckedChange = setMark,
+                title = "Export sound only",
+                subtitle = "Saves the video's sound as an .m4a in Music",
+                checked = audioOnly, onCheckedChange = { audioOnly = it },
             )
-            PrimaryButton("Export", { onExport(q) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Share)
+            if (!audioOnly) {
+                ChipRow {
+                    Chip(!manual, { manual = false; prefs.edit().putBoolean("manual", false).apply() }, { Text("Auto") }, leadingIcon = chipIcon(Icons.Outlined.AutoAwesome))
+                    Chip(manual, { manual = true; prefs.edit().putBoolean("manual", true).apply() }, { Text("Manual") }, leadingIcon = chipIcon(Icons.Outlined.Tune))
+                }
+                if (!manual) Text("$sizeName · ${settings.fps} fps · best quality for its size", style = MaterialTheme.typography.bodyMedium)
+                else {
+                    Text("Resolution", style = MaterialTheme.typography.labelLarge)
+                    ChipRow {
+                        VideoExport.SIZES.forEach { (s, name) ->
+                            Chip(side == s, { side = s; prefs.edit().putInt("side", s).apply() }, { Text(name) }, enabled = sizeOk[s] == true,
+                                leadingIcon = chipIcon(if (s <= 720) Icons.Outlined.Hd else Icons.Outlined.HighQuality))
+                        }
+                    }
+                    Text("Frame rate", style = MaterialTheme.typography.labelLarge)
+                    ChipRow {
+                        VideoExport.RATES.forEach { r ->
+                            Chip(fps == r, { fps = r; prefs.edit().putInt("fps", r).apply() }, { Text("$r fps") }, enabled = rateOk[r] == true,
+                                leadingIcon = chipIcon(Icons.Outlined.Speed))
+                        }
+                    }
+                    LabeledSlider(
+                        "Quality", if (mbps > 0f) mbps else auto / 1_000_000f, 1f..100f,
+                        if (mbps > 0f) "%.1f Mbps".format(mbps) else "Auto · %.1f Mbps".format(auto / 1_000_000f),
+                        icon = Icons.Outlined.HighQuality,
+                    ) { mbps = (it * 2).roundToInt() / 2f; prefs.edit().putFloat("mbps", mbps).apply() }
+                    if (mbps > 0f) SubtleButton("Back to auto quality", { mbps = 0f; prefs.edit().putFloat("mbps", 0f).apply() })
+                    if (side > 1080 || fps > 30) Text("Bigger sizes and higher frame rates take longer to make.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            val bytes = VideoExport.estimateBytes(project, settings)
+            Text("Estimated file size: ${android.text.format.Formatter.formatShortFileSize(context, bytes)}", style = MaterialTheme.typography.labelLarge)
+            if (!audioOnly) {
+                Text("Text behind the subject is worked out for every frame, so longer videos take a little while. A short full-screen ad plays first.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val (mark, setMark) = com.hinterlay.app.ui.components.rememberMarkToggle()
+                com.hinterlay.app.ui.components.SwitchRow(
+                    title = "Made with Hinterlay mark",
+                    subtitle = "A small corner mark that helps friends find the app",
+                    checked = mark,
+                    onCheckedChange = setMark,
+                )
+            }
+            PrimaryButton(if (audioOnly) "Export sound" else "Export", { onExport(settings) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Share)
         }
     }
 }
@@ -867,11 +939,18 @@ private fun ExportDialog(state: ExportUi, onDismiss: () -> Unit) {
         is ExportUi.Done -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text("Ready to share") },
-            text = { Text(if (state.saved) "Saved to Movies/Hinterlay" else "Couldn't save to the gallery, but you can still share it.") },
+            text = { Text(when {
+                !state.saved -> "Couldn't save to your phone, but you can still share it."
+                state.audio -> "Sound saved to Music/Hinterlay"
+                else -> "Saved to Movies/Hinterlay"
+            }) },
             confirmButton = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton("Share to Story", { context.safeStart(Exporter.storyIntent(context, state.file, video = true)) }, Modifier.fillMaxWidth())
-                    SecondaryButton("Share", { context.safeStart(Exporter.shareVideoIntent(context, state.file)) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Share)
+                    if (state.audio) PrimaryButton("Share", { context.safeStart(Exporter.shareAudioIntent(context, state.file)) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Share)
+                    else {
+                        PrimaryButton("Share to Story", { context.safeStart(Exporter.storyIntent(context, state.file, video = true)) }, Modifier.fillMaxWidth())
+                        SecondaryButton("Share", { context.safeStart(Exporter.shareVideoIntent(context, state.file)) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Share)
+                    }
                     SubtleButton("Done", {
                         onDismiss()
                         if (com.hinterlay.app.data.RatePrompt.onExported(context)) { com.hinterlay.app.data.RatePrompt.markShown(); showRate = true }

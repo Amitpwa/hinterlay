@@ -134,9 +134,10 @@ object VideoEncoder {
         draw: (index: Int, canvas: Canvas) -> Unit, onProgress: (Float) -> Unit,
         audio: java.util.concurrent.Future<AacTrack?>? = null,
         gpu: GpuFrames? = null,
+        bitrate: Int? = null,
     ): Boolean {
         // Fast path: frames go to the encoder through the GPU (no colour conversion on the CPU).
-        encodeViaSurface(out, width, height, fps, frameCount, draw, onProgress, audio, gpu)?.let { return it }
+        encodeViaSurface(out, width, height, fps, frameCount, draw, onProgress, audio, gpu, bitrate)?.let { return it }
         if (gpu != null) throw GpuFailed("no encoder input surface")
         val w = width and 1.inv() // encoders need even sizes
         val h = height and 1.inv()
@@ -146,7 +147,7 @@ object VideoEncoder {
         return try {
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-                setInteger(MediaFormat.KEY_BIT_RATE, (w.toLong() * h * fps * 0.14).toInt().coerceIn(2_000_000, 18_000_000))
+                setInteger(MediaFormat.KEY_BIT_RATE, bitrate ?: (w.toLong() * h * fps * 0.14).toInt().coerceIn(2_000_000, 18_000_000))
                 setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
@@ -228,7 +229,7 @@ object VideoEncoder {
     private fun encodeViaSurface(
         out: File, width: Int, height: Int, fps: Int, frameCount: Int,
         draw: (index: Int, canvas: Canvas) -> Unit, onProgress: (Float) -> Unit, audio: java.util.concurrent.Future<AacTrack?>?,
-        gpu: GpuFrames?,
+        gpu: GpuFrames?, bitrate: Int?,
     ): Boolean? {
         val w = width and 1.inv()
         val h = height and 1.inv()
@@ -237,7 +238,7 @@ object VideoEncoder {
         try {
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-                setInteger(MediaFormat.KEY_BIT_RATE, (w.toLong() * h * fps * 0.14).toInt().coerceIn(2_000_000, 18_000_000))
+                setInteger(MediaFormat.KEY_BIT_RATE, bitrate ?: (w.toLong() * h * fps * 0.14).toInt().coerceIn(2_000_000, 18_000_000))
                 setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }

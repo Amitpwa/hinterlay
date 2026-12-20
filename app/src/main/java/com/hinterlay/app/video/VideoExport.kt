@@ -274,16 +274,76 @@ object VideoExport {
 
     enum class Quality(val label: String, val shortSide: Int) { HD("720p", 720), FULL_HD("1080p", 1080) }
 
-    class Result(val file: File, val savedToGallery: Boolean)
+    class Result(val file: File, val savedToGallery: Boolean, val audioOnly: Boolean = false)
+
+    /**
+     * What the export makes: picture size (short side), frame rate, bit rate (null = picked from size and rate) or just
+     * the sound as an .m4a.
+     */
+    data class Settings(val shortSide: Int = 1080, val fps: Int = FPS, val bitrate: Int? = null, val audioOnly: Boolean = false)
+
+    /** Short sides offered, with their names. 2K/4K appear only where the phone's encoder takes them. */
+    val SIZES = listOf(720 to "720p", 1080 to "1080p", 1440 to "2K", 2160 to "4K")
+    val RATES = listOf(24, 25, 30, 50, 60)
+    const val AUDIO_BITRATE = 128_000
+
+    /** A bit rate that looks clean for most videos: ~0.14 bits per pixel per frame. */
+    fun autoBitrate(w: Int, h: Int, fps: Int): Int = (w.toLong() * h * fps * 0.14).toInt().coerceIn(2_000_000, 60_000_000)
+
+    /** True when some H.264 encoder on this phone can make [w] x [h] at [fps]. */
+    fun encoderTakes(w: Int, h: Int, fps: Int): Boolean = runCatching {
+        android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+            info.isEncoder && info.supportedTypes.any { it.equals(android.media.MediaFormat.MIMETYPE_VIDEO_AVC, true) } &&
+                info.getCapabilitiesForType(android.media.MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities
+                    ?.let { it.areSizeAndRateSupported(w, h, fps.toDouble()) || it.areSizeAndRateSupported(h, w, fps.toDouble()) } == true
+        }
+    }.getOrDefault(w <= 1920 && h <= 1920 && fps <= 30)
+
+    /** About how big the file will be, in bytes. */
+    fun estimateBytes(project: VideoProject, s: Settings): Long {
+        val sec = project.durationMs / 1000.0
+        if (s.audioOnly) return (AUDIO_BITRATE * sec / 8).toLong()
+        val (w, h) = VideoRenderer.sizeFor(project.ratio, s.shortSide)
+        return (((s.bitrate ?: autoBitrate(w, h, s.fps)) + AUDIO_BITRATE) * sec / 8).toLong()
+    }
+
+    /** Just the sound: AAC in an .m4a, saved to Music/Hinterlay. */
+    private fun exportAudio(context: Context, project: VideoProject, onProgress: (Float) -> Unit): Result? {
+        onProgress(0.05f)
+        val pcm = AudioMix.mix(context, project) ?: return null
+        onProgress(0.5f)
+        val aac = VideoEncoder.encodeAac(pcm) ?: return null
+        onProgress(0.9f)
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val out = File(dir, "hinterlay_audio_${System.currentTimeMillis()}.m4a")
+        val mx = android.media.MediaMuxer(out.path, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        try {
+            val t = mx.addTrack(aac.format)
+            mx.start()
+            for ((bytes, info) in aac.frames) mx.writeSampleData(t, java.nio.ByteBuffer.wrap(bytes, 0, info.size), info)
+            mx.stop()
+        } catch (e: Exception) {
+            android.util.Log.e("VideoExport", "audio export failed", e); out.delete(); return null
+        } finally { runCatching { mx.release() } }
+        val saved = Exporter.saveAudio(context, out)
+        onProgress(1f)
+        com.hinterlay.app.cloud.Track.event("audio_exported", "clips" to project.clips.size.toString())
+        return Result(out, saved, audioOnly = true)
+    }
 
     /**
      * Blocking; call off the main thread. [onProgress] gets 0..1. Returns null on failure. [proxies]: the editor's
      * prepared clips; their stored cut-outs are reused, so only frames without one run segmentation here.
      */
-    fun export(context: Context, project: VideoProject, quality: Quality, proxies: ProxyStore? = null, onProgress: (Float) -> Unit): Result? {
+    fun export(context: Context, project: VideoProject, quality: Quality, proxies: ProxyStore? = null, onProgress: (Float) -> Unit): Result? =
+        export(context, project, Settings(quality.shortSide), proxies, onProgress)
+
+    fun export(context: Context, project: VideoProject, settings: Settings, proxies: ProxyStore? = null, onProgress: (Float) -> Unit): Result? {
         if (project.clips.isEmpty()) return null
-        val (w, h) = VideoRenderer.sizeFor(project.ratio, quality.shortSide)
-        val frames = (project.durationMs * FPS / 1000).toInt().coerceAtLeast(1)
+        if (settings.audioOnly) return exportAudio(context, project, onProgress)
+        val fps = settings.fps
+        val (w, h) = VideoRenderer.sizeFor(project.ratio, settings.shortSide)
+        val frames = (project.durationMs * fps / 1000).toInt().coerceAtLeast(1)
         onProgress(0.01f)
         // The sound is mixed and compressed on its own thread while the pictures are made; the encoder waits for it
         // only when it is about to write the file.
@@ -317,14 +377,15 @@ object VideoExport {
             return GpuPlan(ci, src, t, behind, cut)
         }
         var gpuFrames = 0
-        val workers = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 3)
+        val big = w.toLong() * h > 2_500_000 // above 1080p a frame is 15-33 MB: fewer in flight
+        val workers = if (big) 1 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 3)
         var waited = 0L
         val reused = java.util.concurrent.atomic.AtomicInteger(0)
         val segmented = java.util.concurrent.atomic.AtomicInteger(0)
         val readMs = java.util.concurrent.atomic.AtomicLong(0)
         var drawMs = 0L
         fun run(useGpu: Boolean): Boolean {
-        val slots = Array(workers * 2 + 4) { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }
+        val slots = Array(if (big) 4 else workers * 2 + 4) { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }
         val free = java.util.concurrent.Semaphore(slots.size)
         val pool = java.util.concurrent.Executors.newFixedThreadPool(workers) { r -> Thread(r, "export-cutout") }
         val segmenters = java.util.concurrent.ConcurrentLinkedQueue<PeopleMask>()
@@ -344,10 +405,10 @@ object VideoExport {
                             if (stopped.get()) return@Thread
                             val slot = slots[j % slots.size]
                             val tr = android.os.SystemClock.elapsedRealtime()
-                            val gp = if (useGpu) gpuPlan(j * 1000L / FPS) else null
+                            val gp = if (useGpu) gpuPlan(j * 1000L / fps) else null
                             planned[j].complete(gp)
                             if (gp != null) { ready[j].complete(null); readMs.addAndGet(android.os.SystemClock.elapsedRealtime() - tr); continue }
-                            val need = renderer.picture(project, j * 1000L / FPS, slot)
+                            val need = renderer.picture(project, j * 1000L / fps, slot)
                             readMs.addAndGet(android.os.SystemClock.elapsedRealtime() - tr)
                             // Reuse the cut-out the editor already stored for this moment (not mid-transition, where
                             // the picture mixes two clips); only frames without one are worked out here.
@@ -371,7 +432,7 @@ object VideoExport {
                     cuts.remove(i - 1); free.release()
                 }) else null
                 val result = try { VideoEncoder.encode(
-                    out, w, h, FPS, frames,
+                    out, w, h, fps, frames,
                     draw = { i: Int, canvas: Canvas ->
                         val tw = android.os.SystemClock.elapsedRealtime()
                         var a = cut(i)
@@ -394,7 +455,7 @@ object VideoExport {
                                 ?: Bitmap.createBitmap(cut.w, cut.h, Bitmap.Config.ALPHA_8).also { maskBmp?.recycle(); maskBmp = it }
                             m.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(cut.bytes)); m
                         }
-                        renderer.finish(project, i * 1000L / FPS, slots[i % slots.size], mask, canvas, a?.rect)
+                        renderer.finish(project, i * 1000L / fps, slots[i % slots.size], mask, canvas, a?.rect)
                         mark?.let { canvas.drawBitmap(it, 0f, 0f, null) }
                         drawMs += android.os.SystemClock.elapsedRealtime() - td
                         cuts.remove(i - 1)
@@ -403,6 +464,7 @@ object VideoExport {
                     onProgress = { onProgress(0.02f + it * 0.96f) },
                     audio = audio,
                     gpu = gpu,
+                    bitrate = settings.bitrate ?: autoBitrate(w, h, fps),
                 ) } finally {
                     stopped.set(true); free.release(slots.size); reader.join()
                     mark?.recycle()
