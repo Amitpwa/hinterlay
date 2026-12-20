@@ -372,6 +372,35 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         _selection.value = Selection.Voice(v.id)
     }
 
+    /**
+     * Text to speech: the made WAV becomes a voice-over at the playhead (no noise clean-up or boost: it is already
+     * clean), and with [asText] the words show as a text for as long as they are spoken.
+     */
+    fun addSpeech(file: java.io.File, ms: Long, words: String, asText: Boolean) {
+        val p = _project.value
+        val start = _playhead.value.coerceAtMost((p.durationMs - 300).coerceAtLeast(0))
+        val len = ms.coerceAtMost(p.durationMs - start).coerceAtLeast(300)
+        val v = VoiceOver(newId(), file.path, start, len, noise = com.hinterlay.app.video.NoiseReduction.OFF, boost = false)
+        val t = if (asText) {
+            val id = newId()
+            VideoText(id, TextLayer(id = id, text = words.take(120), sizeRel = 0.07f, y = 0.82f, behindSubject = false), start, start + len)
+        } else null
+        edit { it.copy(voices = it.voices + v, texts = if (t != null) it.texts + t else it.texts) }
+        _selection.value = Selection.Voice(v.id)
+    }
+
+    /** Cuts the selected voice-over (or detached sound) in two at the playhead. */
+    fun splitVoiceAtPlayhead() {
+        val id = (_selection.value as? Selection.Voice)?.id ?: return
+        val v = voice(id) ?: return
+        val at = _playhead.value - v.startMs
+        if (at < 100 || at > v.durationMs - 100) return
+        val srcAt = (at * v.speed).toLong()
+        val second = v.copy(id = newId(), startMs = v.startMs + at, durationMs = v.durationMs - at, offsetMs = v.offsetMs + srcAt)
+        edit { p -> p.copy(voices = p.voices.flatMap { if (it.id == id) listOf(it.copy(durationMs = at), second) else listOf(it) }) }
+        _selection.value = Selection.Voice(second.id)
+    }
+
     fun voice(id: Long) = _project.value.voices.firstOrNull { it.id == id }
     fun updateVoice(id: Long, record: Boolean = true, f: (VoiceOver) -> VoiceOver) = edit(record) { p -> p.copy(voices = p.voices.map { if (it.id == id) f(it) else it }) }
     fun setDuckMusic(on: Boolean) = edit { it.copy(duckMusic = on) }

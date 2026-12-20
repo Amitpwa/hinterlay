@@ -171,6 +171,8 @@ object VideoStore {
             .put("voices", JSONArray(p.voices.map { v ->
                 JSONObject().put("id", v.id).put("path", v.path).put("startMs", v.startMs).put("durationMs", v.durationMs)
                     .put("volume", v.volume.toDouble()).put("noise", v.noise.name).put("boost", v.boost)
+                    .put("offsetMs", v.offsetMs).put("source", v.source?.toString() ?: JSONObject.NULL).put("speed", v.speed.toDouble())
+                    .put("fromClip", v.fromClip ?: JSONObject.NULL)
             }))
             .put("duckMusic", p.duckMusic)
         p.music?.let { m -> o.put("music", JSONObject().put("uri", m.uri?.toString() ?: JSONObject.NULL).put("builtIn", m.builtIn?.name ?: JSONObject.NULL).put("name", m.name).put("volume", m.volume.toDouble())) }
@@ -220,8 +222,10 @@ object VideoStore {
         val voices = o.optJSONArray("voices")?.let { a -> List(a.length()) { i ->
             val v = a.getJSONObject(i)
             VoiceOver(v.getLong("id"), v.getString("path"), v.getLong("startMs"), v.getLong("durationMs"),
-                v.optDouble("volume", 1.0).toFloat(), enumOr(v.optString("noise"), NoiseReduction.MEDIUM), v.optBoolean("boost", true))
-        } }.orEmpty().filter { File(it.path).exists() }
+                v.optDouble("volume", 1.0).toFloat(), enumOr(v.optString("noise"), NoiseReduction.MEDIUM), v.optBoolean("boost", true),
+                v.optLong("offsetMs", 0), v.optString("source").takeIf { it.isNotEmpty() && it != "null" }?.let { android.net.Uri.parse(it) },
+                v.optDouble("speed", 1.0).toFloat(), if (v.isNull("fromClip") || !v.has("fromClip")) null else v.getLong("fromClip"))
+        } }.orEmpty().filter { it.source != null || File(it.path).exists() }
         VideoProject(clips, texts, enumOr(o.optString("ratio"), VideoRatio.Story), music, o.optBoolean("fill", true), voices, o.optBoolean("duckMusic", true))
     }.getOrNull()
 

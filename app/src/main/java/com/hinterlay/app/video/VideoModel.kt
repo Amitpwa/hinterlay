@@ -234,8 +234,17 @@ data class VoiceOver(
     val noise: NoiseReduction = NoiseReduction.MEDIUM,
     /** Speech boost: voice EQ, de-esser, even level, compressor, limiter. */
     val boost: Boolean = true,
+    /** Where in its source this item starts (a split voice-over starts partway into the take). */
+    val offsetMs: Long = 0,
+    /** A video's own sound taken off its clip ("Detach audio"); null = a voice WAV at [path]. */
+    val source: android.net.Uri? = null,
+    /** The detached clip's speed (its sound plays at the same speed, like the clip did). */
+    val speed: Float = 1f,
+    /** The clip this sound was detached from, for "Reattach audio". */
+    val fromClip: Long? = null,
 ) {
     val endMs get() = startMs + durationMs
+    val detached get() = source != null
 }
 
 data class VideoMusic(val uri: Uri?, val builtIn: com.hinterlay.app.audio.Music.Track?, val name: String, val volume: Float = 0.8f)

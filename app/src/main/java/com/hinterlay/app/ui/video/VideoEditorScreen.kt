@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.video
 
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.runtime.mutableIntStateOf
 import kotlin.math.roundToInt
 import com.hinterlay.app.video.VideoRenderer
@@ -238,11 +239,21 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
         if (ok) { if (!vm.startVoice()) android.widget.Toast.makeText(context, "The microphone is busy", android.widget.Toast.LENGTH_SHORT).show() }
         else android.widget.Toast.makeText(context, "Allow the microphone to record a voice-over", android.widget.Toast.LENGTH_SHORT).show()
     }
-    val recordVoice = {
+    var showVoiceChoice by remember { mutableStateOf(false) }
+    var showSpeech by remember { mutableStateOf(false) }
+    val startRecording = {
         if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             if (!vm.startVoice()) android.widget.Toast.makeText(context, "The microphone is busy", android.widget.Toast.LENGTH_SHORT).show()
         } else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
     }
+    // Voice: while recording it stops the take; otherwise it asks mic or text to speech.
+    val recordVoice = { if (recording) vm.stopVoice() else showVoiceChoice = true }
+    if (showVoiceChoice) VoiceChoiceSheet(
+        onDismiss = { showVoiceChoice = false },
+        onRecord = { showVoiceChoice = false; startRecording() },
+        onSpeech = { showVoiceChoice = false; showSpeech = true },
+    )
+    if (showSpeech) SpeechSheet(vm, onDismiss = { showSpeech = false })
 
     Scaffold(
         topBar = {
@@ -327,7 +338,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                 }
             }
             if (recording) RecordingBar(vm)
-            else if (!typing) Toolbar(selection, selText, selClip, panel, onPanel = { panel = if (panel == it) Panel.NONE else it }, vm = vm, onAddClips = pickClips, onRecord = recordVoice)
+            else if (!typing) Toolbar(selection, selText, selClip, selVoice, panel, onPanel = { panel = if (panel == it) Panel.NONE else it }, vm = vm, onAddClips = pickClips, onRecord = recordVoice)
         }
     }
 
@@ -360,7 +371,8 @@ private fun PreviewGestures(vm: VideoEditorViewModel, texts: List<VideoText>, se
                         .sortedBy { if (it.second.behindSubject) 1 else 0 }
                         .lastOrNull { (t, l) -> imageHit(t, l, size.width.toFloat(), size.height.toFloat(), pos.x, pos.y) }?.first?.id
                     val hit = img ?: Compositor.hitTest(layers, size.width, size.height, pos.x, pos.y)
-                    vm.select(if (hit != null) Selection.Text(hit) else Selection.None)
+                    // A text or picture: select it. Anywhere else: play / pause (and let go of the selection).
+                    if (hit != null) vm.select(Selection.Text(hit)) else { vm.select(Selection.None); vm.togglePlay() }
                 }
             }
             .pointerInput(selected?.id, playhead) {
@@ -438,7 +450,7 @@ private fun KeyframeButton(vm: VideoEditorViewModel, t: VideoText, playhead: Lon
 }
 
 @Composable
-private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoClip?, panel: Panel, onPanel: (Panel) -> Unit, vm: VideoEditorViewModel, onAddClips: () -> Unit, onRecord: () -> Unit) {
+private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoClip?, selVoice: VoiceOver?, panel: Panel, onPanel: (Panel) -> Unit, vm: VideoEditorViewModel, onAddClips: () -> Unit, onRecord: () -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         when {
             selText != null -> {
@@ -469,6 +481,13 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
                 Tool("Earlier", Icons.AutoMirrored.Filled.Undo, false) { vm.moveClip(selClip.id, -1) }
                 Tool("Later", Icons.AutoMirrored.Filled.Redo, false) { vm.moveClip(selClip.id, 1) }
                 Tool("Copy", Icons.Outlined.ContentCopy, false) { vm.duplicateSelected() }
+                Tool("Delete", Icons.Outlined.Delete, false) { vm.deleteSelected() }
+            }
+            // A voice-over: its own tools (the video's frame has nothing to do with sound).
+            selVoice != null -> {
+                Tool("Sound", Icons.Outlined.GraphicEq, panel == Panel.VOICE) { onPanel(Panel.VOICE) }
+                Tool("Split", Icons.Outlined.ContentCut, false) { vm.splitVoiceAtPlayhead() }
+                Tool("Record", Icons.Outlined.Mic, false) { onRecord() }
                 Tool("Delete", Icons.Outlined.Delete, false) { vm.deleteSelected() }
             }
             else -> {

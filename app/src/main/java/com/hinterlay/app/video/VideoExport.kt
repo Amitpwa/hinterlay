@@ -31,7 +31,7 @@ object AudioMix {
         val duck: ByteArray? = if (project.duckMusic && project.voices.isNotEmpty() && project.music != null) {
             val speaking = ByteArray(frames)
             for (v in project.voices) {
-                val n = com.hinterlay.app.audio.VoiceRecorder.read(File(v.path))?.size ?: continue
+                val n = (v.durationMs * Music.RATE / 1000).toInt()
                 val base = (v.startMs * Music.RATE / 1000).toInt()
                 for (k in 0 until n) { val f = base + k; if (f >= frames) break; speaking[f] = 1 }
             }
@@ -114,8 +114,7 @@ object AudioMix {
 
         // Voice-overs, cleaned at their noise setting and boosted.
         for (v in project.voices) {
-            val raw = com.hinterlay.app.audio.VoiceRecorder.read(File(v.path)) ?: continue
-            val pcm = com.hinterlay.app.audio.VoiceEnhance.voiceOver(context, v.path, raw, v.noise, v.boost)
+            val pcm = voicePcm(context, v) ?: continue
             val base = (v.startMs * Music.RATE / 1000).toInt()
             any = true
             for (k in pcm.indices) {
@@ -143,7 +142,7 @@ object AudioMix {
         }
         private val voicePcm = HashMap<Long, ShortArray?>()
         private fun voice(v: VoiceOver): ShortArray? = voicePcm.getOrPut(v.id) {
-            com.hinterlay.app.audio.VoiceRecorder.read(File(v.path))?.let { VoiceEnhance.voiceOver(context, v.path, it, v.noise, v.boost) }
+            voicePcm(context, v)
         }
         private fun voiceSpan(v: VoiceOver): IntRange {
             val a = (v.startMs * Music.RATE / 1000).toInt()
@@ -250,6 +249,33 @@ object AudioMix {
             }
             return acc
         }
+    }
+
+    /**
+     * A voice-over's sound, mono at [Music.RATE], exactly its [VoiceOver.durationMs] long from its own start: a voice
+     * WAV (cleaned and boosted as a whole take, then the item's part), or a detached clip's sound (its part, at the
+     * clip's speed, then cleaned). Null when it can't be read.
+     */
+    fun voicePcm(context: Context, v: VoiceOver): ShortArray? {
+        val frames = (v.durationMs * Music.RATE / 1000).toInt()
+        if (frames <= 0) return null
+        val src = v.source
+        if (src == null) {
+            val raw = com.hinterlay.app.audio.VoiceRecorder.read(File(v.path)) ?: return null
+            val pcm = VoiceEnhance.voiceOver(context, v.path, raw, v.noise, v.boost)
+            val from = (v.offsetMs * Music.RATE / 1000).toInt().coerceIn(0, pcm.size)
+            return pcm.copyOfRange(from, minOf(pcm.size, from + frames))
+        }
+        val sp = v.speed.toDouble().coerceAtLeast(0.1)
+        val st = Music.decode(context, src, v.offsetMs, (v.durationMs * sp).toLong() + 20) ?: return null
+        val n = st.size / 2
+        // Same timing as a clip's own sound: output frame f plays source frame floor(f * speed).
+        val mono = ShortArray(frames) { f ->
+            val k = (f * sp).toInt()
+            if (k >= n) 0 else ((st[2 * k] + st[2 * k + 1]) / 2).toShort()
+        }
+        if (v.noise == NoiseReduction.OFF && !v.boost) return mono
+        return VoiceEnhance.voiceOver(context, "$src@${v.offsetMs}+${v.durationMs}x${v.speed}", mono, v.noise, v.boost)
     }
 
     /** A clip's decoded stereo sound with its speech clean-up and boost (unchanged when both are off). */
