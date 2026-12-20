@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.video
 
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.draw.drawBehind
@@ -114,6 +115,7 @@ fun VideoTimeline(
     onClipHold: (VideoClip) -> Unit = {},
     /** Two-finger pinch: the factor the fingers spread by since the last event (>1 = zoom in). */
     onZoom: (Float) -> Unit = {},
+    onAddFx: () -> Unit = {},
 ) {
     val density = LocalDensity.current
     val scroll = rememberScrollState()
@@ -141,12 +143,14 @@ fun VideoTimeline(
     val voiceSpans = project.voices.map { Triple(it.id, it.startMs, it.endMs) } +
         listOfNotNull(live?.let { Triple(LIVE_ID, it.startMs, it.startMs + it.durationMs.coerceAtLeast(1)) })
     val voiceRows = packSpans(voiceSpans)
+    val fxRows = packSpans(project.fx.map { Triple(it.id, it.startMs, it.endMs) })
     val lanes = buildList {
         add(Lane(Icons.Outlined.MusicNote, "Add music", TEXT_H, onAddMusic))
         repeat(textRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.TextFields else null, "Add text", TEXT_H, onAddText)) }
         repeat(picRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.AddPhotoAlternate else null, "Add sticker or picture", TEXT_H, onAddPicture)) }
         add(Lane(Icons.Outlined.VideoLibrary, "Add clips", CLIP_H + 8.dp, onAddClips))
         repeat(voiceRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.Mic else null, "Add a voice", TEXT_H, onAddVoice)) }
+        repeat(fxRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.AutoAwesome else null, "Add an effect", TEXT_H, onAddFx)) }
     }
     val contentH = RULER_H + lanes.fold(0.dp) { acc, l -> acc + l.height }
 
@@ -298,6 +302,12 @@ fun VideoTimeline(
                             if (v != null) VoiceBar(vm, v, msPerDp, selected = selection == Selection.Voice(v.id), color = voiceColor(project.voices.indexOf(v), v))
                             else live?.let { LiveTakeBar(it, msPerDp) }
                         }
+                    }
+                }
+                if (fxRows.isEmpty()) Box(Modifier.width(totalDp).height(TEXT_H)) { EmptyLane(totalDp, "Tap to add an effect", onAddFx) }
+                fxRows.forEach { row ->
+                    Box(Modifier.width(totalDp).height(TEXT_H)) {
+                        row.forEach { id -> project.fx.firstOrNull { it.id == id }?.let { f -> FxBar(vm, f, msPerDp, selected = selection == Selection.Fx(f.id)) } }
                     }
                 }
             }
@@ -559,6 +569,46 @@ private fun VoiceBar(vm: VideoEditorViewModel, v: com.hinterlay.app.video.VoiceO
         Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (v.detached) Icons.Outlined.MusicNote else Icons.Outlined.Mic, null, Modifier.size(13.dp), tint = if (selected) paper else ink)
             Text(if (v.detached) "Sound" else "Voice", style = MaterialTheme.typography.labelSmall, color = if (selected) paper else ink, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+        }
+    }
+}
+
+/** An effect on its lane: tap to select; when selected, drag the middle to move it or an end to change its length. */
+@Composable
+private fun FxBar(vm: VideoEditorViewModel, f: com.hinterlay.app.video.VideoFx, msPerDp: Float, selected: Boolean) {
+    val density = LocalDensity.current
+    val ink = MaterialTheme.colorScheme.onSurface
+    val paper = MaterialTheme.colorScheme.surface
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        Modifier.offset(x = (f.startMs / msPerDp).dp, y = 3.dp).width((f.durationMs / msPerDp).dp).height(TEXT_H - 6.dp).clip(shape)
+            .background(if (selected) ink else MaterialTheme.colorScheme.surfaceContainerHighest)
+            .border(if (selected) 2.dp else 1.dp, if (selected) ink else MaterialTheme.colorScheme.outline, shape)
+            .clickable { vm.select(if (selected) Selection.None else Selection.Fx(f.id)) }
+            .pointerInput(f.id, selected) {
+                if (!selected) return@pointerInput
+                detectHorizontalDragGestures(onDragStart = { vm.beginGesture() }) { change, dx ->
+                    change.consume()
+                    val d = (with(density) { dx.toDp().value } * msPerDp).toLong()
+                    val dur = vm.project.value.durationMs
+                    vm.updateFx(f.id, record = false) { o ->
+                        val s = (o.startMs + d).coerceIn(0, (dur - o.durationMs).coerceAtLeast(0))
+                        o.copy(startMs = s, endMs = s + o.durationMs)
+                    }
+                }
+            },
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = if (selected) 16.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(13.dp), tint = if (selected) paper else ink)
+            Text(f.kind.label, style = MaterialTheme.typography.labelSmall, color = if (selected) paper else ink, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+        }
+        if (selected) {
+            EdgeHandle(Modifier.align(Alignment.CenterStart)) { dx ->
+                val d = (dx * msPerDp).toLong(); vm.updateFx(f.id, record = false) { v -> v.copy(startMs = (v.startMs + d).coerceIn(0, v.endMs - 200)) }
+            }
+            EdgeHandle(Modifier.align(Alignment.CenterEnd)) { dx ->
+                val d = (dx * msPerDp).toLong(); vm.updateFx(f.id, record = false) { v -> v.copy(endMs = (v.endMs + d).coerceIn(v.startMs + 200, vm.project.value.durationMs.coerceAtLeast(v.startMs + 200))) }
+            }
         }
     }
 }

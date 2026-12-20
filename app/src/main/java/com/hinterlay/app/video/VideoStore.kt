@@ -178,6 +178,7 @@ object VideoStore {
             }))
             .put("duckMusic", p.duckMusic)
             .put("coverMs", p.coverMs ?: JSONObject.NULL).put("coverImage", p.coverImage ?: JSONObject.NULL)
+            .put("fx", JSONArray(p.fx.map { f -> JSONObject().put("id", f.id).put("kind", f.kind.name).put("startMs", f.startMs).put("endMs", f.endMs).put("strength", f.strength.toDouble()) }))
         p.music?.let { m -> o.put("music", JSONObject().put("uri", m.uri?.toString() ?: JSONObject.NULL).put("builtIn", m.builtIn?.name ?: JSONObject.NULL).put("name", m.name).put("volume", m.volume.toDouble())) }
         return o
     }
@@ -231,7 +232,10 @@ object VideoStore {
         } }.orEmpty().filter { it.source != null || File(it.path).exists() }
         VideoProject(clips, texts, enumOr(o.optString("ratio"), VideoRatio.Story), music, o.optBoolean("fill", true), voices, o.optBoolean("duckMusic", true),
             coverMs = if (o.has("coverMs") && !o.isNull("coverMs")) o.getLong("coverMs") else null,
-            coverImage = o.optString("coverImage").takeIf { it.isNotEmpty() && it != "null" && File(it).exists() })
+            coverImage = o.optString("coverImage").takeIf { it.isNotEmpty() && it != "null" && File(it).exists() },
+            fx = o.optJSONArray("fx")?.let { a -> List(a.length()) { i -> a.getJSONObject(i) }.mapNotNull { f ->
+                runCatching { VideoFx(f.getLong("id"), FxKind.valueOf(f.getString("kind")), f.getLong("startMs"), f.getLong("endMs"), f.optDouble("strength", 0.7).toFloat()) }.getOrNull()
+            } }.orEmpty())
     }.getOrNull()
 
     private fun animJson(a: Animated) = JSONObject().put("base", a.base.toDouble())

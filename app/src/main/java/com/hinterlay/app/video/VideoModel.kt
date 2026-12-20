@@ -272,7 +272,13 @@ data class VideoProject(
      */
     val coverMs: Long? = null,
     val coverImage: String? = null,
+    /** Effects on their own lane. */
+    val fx: List<VideoFx> = emptyList(),
 ) {
+    /** The effects running at [t], each with the time since it began. */
+    fun fxAt(t: Long): List<Pair<VideoFx, Long>> = fx.filter { it.isActive(t) }.map { it to (t - it.startMs) }
+    /** Whether a subject effect (needs the cut-out) runs at [t]. */
+    fun subjectFxAt(t: Long) = fx.any { it.kind.subject && it.isActive(t) }
     val hasCover: Boolean get() = coverMs != null || coverImage != null
     val durationMs: Long get() = clips.sumOf { it.playedMs }
 
@@ -296,7 +302,9 @@ data class VideoProject(
      * never needs a cut-out, so it is never worked out (on import, in preview or on export).
      */
     fun cutoutNeeds(padMs: Long = 250): Map<Uri, List<LongRange>> {
-        val behind = texts.filter { it.style.behindSubject }.map { it.startMs to it.endMs }
+        // Texts behind the subject and subject effects both need the cut-out.
+        val behind = texts.filter { it.style.behindSubject }.map { it.startMs to it.endMs } +
+            fx.filter { it.kind.subject }.map { it.startMs to it.endMs }
         if (behind.isEmpty() || clips.isEmpty()) return emptyMap()
         val out = HashMap<Uri, MutableList<LongRange>>()
         val starts = clipStarts()

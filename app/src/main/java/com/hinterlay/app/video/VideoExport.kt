@@ -408,6 +408,7 @@ object VideoExport {
             val (ci, local) = project.clipAt(t) ?: return null
             val clip = project.clips[ci]
             if (clip.reversed || clip.photo || !project.fill) return null
+            if (project.fx.any { it.isActive(t) }) return null // effects are drawn the CPU way
             // Blend modes mix with the picture under the text, which only the CPU way has.
             if (project.texts.any { it.mixesWithVideo && it.layerAt(t) != null }) return null
             if (ci > 0 && clip.transition != Transition.NONE && local < clip.transitionMs) return null

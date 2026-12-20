@@ -301,24 +301,16 @@ class VideoRenderer(
             if (p < 0.5f) { maskClip = prev; maskSrc = prev.lastSourceMs; maskRect = fromRect }
         } else frame.drawBitmap(toBmp, 0f, 0f, null)
 
-        val active = project.texts.mapNotNull { t -> t.layerAt(timeMs)?.let { t to it } }
-        out.drawBitmap(frameBmp, 0f, 0f, null)
-        val behind = active.filter { it.second.behindSubject }
-        if (behind.isNotEmpty()) {
-            behind.forEach { (t, layer) -> drawItem(out, t, layer, frameBmp) }
-            // People back on top of the text behind them. Preview: the clip's stored cut-out (instant) placed
-            // where the clip is drawn; otherwise (export, or not prepared yet) worked out on this very frame.
+        // Text behind the subject or a subject effect: the person's cut-out. Preview: the clip's stored cut-out
+        // (instant) placed where the clip is drawn; otherwise (not prepared yet) worked out on this very frame.
+        val needMask = project.texts.any { it.layerAt(timeMs)?.behindSubject == true } || project.subjectFxAt(timeMs)
+        var mask: Bitmap? = null; var rect: RectF = full
+        if (needMask) {
             val stored = if (proxies != null && maskRect != null) proxies.mask(maskClip.uri, maskSrc) else null
-            val (mask, rect) = if (stored != null) stored to maskRect!! else (people.mask(frameBmp) to full)
-            if (mask != null && mask !== ProxyStore.EMPTY) {
-                val c = Canvas(subjectBmp)
-                c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                c.drawBitmap(mask, Rect(0, 0, mask.width, mask.height), rect, paint) // person = opaque
-                c.drawBitmap(frameBmp, 0f, 0f, srcIn)                             // keep the picture only there
-                out.drawBitmap(subjectBmp, 0f, 0f, null)
-            }
+            if (stored != null) { mask = stored; rect = maskRect!! } else mask = people.mask(frameBmp)
+            if (mask === ProxyStore.EMPTY) mask = null
         }
-        active.filter { !it.second.behindSubject }.forEach { (t, layer) -> drawItem(out, t, layer, frameBmp) }
+        finish(project, timeMs, frameBmp, mask, out, rect)
     }
 
     // Blending: the item is drawn into its own layer first, then mixed with the picture under it.
@@ -383,7 +375,7 @@ class VideoRenderer(
             drawClip(project, prev, prev.lastSourceMs, fromBmp, 1f)
             TransitionPainter.draw(c, fromBmp, toBmp, clip.transition, local / clip.transitionMs.toFloat())
         } else rect = drawClip(project, clip, src, into, local / clip.playedMs.toFloat()) // straight into the slot: one full-frame copy less
-        if (project.texts.none { it.layerAt(timeMs)?.behindSubject == true }) return null
+        if (project.texts.none { it.layerAt(timeMs)?.behindSubject == true } && !project.subjectFxAt(timeMs)) return null
         return CutNeed(clip.uri, src, rect?.let { RectF(it) }, moving)
     }
 
@@ -391,22 +383,37 @@ class VideoRenderer(
      * Export stage 3: [picture], the texts behind, the subject back on top ([mask]: its alpha, any size, drawn over
      * [maskRect], or the whole frame when null), the rest.
      */
-    fun finish(project: VideoProject, timeMs: Long, picture: Bitmap, mask: Bitmap?, out: Canvas, maskRect: RectF? = null) {
-        out.drawBitmap(picture, 0f, 0f, null)
+    fun finish(project: VideoProject, timeMs: Long, picture: Bitmap, mask: Bitmap?, finalOut: Canvas, maskRect: RectF? = null) {
+        val fx = project.fxAt(timeMs)
+        val frameFx = fx.filter { !it.first.kind.subject }
+        // With whole-frame effects the frame is made here first, then drawn out through them.
+        val work = if (frameFx.isEmpty()) null else fxBmp ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { fxBmp = it }
+        val out = if (work != null) Canvas(work) else finalOut
         val active = project.texts.mapNotNull { t -> t.layerAt(timeMs)?.let { t to it } }
         val behind = active.filter { it.second.behindSubject }
-        if (behind.isNotEmpty()) {
-            behind.forEach { (t, layer) -> drawItem(out, t, layer, picture) }
-            if (mask != null) {
-                val c = Canvas(subjectBmp)
-                c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                c.drawBitmap(mask, Rect(0, 0, mask.width, mask.height), maskRect ?: full, finishPaint) // own Paint: pictures are drawn on another thread
-                c.drawBitmap(picture, 0f, 0f, srcIn)
-                out.drawBitmap(subjectBmp, 0f, 0f, null)
-            }
+        val rect = maskRect ?: full
+        val pop = fx.firstOrNull { it.first.kind == FxKind.COLOR_POP }?.first?.strength ?: 0f
+        val blur = fx.firstOrNull { it.first.kind == FxKind.BG_BLUR }?.first?.strength ?: 0f
+        val glow = fx.firstOrNull { it.first.kind == FxKind.GLOW }
+        // The background (changed by subject effects, which need the cut-out), then the texts behind.
+        if (mask != null && (pop > 0f || blur > 0f)) fxPainter.background(out, picture, pop, blur)
+        else out.drawBitmap(picture, 0f, 0f, null)
+        behind.forEach { (t, layer) -> drawItem(out, t, layer, picture) }
+        if (mask != null && (behind.isNotEmpty() || pop > 0f || blur > 0f || glow != null)) {
+            glow?.let { (f, t) -> fxPainter.glow(out, mask, rect, f.strength, t) }
+            // The person back on top, as filmed.
+            val c = Canvas(subjectBmp)
+            c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+            c.drawBitmap(mask, Rect(0, 0, mask.width, mask.height), rect, finishPaint) // own Paint: pictures are drawn on another thread
+            c.drawBitmap(picture, 0f, 0f, srcIn)
+            out.drawBitmap(subjectBmp, 0f, 0f, null)
         }
         active.filter { !it.second.behindSubject }.forEach { (t, layer) -> drawItem(out, t, layer, picture) }
+        if (work != null) fxPainter.frame(finalOut, work, frameFx, timeMs)
     }
+
+    private val fxPainter = FxPainter(width, height)
+    private var fxBmp: Bitmap? = null
 
     /** GPU export: draws the items behind ([behind] = true) or in front of the subject at [timeMs]. False if none. */
     fun drawItems(project: VideoProject, timeMs: Long, out: Canvas, behind: Boolean): Boolean {
@@ -486,7 +493,7 @@ class VideoRenderer(
 
     override fun close() {
         readers.values.forEach { it.close() }; readers.clear(); people.close()
-        frameBmp.recycle(); fromBmp.recycle(); toBmp.recycle(); subjectBmp.recycle()
+        frameBmp.recycle(); fromBmp.recycle(); toBmp.recycle(); subjectBmp.recycle(); fxPainter.release(); fxBmp?.recycle()
         layerBmp?.recycle(); layerBmp = null; alphaBmp?.recycle(); alphaBmp = null
     }
 

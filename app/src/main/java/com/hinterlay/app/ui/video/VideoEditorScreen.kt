@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.video
 
+import androidx.compose.runtime.produceState
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -169,7 +170,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 
-private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, BLEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC, REVERSE, VOICE, ADD, FILTER, PHOTO }
+private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, BLEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC, REVERSE, VOICE, ADD, FILTER, PHOTO, FX, FX_ADD }
 
 /** The photo editor's perspective starting shapes (corner offsets, see TextLayer.perspective). */
 private val PerspectiveShapes = listOf(
@@ -259,7 +260,10 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
     val selText = (selection as? Selection.Text)?.let { s -> project.texts.firstOrNull { it.id == s.id } }
     val selClip = (selection as? Selection.Clip)?.let { s -> project.clips.firstOrNull { it.id == s.id } }
     val selVoice = (selection as? Selection.Voice)?.let { s -> project.voices.firstOrNull { it.id == s.id } }
-    if (selection == Selection.None && panel !in setOf(Panel.RATIO, Panel.MUSIC, Panel.ADD, Panel.NONE)) panel = Panel.NONE
+    val selFx = (selection as? Selection.Fx)?.let { s -> project.fx.firstOrNull { it.id == s.id } }
+    if (selFx != null && panel != Panel.FX) panel = Panel.FX
+    if (selFx == null && panel == Panel.FX) panel = Panel.NONE
+    if (selection == Selection.None && panel !in setOf(Panel.RATIO, Panel.MUSIC, Panel.ADD, Panel.FX_ADD, Panel.NONE)) panel = Panel.NONE
     if (selVoice != null && panel != Panel.VOICE) panel = Panel.VOICE
     if (selVoice == null && panel == Panel.VOICE) panel = Panel.NONE
     if (selClip == null && (panel == Panel.REVERSE || panel == Panel.FILTER || panel == Panel.PHOTO)) panel = Panel.NONE
@@ -380,13 +384,15 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                     onZoom = { z -> msPerDp = (msPerDp / z).coerceIn(3f, 80f) },
                     onClipHold = { c -> holdClip = c.id },
                     onCover = { showCover = true },
+                    onAddFx = { vm.select(Selection.None); panel = Panel.FX_ADD },
                 )
             }
             // ---- Panel + toolbar ----
             AnimatedVisibility(panel != Panel.NONE) {
                 // Capped and scrollable so the preview always stays big enough to work on.
                 Box(Modifier.fillMaxWidth().heightIn(max = if (typing) 128.dp else 210.dp).background(MaterialTheme.colorScheme.surfaceContainerLow).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    PanelContent(panel, vm, selText, selClip, selVoice, playhead, onPickMusic = { musicPicker.launch(arrayOf("audio/*")) },
+                    if (panel == Panel.FX || panel == Panel.FX_ADD) FxPanel(vm, selFx, playhead)
+                    else PanelContent(panel, vm, selText, selClip, selVoice, playhead, onPickMusic = { musicPicker.launch(arrayOf("audio/*")) },
                         onPickPicture = { cut -> cutOutPick = cut; picturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         onStickers = { showStickers = true })
                 }
@@ -601,6 +607,10 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
                 Tool("Delete", Icons.Outlined.Delete, false) { vm.deleteSelected() }
             }
             // A voice-over: its own tools (the video's frame has nothing to do with sound).
+            selection is Selection.Fx -> {
+                Tool("Effect", Icons.Outlined.AutoAwesome, panel == Panel.FX) { onPanel(Panel.FX) }
+                Tool("Delete", Icons.Outlined.Delete, false) { vm.deleteSelected() }
+            }
             selVoice != null -> {
                 Tool("Sound", Icons.Outlined.GraphicEq, panel == Panel.VOICE) { onPanel(Panel.VOICE) }
                 Tool("Split", Icons.Outlined.ContentCut, false) { vm.splitVoiceAtPlayhead() }
@@ -611,6 +621,7 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
                 Tool("Text", Icons.Outlined.TextFields, false) { vm.addText() }
                 Tool("Captions", Icons.Outlined.ClosedCaption, false) { onSubtitles() }
                 Tool("Picture", Icons.Outlined.AddPhotoAlternate, panel == Panel.ADD) { onPanel(Panel.ADD) }
+                Tool("Effects", Icons.Outlined.AutoAwesome, panel == Panel.FX_ADD) { onPanel(Panel.FX_ADD) }
                 Tool("Voice", Icons.Outlined.Mic, false) { onRecord() }
                 Tool("Clips", Icons.Outlined.VideoLibrary, false) { onAddClips() }
                 Tool("Music", Icons.Outlined.MusicNote, panel == Panel.MUSIC) { onPanel(Panel.MUSIC) }
@@ -995,7 +1006,7 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                 }
                 SecondaryButton("My stickers", onStickers, icon = Icons.Outlined.EmojiEmotions)
             }
-            Panel.NONE -> Unit
+            Panel.NONE, Panel.FX, Panel.FX_ADD -> Unit
         }
     }
 }
@@ -1287,4 +1298,35 @@ private fun cleanIcon(n: NoiseReduction) = when (n) {
     NoiseReduction.MEDIUM -> Icons.Outlined.AutoAwesome
     NoiseReduction.STRONG -> Icons.Outlined.FilterAlt
     NoiseReduction.STUDIO -> Icons.Outlined.Mic
+}
+
+/**
+ * Effects: with nothing selected, the picker (tap a tile = add it at the playhead); with an effect selected, its
+ * kind (tap to swap) and strength. Tiles are the effect drawn on the current frame.
+ */
+@Composable
+private fun FxPanel(vm: VideoEditorViewModel, f: com.hinterlay.app.video.VideoFx?, playhead: Long) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val tw = with(density) { 68.dp.roundToPx() }; val th = with(density) { 56.dp.roundToPx() }
+    val samples by produceState<Map<com.hinterlay.app.video.FxKind, android.graphics.Bitmap>>(emptyMap(), playhead / 500) { value = vm.fxSamples(tw, th) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            if (f == null) "Effects · tap one to add it at the playhead. Subject effects change only what is behind the subject."
+            else "${f.kind.label} · ${fmtTime(f.startMs)} to ${fmtTime(f.endMs)}. Drag its ends on the Effects lane to change when it runs.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TileRow {
+            com.hinterlay.app.video.FxKind.entries.forEach { k ->
+                OptionTile(k.label, selected = f?.kind == k, onClick = {
+                    if (f == null) vm.addFx(k) else { vm.updateFx(f.id) { it.copy(kind = k) }; vm.previewRange(f.startMs, f.endMs) }
+                }) {
+                    val b = samples[k]
+                    if (b != null && !b.isRecycled) drawImage(b.asImageBitmap(), dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()))
+                }
+            }
+        }
+        if (f != null) {
+            LabeledSlider("Strength", f.strength, 0.1f..1f, "${(f.strength * 100).toInt()}%") { v -> vm.updateFx(f.id, record = false) { it.copy(strength = v) } }
+        }
+    }
 }

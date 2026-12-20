@@ -54,6 +54,7 @@ sealed interface Selection {
     data class Clip(val id: Long) : Selection
     data class Text(val id: Long) : Selection
     data class Voice(val id: Long) : Selection
+    data class Fx(val id: Long) : Selection
 }
 
 sealed interface ExportUi {
@@ -234,6 +235,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
             is Selection.Clip -> edit { p -> p.copy(clips = p.clips.filterNot { it.id == s.id }) }
             is Selection.Text -> edit { p -> p.copy(texts = p.texts.filterNot { it.id == s.id }) }
             is Selection.Voice -> edit { p -> p.copy(voices = p.voices.filterNot { it.id == s.id }) } // file kept for undo
+            is Selection.Fx -> edit { p -> p.copy(fx = p.fx.filterNot { it.id == s.id }) }
             Selection.None -> return
         }
         _selection.value = Selection.None
@@ -243,7 +245,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         when (val s = _selection.value) {
             is Selection.Clip -> edit { p -> val i = p.clips.indexOfFirst { it.id == s.id }; if (i < 0) p else p.copy(clips = p.clips.toMutableList().apply { add(i + 1, p.clips[i].copy(id = newId())) }) }
             is Selection.Text -> { val t = text(s.id) ?: return; val id = newId(); edit { p -> p.copy(texts = p.texts + t.copy(id = id, style = t.style.copy(id = id, y = (t.style.y + 0.08f).coerceAtMost(0.9f)), position = t.position.copy(baseY = (t.position.baseY + 0.08f).coerceAtMost(0.9f)))) }; _selection.value = Selection.Text(id) }
-            is Selection.Voice, Selection.None -> Unit
+            is Selection.Voice, is Selection.Fx, Selection.None -> Unit
         }
     }
 
@@ -411,6 +413,35 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
             } finally { frame.recycle() }
         }
     }
+
+    // ---- Effects lane.
+    /** Adds [kind] at the playhead for 2 s (a flash 0.6 s), or to the end if shorter, and selects it. */
+    fun addFx(kind: com.hinterlay.app.video.FxKind) {
+        val p = _project.value
+        if (p.durationMs <= 0) return
+        val start = _playhead.value.coerceIn(0, (p.durationMs - 300).coerceAtLeast(0))
+        val len = if (kind == com.hinterlay.app.video.FxKind.FLASH) 600L else 2000L
+        val f = com.hinterlay.app.video.VideoFx(newId(), kind, start, minOf(p.durationMs, start + len).coerceAtLeast(start + 300))
+        edit { it.copy(fx = it.fx + f) }
+        _selection.value = Selection.Fx(f.id)
+        previewRange(f.startMs, f.endMs)
+    }
+    fun fx(id: Long) = _project.value.fx.firstOrNull { it.id == id }
+
+    /** Every effect drawn on the current preview frame, tile-sized (the subject ones use a quick cut-out). */
+    suspend fun fxSamples(w: Int, h: Int): Map<com.hinterlay.app.video.FxKind, android.graphics.Bitmap> {
+        val frame = _frame.value?.takeIf { !it.isRecycled }?.let { runCatching { it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) }.getOrNull() } ?: return emptyMap()
+        return withContext(Dispatchers.Default) {
+            try {
+                val mask = runCatching { com.hinterlay.app.video.PeopleMask().use { pm -> pm.mask(frame)?.copy(android.graphics.Bitmap.Config.ALPHA_8, false) } }.getOrNull()
+                val painter = com.hinterlay.app.video.FxPainter(w, h)
+                try { com.hinterlay.app.video.FxKind.entries.associateWith { painter.sample(frame, mask, it) } }
+                finally { painter.release(); mask?.recycle() }
+            } finally { frame.recycle() }
+        }
+    }
+    fun updateFx(id: Long, record: Boolean = true, f: (com.hinterlay.app.video.VideoFx) -> com.hinterlay.app.video.VideoFx) =
+        edit(record) { p -> p.copy(fx = p.fx.map { if (it.id == id) f(it) else it }) }
 
     // ---- Cover: frame 0 of the export shows it.
     fun setCoverAt(ms: Long) = edit { it.copy(coverMs = ms.coerceIn(0, (it.durationMs - 1).coerceAtLeast(0)), coverImage = null) }
