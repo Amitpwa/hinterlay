@@ -1,5 +1,7 @@
 package com.hinterlay.app.ui.video
 
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.runtime.mutableIntStateOf
 import kotlin.math.roundToInt
@@ -202,6 +204,11 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
     val busy by vm.busy.collectAsState()
     var panel by remember { mutableStateOf(Panel.NONE) }
     var msPerDp by remember { mutableFloatStateOf(16f) }
+    // Timeline height, set by dragging the handle above it (kept for next time); at most ~55% of the screen.
+    val sizePrefs = remember { context.getSharedPreferences("video_editor", android.content.Context.MODE_PRIVATE) }
+    val maxTimeline = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp
+    var timelineH by remember { mutableStateOf(sizePrefs.getFloat("timeline_dp", 196f).dp) }
+    LaunchedEffect(timelineH) { sizePrefs.edit().putFloat("timeline_dp", timelineH.value).apply() }
     var showExportSheet by remember { mutableStateOf(false) }
 
     BackHandler {
@@ -290,7 +297,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
         Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().navigationBarsPadding().imePadding()) {
             com.hinterlay.app.ads.EditorBanner()
             // ---- Preview ----
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier.aspectRatio(project.ratio.w / project.ratio.h.toFloat()).clip(RoundedCornerShape(14.dp))
                         .background(Color.Black).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
@@ -313,11 +320,17 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                 IconButton(onClick = { vm.seek(project.durationMs - 1) }) { Icon(Icons.Outlined.SkipNext, "To end") }
                 Spacer(Modifier.weight(1f))
                 if (selText != null) KeyframeButton(vm, selText, playhead) else Spacer(Modifier.width(48.dp))
-                IconButton(onClick = { msPerDp = (msPerDp * 1.5f).coerceAtMost(80f) }) { Icon(Icons.Outlined.ZoomOut, "Zoom out timeline") }
-                IconButton(onClick = { msPerDp = (msPerDp / 1.5f).coerceAtLeast(3f) }) { Icon(Icons.Outlined.ZoomIn, "Zoom in timeline") }
+                Spacer(Modifier.width(96.dp)) // (pinch the timeline to zoom it)
             }
+            // Drag this handle up to give the timeline more room (the preview gets smaller), down for a bigger preview.
+            if (!typing) ResizeHandle { dy -> timelineH = (timelineH - dy).coerceIn(140.dp, maxTimeline) }
             // ---- Timeline ----
-            Box(Modifier.fillMaxWidth().heightIn(max = if (typing) 112.dp else 196.dp).verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().then(when {
+                typing -> Modifier.heightIn(max = 112.dp)
+                // A tool panel needs room too: the timeline gives back what it took, so the preview stays visible.
+                panel != Panel.NONE -> Modifier.heightIn(max = minOf(timelineH, 196.dp))
+                else -> Modifier.height(timelineH)
+            }).verticalScroll(rememberScrollState())) {
                 VideoTimeline(
                     vm, project, playhead, playing, selection, msPerDp,
                     onTransitionTap = { c -> vm.select(Selection.Clip(c.id)); panel = Panel.TRANSITION },
@@ -326,6 +339,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                     onAddPicture = { vm.select(Selection.None); panel = Panel.ADD },
                     onAddClips = pickClips,
                     onAddVoice = recordVoice,
+                    onZoom = { z -> msPerDp = (msPerDp / z).coerceIn(3f, 80f) },
                 )
             }
             // ---- Panel + toolbar ----
@@ -501,6 +515,20 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
         }
     }
     @Suppress("UNUSED_EXPRESSION") selection
+}
+
+/** A short pill to drag: up gives the timeline more room, down gives it back to the preview. */
+@Composable
+private fun ResizeHandle(onDrag: (androidx.compose.ui.unit.Dp) -> Unit) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(
+        Modifier.fillMaxWidth().height(18.dp).pointerInput(Unit) {
+            detectVerticalDragGestures { change, dy -> change.consume(); onDrag(with(density) { dy.toDp() }) }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.width(40.dp).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
+    }
 }
 
 @Composable
@@ -803,9 +831,22 @@ private fun RecordingBadge(vm: VideoEditorViewModel, modifier: Modifier) {
     val playhead by vm.playhead.collectAsState()
     Row(modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error))
-        Text("  Recording  ${fmtTime(playhead)}", style = MaterialTheme.typography.labelMedium, color = Color.White)
-        Box(Modifier.padding(start = 8.dp).width(48.dp).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
-            Box(Modifier.fillMaxWidth((level * 3f).coerceIn(0f, 1f)).height(3.dp).background(Color.White))
+        Text("  ${fmtTime(playhead)}", style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1, softWrap = false)
+        // A live wave: the last ~1 s of loudness scrolling left, the newest bar breathing with the voice right now.
+        val take by vm.liveTake.collectAsState()
+        val peaks = take?.peaks ?: FloatArray(0)
+        val now by androidx.compose.animation.core.animateFloatAsState((level * 3f).coerceIn(0.05f, 1f), androidx.compose.animation.core.tween(80), label = "mic")
+        androidx.compose.foundation.Canvas(Modifier.padding(start = 8.dp).width(56.dp).height(20.dp)) {
+            val n = 18
+            val step = size.width / n
+            val mid = size.height / 2
+            for (i in 0 until n) {
+                val k = peaks.size - n + i
+                val p = if (i == n - 1) now else if (k >= 0) (peaks[k] * 3f).coerceIn(0.05f, 1f) else 0.05f
+                val h = p * (size.height / 2)
+                drawLine(Color.White.copy(alpha = 0.45f + 0.55f * i / n), androidx.compose.ui.geometry.Offset(i * step + step / 2, mid - h),
+                    androidx.compose.ui.geometry.Offset(i * step + step / 2, mid + h), strokeWidth = step * 0.55f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
         }
     }
 }

@@ -1,5 +1,10 @@
 package com.hinterlay.app.ui.video
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -102,6 +107,8 @@ fun VideoTimeline(
     onAddPicture: () -> Unit = {},
     onAddClips: () -> Unit = {},
     onAddVoice: () -> Unit = {},
+    /** Two-finger pinch: the factor the fingers spread by since the last event (>1 = zoom in). */
+    onZoom: (Float) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val scroll = rememberScrollState()
@@ -123,12 +130,18 @@ fun VideoTimeline(
     // that don't overlap in time share a row, so a lane only grows when things really overlap.
     val textRows = packRows(project.texts.filter { !it.isImage })
     val picRows = packRows(project.texts.filter { it.isImage })
+    // Voice-overs: ones that overlap in time go on separate rows (each its own colour); the take being recorded
+    // shows growing in the first row it fits.
+    val live by vm.liveTake.collectAsState()
+    val voiceSpans = project.voices.map { Triple(it.id, it.startMs, it.endMs) } +
+        listOfNotNull(live?.let { Triple(LIVE_ID, it.startMs, it.startMs + it.durationMs.coerceAtLeast(1)) })
+    val voiceRows = packSpans(voiceSpans)
     val lanes = buildList {
         add(Lane(Icons.Outlined.MusicNote, "Add music", TEXT_H, onAddMusic))
         repeat(textRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.TextFields else null, "Add text", TEXT_H, onAddText)) }
         repeat(picRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.AddPhotoAlternate else null, "Add sticker or picture", TEXT_H, onAddPicture)) }
         add(Lane(Icons.Outlined.VideoLibrary, "Add clips", CLIP_H + 8.dp, onAddClips))
-        add(Lane(Icons.Outlined.Mic, "Record a voice-over", TEXT_H, onAddVoice))
+        repeat(voiceRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.Mic else null, "Add a voice", TEXT_H, onAddVoice)) }
     }
     val contentH = RULER_H + lanes.fold(0.dp) { acc, l -> acc + l.height }
 
@@ -184,7 +197,21 @@ fun VideoTimeline(
         cancel = { drag = null },
     )
 
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth().pointerInput(Unit) {
+        // Pinch with two fingers zooms the timeline; taken before the strip's own scroll sees it, so the strip
+        // doesn't jump. One finger still scrolls (scrubs) and long-press drags as before.
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            do {
+                val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (ev.changes.count { it.pressed } >= 2) {
+                    val z = ev.calculateZoom()
+                    if (z != 1f) onZoom(z)
+                    ev.changes.forEach { it.consume() }
+                }
+            } while (ev.changes.any { it.pressed })
+        }
+    }) {
         val half = maxWidth / 2
         val totalDp = (project.durationMs / msPerDp).dp
         // Room after the end for the "+" tile; the half-screen padding gives the open space past the end.
@@ -246,10 +273,15 @@ fun VideoTimeline(
                         }
                     }
                 }
-                // Voice-overs share one lane (takes rarely overlap; the later one draws on top).
-                Box(Modifier.width(totalDp).height(TEXT_H)) {
-                    if (project.voices.isEmpty()) EmptyLane(totalDp, "Tap to record a voice-over", onAddVoice)
-                    project.voices.forEach { v -> VoiceBar(vm, v, msPerDp, selected = selection == Selection.Voice(v.id)) }
+                if (voiceRows.isEmpty()) Box(Modifier.width(totalDp).height(TEXT_H)) { EmptyLane(totalDp, "Tap to add a voice", onAddVoice) }
+                voiceRows.forEach { row ->
+                    Box(Modifier.width(totalDp).height(TEXT_H)) {
+                        row.forEach { id ->
+                            val v = project.voices.firstOrNull { it.id == id }
+                            if (v != null) VoiceBar(vm, v, msPerDp, selected = selection == Selection.Voice(v.id), color = voiceColor(project.voices.indexOf(v), v))
+                            else live?.let { LiveTakeBar(it, msPerDp) }
+                        }
+                    }
                 }
             }
         }
@@ -472,14 +504,18 @@ private fun TextBar(vm: VideoEditorViewModel, t: VideoText, msPerDp: Float, sele
 
 /** A voice-over on the timeline; drag it (when selected) to move it in time. */
 @Composable
-private fun VoiceBar(vm: VideoEditorViewModel, v: com.hinterlay.app.video.VoiceOver, msPerDp: Float, selected: Boolean) {
+private fun VoiceBar(vm: VideoEditorViewModel, v: com.hinterlay.app.video.VoiceOver, msPerDp: Float, selected: Boolean, color: Color) {
     val density = LocalDensity.current
     val ink = MaterialTheme.colorScheme.onSurface
     val paper = MaterialTheme.colorScheme.surface
+    val w = (v.durationMs / msPerDp).dp
+    val bars = with(density) { (w.toPx() / 3.dp.toPx()).toInt().coerceIn(1, 600) }
+    val wave by androidx.compose.runtime.produceState(FloatArray(0), v, bars) { value = vm.waveform(v, bars) }
     Box(
-        Modifier.offset(x = (v.startMs / msPerDp).dp, y = 3.dp).width((v.durationMs / msPerDp).dp).height(TEXT_H - 6.dp).clip(RoundedCornerShape(6.dp))
-            .background(if (selected) ink else MaterialTheme.colorScheme.surfaceContainerHighest)
-            .border(1.dp, ink.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+        Modifier.offset(x = (v.startMs / msPerDp).dp, y = 3.dp).width(w).height(TEXT_H - 6.dp).clip(RoundedCornerShape(6.dp))
+            .background(color.copy(alpha = if (selected) 0.9f else 0.35f))
+            .border(if (selected) 2.dp else 1.dp, if (selected) ink else color, RoundedCornerShape(6.dp))
+            .drawBehind { drawWave(wave, if (selected) paper.copy(alpha = 0.55f) else color.copy(alpha = 0.9f)) }
             .clickable { vm.select(if (selected) Selection.None else Selection.Voice(v.id)) }
             .pointerInput(v.id, selected) {
                 if (!selected) return@pointerInput
@@ -491,11 +527,62 @@ private fun VoiceBar(vm: VideoEditorViewModel, v: com.hinterlay.app.video.VoiceO
             },
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Mic, null, Modifier.size(13.dp), tint = if (selected) paper else ink)
-            Text("Voice", style = MaterialTheme.typography.labelSmall, color = if (selected) paper else ink, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+            Icon(if (v.detached) Icons.Outlined.MusicNote else Icons.Outlined.Mic, null, Modifier.size(13.dp), tint = if (selected) paper else ink)
+            Text(if (v.detached) "Sound" else "Voice", style = MaterialTheme.typography.labelSmall, color = if (selected) paper else ink, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
         }
     }
 }
+
+/** The take being recorded: grows to the right as you speak, its waveform drawn live. */
+@Composable
+private fun LiveTakeBar(t: VideoEditorViewModel.LiveTake, msPerDp: Float) {
+    val rec = MaterialTheme.colorScheme.error
+    Box(
+        Modifier.offset(x = (t.startMs / msPerDp).dp, y = 3.dp).width((t.durationMs / msPerDp).dp.coerceAtLeast(2.dp)).height(TEXT_H - 6.dp)
+            .clip(RoundedCornerShape(6.dp)).background(rec.copy(alpha = 0.18f)).border(1.dp, rec, RoundedCornerShape(6.dp))
+            .drawBehind {
+                // One bar per recorded peak, placed by time so it lines up with the video above.
+                val step = size.width / t.peaks.size.coerceAtLeast(1)
+                val mid = size.height / 2
+                t.peaks.forEachIndexed { i, p ->
+                    val h = (p * 1.6f).coerceIn(0.04f, 1f) * (size.height - 4f) / 2
+                    drawLine(rec, Offset(i * step + step / 2, mid - h), Offset(i * step + step / 2, mid + h), strokeWidth = (step * 0.7f).coerceIn(1f, 4f))
+                }
+            },
+    )
+}
+
+/** Mirrored bars of [wave] (0..1 peaks) across the box. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWave(wave: FloatArray, color: Color) {
+    if (wave.isEmpty()) return
+    val step = size.width / wave.size
+    val mid = size.height / 2
+    wave.forEachIndexed { i, p ->
+        val h = (p * 1.6f).coerceIn(0.03f, 1f) * (size.height - 4f) / 2
+        drawLine(color, Offset(i * step + step / 2, mid - h), Offset(i * step + step / 2, mid + h), strokeWidth = (step * 0.6f).coerceIn(1f, 3f))
+    }
+}
+
+private const val LIVE_ID = -1L
+
+/** Greedy rows for (id, start, end) spans: each goes in the first row where it overlaps nothing. */
+private fun packSpans(spans: List<Triple<Long, Long, Long>>): List<List<Long>> {
+    val rows = ArrayList<MutableList<Triple<Long, Long, Long>>>()
+    for (sp in spans.sortedBy { it.second }) {
+        val row = rows.firstOrNull { r -> r.none { it.second < sp.third && sp.second < it.third } }
+        if (row != null) row.add(sp) else rows.add(mutableListOf(sp))
+    }
+    return rows.map { r -> r.map { it.first } }
+}
+
+/**
+ * Each voice-over its own colour, so overlapping takes are told apart at a glance. Muted, no purple; a detached
+ * video sound stays grey (it belongs to its clip).
+ */
+private val VOICE_COLORS = listOf(Color(0xFF3E8E86), Color(0xFFC0882E), Color(0xFFC2604C), Color(0xFF4A76B0), Color(0xFF7D8B39), Color(0xFFB0596F))
+@Composable
+private fun voiceColor(index: Int, v: com.hinterlay.app.video.VoiceOver): Color =
+    if (v.detached) MaterialTheme.colorScheme.outline else VOICE_COLORS[index.coerceAtLeast(0) % VOICE_COLORS.size]
 
 @Composable
 private fun EdgeHandle(modifier: Modifier, onDragDp: (Float) -> Unit) {

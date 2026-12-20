@@ -342,6 +342,23 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     private val _recording = MutableStateFlow(false); val recording = _recording.asStateFlow()
     /** Microphone level 0..1 while recording, for the meter. */
     private val _micLevel = MutableStateFlow(0f); val micLevel = _micLevel.asStateFlow()
+    /** The take being recorded, drawn growing in the voice lane (null when not recording). */
+    data class LiveTake(val startMs: Long, val durationMs: Long, val peaks: FloatArray)
+    private val _liveTake = MutableStateFlow<LiveTake?>(null); val liveTake = _liveTake.asStateFlow()
+
+    /** Waveforms of voice-overs for their timeline bars (computed once per item, off the main thread). */
+    private val waveCache = java.util.concurrent.ConcurrentHashMap<String, FloatArray>()
+    suspend fun waveform(v: VoiceOver, bars: Int): FloatArray {
+        val key = "${v.path}|${v.source}|${v.offsetMs}|${v.durationMs}|${v.speed}|$bars"
+        waveCache[key]?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val pcm = if (v.source == null) com.hinterlay.app.audio.VoiceRecorder.read(java.io.File(v.path))?.let { raw ->
+                val a = (v.offsetMs * Music.RATE / 1000).toInt().coerceIn(0, raw.size)
+                raw.copyOfRange(a, minOf(raw.size, a + (v.durationMs * Music.RATE / 1000).toInt()))
+            } else runCatching { AudioMix.voicePcm(ctx, v.copy(noise = com.hinterlay.app.video.NoiseReduction.OFF, boost = false)) }.getOrNull()
+            com.hinterlay.app.audio.VoiceRecorder.peaksOf(pcm ?: ShortArray(0), bars)
+        }.also { waveCache[key] = it }
+    }
 
     /** Starts recording at the playhead while the video plays silently. False if the microphone can't start. */
     fun startVoice(): Boolean {
@@ -354,7 +371,14 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         recorder = r; recordFile = f; recordStart = _playhead.value
         _recording.value = true
         playRange(null, null, muted = true)
-        viewModelScope.launch { while (_recording.value) { _micLevel.value = r.level; delay(50) } ; _micLevel.value = 0f }
+        viewModelScope.launch {
+            while (_recording.value) {
+                _micLevel.value = r.level
+                _liveTake.value = LiveTake(recordStart, r.recordedMs, r.envelope())
+                delay(50)
+            }
+            _micLevel.value = 0f; _liveTake.value = null
+        }
         return true
     }
 

@@ -23,6 +23,9 @@ class VoiceRecorder(private val file: File) {
     /** 0..1, the loudness right now (for the level meter). */
     @Volatile var level = 0f; private set
     @Volatile var recordedMs = 0L; private set
+    /** Loudness so far, one peak (0..1) per [PEAK_SAMPLES] samples, for the live waveform. */
+    private val peaks = ArrayList<Float>()
+    fun envelope(): FloatArray = synchronized(peaks) { peaks.toFloatArray() }
 
     /** False when the microphone can't be opened (no permission, or in use by another app). */
     @SuppressLint("MissingPermission") // the screen asks for RECORD_AUDIO before starting
@@ -41,13 +44,18 @@ class VoiceRecorder(private val file: File) {
             val buf = ShortArray(2048)
             val bytes = ByteBuffer.allocate(buf.size * 2).order(ByteOrder.LITTLE_ENDIAN)
             var samples = 0L
+            var chunkN = 0; var chunkPeak = 0
             try {
                 while (running) {
                     val n = rec.read(buf, 0, buf.size)
                     if (n <= 0) continue
                     bytes.clear()
                     var peak = 0
-                    for (i in 0 until n) { bytes.putShort(buf[i]); peak = max(peak, abs(buf[i].toInt())) }
+                    for (i in 0 until n) {
+                        bytes.putShort(buf[i]); val a = abs(buf[i].toInt()); peak = max(peak, a)
+                        chunkPeak = max(chunkPeak, a)
+                        if (++chunkN == PEAK_SAMPLES) { synchronized(peaks) { peaks.add(chunkPeak / 32768f) }; chunkN = 0; chunkPeak = 0 }
+                    }
                     out.write(bytes.array(), 0, n * 2)
                     samples += n
                     recordedMs = samples * 1000 / Music.RATE
@@ -75,6 +83,22 @@ class VoiceRecorder(private val file: File) {
     }
 
     companion object {
+        /** Samples per envelope peak (~23 ms). */
+        const val PEAK_SAMPLES = 1024
+
+        /** [pcm] as [n] peaks 0..1 (for drawing a waveform). */
+        fun peaksOf(pcm: ShortArray, n: Int): FloatArray {
+            if (n <= 0 || pcm.isEmpty()) return FloatArray(0)
+            val out = FloatArray(n)
+            for (i in 0 until n) {
+                val a = (i.toLong() * pcm.size / n).toInt(); val b = ((i + 1).toLong() * pcm.size / n).toInt().coerceAtMost(pcm.size)
+                var m = 0
+                for (k in a until b) { val v = abs(pcm[k].toInt()); if (v > m) m = v }
+                out[i] = m / 32768f
+            }
+            return out
+        }
+
         /** A mono WAV written by [VoiceRecorder] as samples. */
         fun read(file: File): ShortArray? = runCatching {
             DataInputStream(file.inputStream().buffered()).use { s ->
