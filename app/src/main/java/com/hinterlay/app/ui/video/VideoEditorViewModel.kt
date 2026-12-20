@@ -219,7 +219,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     }
 
     /** Perspective corners (see TextLayer.perspective), or null for flat; a bent text is straightened first. */
-    fun setPerspective(id: Long, corners: List<Float>?) = updateText(id) { v ->
+    fun setPerspective(id: Long, corners: List<Float>?, record: Boolean = true) = updateText(id, record) { v ->
         v.copy(style = v.style.copy(perspective = corners, curve = null), bend = if (corners != null) Animated(0f) else v.bend)
     }
 

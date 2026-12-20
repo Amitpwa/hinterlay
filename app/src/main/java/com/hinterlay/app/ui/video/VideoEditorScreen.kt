@@ -1,5 +1,7 @@
 package com.hinterlay.app.ui.video
 
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Pause
@@ -324,8 +326,9 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                         .background(Color.Black).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
                 ) {
                     frame?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
-                    PreviewGestures(vm, project.texts, selText, playhead)
-                    selText?.let { MotionPathOverlay(it, playhead) }
+                    PreviewGestures(vm, project.texts, selText, playhead, corners = panel == Panel.BEND && selText != null && selText.bend.base == 0f && selText.bend.keys.isEmpty())
+                    val cornerMode = panel == Panel.BEND && selText != null && selText.bend.base == 0f && selText.bend.keys.isEmpty()
+                    selText?.let { MotionPathOverlay(it, playhead, corners = cornerMode) }
                     ProxyBadge(vm, Modifier.align(Alignment.BottomStart).padding(8.dp))
                     if (recording) RecordingBadge(vm, Modifier.align(Alignment.TopCenter).padding(10.dp))
                 }
@@ -397,10 +400,35 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
 
 /** Tap a text to select it; drag to move, pinch to resize, twist to rotate. Edits key the playhead when the text is animated. */
 @Composable
-private fun PreviewGestures(vm: VideoEditorViewModel, texts: List<VideoText>, selected: VideoText?, playhead: Long) {
+private fun PreviewGestures(vm: VideoEditorViewModel, texts: List<VideoText>, selected: VideoText?, playhead: Long, corners: Boolean = false) {
     var lastGesture by remember { mutableStateOf(0L) }
     Box(
         Modifier.fillMaxSize()
+            // Shape mode: a finger that lands on one of the four corner dots drags that corner (perspective, like
+            // the photo editor). Taken first (Initial pass) and consumed, so it doesn't also move the text.
+            .pointerInput(selected?.id, playhead, corners) {
+                val id = selected?.id ?: return@pointerInput
+                if (!corners) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val t = vm.text(id) ?: return@awaitEachGesture
+                    val layer = t.layerAt(playhead) ?: return@awaitEachGesture
+                    val q = cornerPoints(t, layer, size.width.toFloat(), size.height.toFloat()) ?: return@awaitEachGesture
+                    val k = q.indices.minByOrNull { (q[it] - down.position).getDistance() } ?: return@awaitEachGesture
+                    if ((q[k] - down.position).getDistance() > 28.dp.toPx()) return@awaitEachGesture
+                    down.consume()
+                    vm.beginGesture()
+                    while (true) {
+                        val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!ch.pressed) { ch.consume(); break }
+                        ch.consume()
+                        val cur = vm.text(id) ?: break
+                        val l = cur.layerAt(playhead) ?: break
+                        perspectiveFor(cur, l, k, ch.position, size.width.toFloat(), size.height.toFloat())?.let { vm.setPerspective(id, it, record = false) }
+                    }
+                }
+            }
             .pointerInput(texts, playhead) {
                 detectTapGestures { pos ->
                     val layers = texts.filterNot { it.isImage }.mapNotNull { it.layerAt(playhead) }
@@ -430,6 +458,36 @@ private fun PreviewGestures(vm: VideoEditorViewModel, texts: List<VideoText>, se
     )
 }
 
+/** The size of an item's box in the preview (pictures: their width and aspect; words: as measured), before warping. */
+private fun itemBox(t: VideoText, l: com.hinterlay.app.editor.TextLayer, w: Float): Size? =
+    if (t.isImage) Size(l.sizeRel * w, l.sizeRel * w * t.imageAspect)
+    else com.hinterlay.app.render.Compositor.measure(l, w.toInt())?.let { Size(it.width.toFloat(), it.height.toFloat()) }
+
+/** The four warped corners (TL, TR, BR, BL) of an item in preview pixels: its box, the perspective offsets, then its rotation. */
+private fun cornerPoints(t: VideoText, l: com.hinterlay.app.editor.TextLayer, w: Float, h: Float): List<Offset>? {
+    val m = itemBox(t, l, w) ?: return null
+    val p = l.perspective ?: List(8) { 0f }
+    val c = Offset(l.x * w, l.y * h)
+    val rad = Math.toRadians(l.rotation.toDouble()); val cs = kotlin.math.cos(rad).toFloat(); val sn = kotlin.math.sin(rad).toFloat()
+    return (0 until 4).map { i ->
+        val lx = (if (i == 0 || i == 3) -m.width / 2 else m.width / 2) + p[i * 2] * m.width
+        val ly = (if (i < 2) -m.height / 2 else m.height / 2) + p[i * 2 + 1] * m.height
+        Offset(c.x + lx * cs - ly * sn, c.y + lx * sn + ly * cs)
+    }
+}
+
+/** The perspective offsets with corner [k] moved under the finger at [f] (the inverse of [cornerPoints]). */
+private fun perspectiveFor(t: VideoText, l: com.hinterlay.app.editor.TextLayer, k: Int, f: Offset, w: Float, h: Float): List<Float>? {
+    val m = itemBox(t, l, w)?.takeIf { it.width > 1f && it.height > 1f } ?: return null
+    val dx = f.x - l.x * w; val dy = f.y - l.y * h
+    val rad = Math.toRadians(-l.rotation.toDouble()); val cs = kotlin.math.cos(rad).toFloat(); val sn = kotlin.math.sin(rad).toFloat()
+    val lx = dx * cs - dy * sn; val ly = dx * sn + dy * cs
+    val p = (l.perspective ?: List(8) { 0f }).toMutableList()
+    p[k * 2] = ((lx - (if (k == 0 || k == 3) -m.width / 2 else m.width / 2)) / m.width).coerceIn(-1.5f, 1.5f)
+    p[k * 2 + 1] = ((ly - (if (k < 2) -m.height / 2 else m.height / 2)) / m.height).coerceIn(-1.5f, 1.5f)
+    return p
+}
+
 /** Whether (px, py) falls inside a picture layer's rotated box. */
 private fun imageHit(t: VideoText, l: com.hinterlay.app.editor.TextLayer, w: Float, h: Float, px: Float, py: Float): Boolean {
     val bw = l.sizeRel * w; val bh = bw * t.imageAspect
@@ -441,7 +499,7 @@ private fun imageHit(t: VideoText, l: com.hinterlay.app.editor.TextLayer, w: Flo
 
 /** The text's motion path (dashed) with its keyframe dots, and where it is now. */
 @Composable
-private fun MotionPathOverlay(t: VideoText, playhead: Long) {
+private fun MotionPathOverlay(t: VideoText, playhead: Long, corners: Boolean = false) {
     val ink = Color.White
     Canvas(Modifier.fillMaxSize()) {
         val pts = t.position.samples()
@@ -469,6 +527,14 @@ private fun MotionPathOverlay(t: VideoText, playhead: Long) {
                 }
             }
             drawCircle(ink, 10.dp.toPx(), centre, style = Stroke(2.dp.toPx()))
+            // Shape mode: the warped outline and its four corner dots to drag.
+            if (corners) t.layerAt(playhead)?.let { layer -> cornerPoints(t, layer, size.width, size.height) }?.let { q ->
+                for (i in 0 until 4) {
+                    drawLine(Color.Black.copy(alpha = 0.4f), q[i], q[(i + 1) % 4], 3.dp.toPx())
+                    drawLine(ink, q[i], q[(i + 1) % 4], 1.5.dp.toPx())
+                }
+                q.forEach { c -> drawCircle(Color.Black.copy(alpha = 0.45f), 11.dp.toPx(), c); drawCircle(ink, 8.dp.toPx(), c) }
+            }
         }
     }
 }
@@ -726,7 +792,7 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                 LabeledSlider("Spacing", t.spacing.at(playhead), -0.1f..0.8f, "%.2f".format(t.spacing.at(playhead))) { vm.spacingText(t.id, it, record = false) }
             }
             Panel.BEND -> if (t != null) {
-                Text("Perspective · lay it on a wall, the floor or the ceiling", style = MaterialTheme.typography.labelLarge)
+                Text("Perspective · drag the four corner dots on the video, or pick a shape", style = MaterialTheme.typography.labelLarge)
                 ChipRow {
                     PerspectiveShapes.forEach { (name, corners) ->
                         Chip(t.style.perspective == corners, { vm.setPerspective(t.id, corners) }, { Text(name) }, leadingIcon = chipIcon(perspectiveIcon(name)))
