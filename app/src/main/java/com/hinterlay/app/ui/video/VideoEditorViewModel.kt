@@ -108,7 +108,6 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     private var stillJob: Job? = null
     private var playJob: Job? = null
     private var audio: AudioTrack? = null
-    private var mixCache: Pair<VideoProject, ShortArray?>? = null
     private var buffers = arrayOfNulls<Bitmap>(2)
     private var bufIndex = 0
 
@@ -370,7 +369,6 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         if (ms < 300) { f.delete(); return }
         val v = VoiceOver(newId(), f.path, recordStart, ms.coerceAtMost(_project.value.durationMs - recordStart))
         edit { it.copy(voices = it.voices + v) }
-        mixCache = null
         _selection.value = Selection.Voice(v.id)
     }
 
@@ -380,7 +378,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
 
     fun setRatio(r: VideoRatio) { edit { it.copy(ratio = r) }; rebuildRenderer() }
     fun setFill(fill: Boolean) = edit { it.copy(fill = fill) }
-    fun setMusic(m: VideoMusic?) { edit { it.copy(music = m) }; mixCache = null }
+    fun setMusic(m: VideoMusic?) { edit { it.copy(music = m) } }
     fun builtInMusic(track: Music.Track) = setMusic(VideoMusic(null, track, track.label))
     fun pickedMusic(uri: Uri, fallback: String) {
         runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -502,8 +500,10 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         stillJob?.cancel()
         playJob = viewModelScope.launch(Dispatchers.Default) {
             val startT = _playhead.value
-            if (!muted) startAudio(p, startT) // muted while recording a voice-over, so the mic only hears the voice
             val wall = SystemClock.elapsedRealtime()
+            // Pictures start at once; the sound joins when its first piece is mixed, at the matching moment.
+            // Muted while recording a voice-over, so the mic only hears the voice.
+            if (!muted) audioStart = viewModelScope.launch(Dispatchers.IO) { startAudio(p, startT, wall) }
             renderLock.withLock { ensureRenderer().fastPreview = true }
             var drawn = 0; var renderMs = 0L
             val frameMs = 1000.0 / VideoExport.FPS
@@ -534,45 +534,75 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
 
     fun pause() { _playing.value = false; playJob?.cancel(); playJob = null; stopAudio(); requestStill() }
 
-    private suspend fun startAudio(p: VideoProject, fromMs: Long) {
-        val cached = mixCache?.takeIf { it.first.clips == p.clips && it.first.music == p.music && it.first.voices == p.voices && it.first.duckMusic == p.duckMusic }?.second
-        if (cached == null) mixCache = null // let the old sound go before the new one is made (both are long arrays)
-        val mix = cached ?: withContext(Dispatchers.IO) {
-            try { AudioMix.mix(ctx, p) } catch (e: OutOfMemoryError) {
-                android.util.Log.w("VideoPreview", "not enough memory for the sound of ${p.durationMs} ms; playing silent", e); null
-            }
-        }.also { if (cached == null && it != null) mixCache = p to it }
-        mix ?: return
-        val start = ((fromMs * Music.RATE / 1000).toInt() * Music.CHANNELS).coerceIn(0, mix.size)
-        if (start >= mix.size) return
-        // Streamed from the mix in small pieces: no copy of the rest of the video's sound (a static buffer of a long
-        // video was another ~50 MB and ran the app out of memory).
+    private suspend fun startAudio(p: VideoProject, fromMs: Long, wall: Long) {
+        // Sound is mixed a piece at a time from the playhead (AudioMix.Preview), a few pieces ahead of what is
+        // heard. Only the first short piece is waited for, so pictures and sound start together at once; the whole
+        // video's sound used to be mixed first (~20 s for a 6 minute video, and Play looked broken meanwhile). The
+        // pictures don't wait for it: whatever already played while the first piece was mixed is skipped.
+        val mix = AudioMix.Preview(ctx, p)
+        var next = (fromMs * Music.RATE / 1000).toInt()
+        if (next >= mix.totalFrames) return
+        val t0 = SystemClock.elapsedRealtime()
+        val first = runCatching { mix.piece(next, FIRST_PIECE) }
+            .onFailure { android.util.Log.w("VideoPreview", "sound failed; playing silent", it) }.getOrNull() ?: return
+        next += first.size / Music.CHANNELS
+        if (!kotlinx.coroutines.currentCoroutineContext().isActive || !_playing.value) return
+        // Frames of sound the pictures are already past (a little ahead for the track's own start-up).
+        var skip = ((SystemClock.elapsedRealtime() - wall + 40) * Music.RATE / 1000).toInt()
+        android.util.Log.d("VideoPreview", "first sound piece in ${SystemClock.elapsedRealtime() - t0} ms, joining ${skip * 1000L / Music.RATE} ms in")
         val track = runCatching {
             val min = AudioTrack.getMinBufferSize(Music.RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
             AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(Music.RATE).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(maxOf(min, Music.RATE)).build() // ~0.25 s
+                .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(maxOf(min, Music.RATE * 2)).build() // ~0.5 s
         }.getOrNull() ?: return
-        var pos = start
-        pos += track.write(mix, pos, minOf(Music.RATE / 2, mix.size - pos), AudioTrack.WRITE_NON_BLOCKING).coerceAtLeast(0)
+        // Paused while the track was being made: never start sound after Pause.
+        if (!kotlinx.coroutines.currentCoroutineContext().isActive || !_playing.value) { track.release(); return }
+        var buf = first
+        var off = minOf(skip, buf.size / Music.CHANNELS) * Music.CHANNELS
+        skip -= off / Music.CHANNELS
+        off += track.write(buf, off, buf.size - off, AudioTrack.WRITE_NON_BLOCKING).coerceAtLeast(0)
         runCatching { track.play() }
         audio = track
-        audioFeed = viewModelScope.launch(Dispatchers.IO) {
-            while (isActive && pos < mix.size) {
-                val n = synchronized(track) {
-                    if (audio !== track) -1 else track.write(mix, pos, minOf(8192, mix.size - pos), AudioTrack.WRITE_NON_BLOCKING)
+        // Pieces are mixed on their own coroutine, up to 2 ahead, so a slow piece never leaves the speaker empty.
+        val pieces = kotlinx.coroutines.channels.Channel<ShortArray>(2)
+        val maker = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                while (isActive && next < mix.totalFrames) {
+                    val pc = mix.piece(next, PIECE)
+                    if (pc.isEmpty()) break
+                    next += pc.size / Music.CHANNELS
+                    pieces.send(pc)
                 }
-                if (n < 0) break
-                pos += n
-                if (n == 0) delay(20)
-            }
+            } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException) android.util.Log.w("VideoPreview", "sound piece failed", e)
+            } finally { pieces.close() }
+        }
+        audioFeed = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                while (isActive) {
+                    if (off >= buf.size) {
+                        buf = pieces.receiveCatching().getOrNull() ?: break
+                        off = minOf(skip, buf.size / Music.CHANNELS) * Music.CHANNELS; skip -= off / Music.CHANNELS
+                        continue
+                    }
+                    val n = synchronized(track) {
+                        if (audio !== track) -1 else track.write(buf, off, minOf(8192, buf.size - off), AudioTrack.WRITE_NON_BLOCKING)
+                    }
+                    if (n < 0) break
+                    off += n
+                    if (n == 0) delay(20)
+                }
+            } finally { maker.cancel() }
         }
     }
 
     private var audioFeed: Job? = null
+    private var audioStart: Job? = null
 
     private fun stopAudio() {
+        audioStart?.cancel(); audioStart = null
         audioFeed?.cancel(); audioFeed = null
         val t = audio ?: return
         synchronized(t) { audio = null; runCatching { t.stop(); t.release() } }
@@ -583,7 +613,6 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     fun exportVideo(quality: VideoExport.Quality) {
         if (_export.value is ExportUi.Running) return
         pause()
-        mixCache = null // the export makes its own sound
         _export.value = ExportUi.Running(0f)
         val p = _project.value
         viewModelScope.launch(Dispatchers.Default) {
@@ -616,5 +645,10 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     private var lastId = System.currentTimeMillis()
     private fun newId(): Long { lastId = maxOf(lastId + 1, System.currentTimeMillis()); return lastId }
 
-    companion object { const val PREVIEW_SHORT = 480 }
+    companion object {
+        const val PREVIEW_SHORT = 480
+        /** Preview sound pieces, in 44.1 kHz frames: a short first one so Play answers at once, then 2 s. */
+        const val FIRST_PIECE = Music.RATE / 2
+        const val PIECE = Music.RATE * 2
+    }
 }

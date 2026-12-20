@@ -128,6 +128,130 @@ object AudioMix {
         return if (any) acc else null
     }
 
+    /**
+     * The preview's sound, one piece at a time from any point, mixed like [mix] (clips with trim/speed/volume/reverse,
+     * looped music with its fades and ducking, voice-overs). Play used to wait for the whole video's sound first:
+     * ~20 s for a 6 minute video, which looked like Play doing nothing. Now only the first short piece is waited for.
+     * Each piece is decoded on its own, so speech clean-up restarts at piece edges: fine for listening; the export
+     * uses [mix].
+     */
+    class Preview(private val context: Context, private val project: VideoProject) {
+        val totalFrames = (project.durationMs * Music.RATE / 1000).toInt()
+        private val song: ShortArray? by lazy { project.music?.builtIn?.let { Music.synth(it, project.durationMs / 1000.0) } }
+        private val songFrames: Int by lazy {
+            project.music?.uri?.let { (Music.durationMs(context, it) * Music.RATE / 1000).toInt() } ?: 0
+        }
+        private val voicePcm = HashMap<Long, ShortArray?>()
+        private fun voice(v: VoiceOver): ShortArray? = voicePcm.getOrPut(v.id) {
+            com.hinterlay.app.audio.VoiceRecorder.read(File(v.path))?.let { VoiceEnhance.voiceOver(context, v.path, it, v.noise, v.boost) }
+        }
+        private fun voiceSpan(v: VoiceOver): IntRange {
+            val a = (v.startMs * Music.RATE / 1000).toInt()
+            return a until a + (v.durationMs * Music.RATE / 1000).toInt()
+        }
+
+        /** [frames] stereo frames from [from] (fewer at the end of the video); silence is zeros. */
+        fun piece(from: Int, frames: Int): ShortArray {
+            val n = minOf(frames, totalFrames - from).coerceAtLeast(0)
+            val acc = ShortArray(n * Music.CHANNELS)
+            if (n == 0) return acc
+            val to = from + n
+            fun add(f: Int, l: Float, r: Float) {
+                if (f < from || f >= to) return
+                val i = (f - from) * 2
+                acc[i] = (acc[i] + l).toInt().coerceIn(-32768, 32767).toShort()
+                acc[i + 1] = (acc[i + 1] + r).toInt().coerceIn(-32768, 32767).toShort()
+            }
+
+            project.music?.let { m ->
+                // Ducking envelope as in [mix]; started 0.6 s early so its slow release is right at the piece's start.
+                val duck: FloatArray? = if (project.duckMusic && project.voices.isNotEmpty()) {
+                    val spans = project.voices.map { voiceSpan(it) }
+                    val down = 1f / (0.15f * Music.RATE); val up = 1f / (0.6f * Music.RATE)
+                    val out = FloatArray(n); var e = 0f
+                    for (f in (from - (0.6f * Music.RATE).toInt()).coerceAtLeast(0) until to) {
+                        e = if (spans.any { f in it }) minOf(1f, e + down) else maxOf(0f, e - up)
+                        if (f >= from) out[f - from] = e
+                    }
+                    out
+                } else null
+                val fi = 150 * Music.RATE / 1000; val fo = 1200 * Music.RATE / 1000
+                val put = { f: Int, l: Int, r: Int ->
+                    var g = m.volume
+                    if (f < fi) g *= f / fi.toFloat()
+                    if (f > totalFrames - fo) g *= (totalFrames - f) / fo.toFloat()
+                    if (duck != null && f in from until to) g *= 1f - 0.7f * duck[f - from]
+                    add(f, l * g, r * g)
+                }
+                val s = song
+                if (s != null) {
+                    for (f in from until minOf(to, s.size / 2)) put(f, s[2 * f].toInt(), s[2 * f + 1].toInt())
+                } else if (m.uri != null && songFrames > 0) {
+                    var f = from // looped like [mix]: the song starts again from its beginning
+                    while (f < to) {
+                        val at = f % songFrames
+                        val len = minOf(to - f, songFrames - at)
+                        val base = f - at
+                        val offMs = at * 1000L / Music.RATE
+                        val first = (offMs * Music.RATE / 1000).toInt()
+                        val got = Music.stream(context, m.uri, offMs, len * 1000L / Music.RATE + 2) { k, l, r -> put(base + first + k, l, r) }
+                        if (got <= 0) break
+                        f += len
+                    }
+                }
+            }
+
+            var startMs = 0L
+            for (clip in project.clips) {
+                val base = (startMs * Music.RATE / 1000).toInt()
+                val outFrames = (clip.playedMs * Music.RATE / 1000).toInt()
+                startMs += clip.playedMs
+                if (clip.volume <= 0.01f || clip.photo) continue
+                val a = maxOf(from, base) - base; val b = minOf(to, base + outFrames) - base // this piece, in clip frames
+                if (a >= b) continue
+                val sp = clip.speed.toDouble(); val vol = clip.volume
+                if (clip.reversed) {
+                    val srcFrames = ((clip.trimEndMs - clip.trimStartMs) * Music.RATE / 1000).toInt()
+                    val hi = srcFrames - 1 - (a * sp).toInt(); val lo = (srcFrames - 1 - ((b - 1) * sp).toInt()).coerceAtLeast(0)
+                    if (hi < lo) continue
+                    val offMs = lo * 1000L / Music.RATE; val first = (offMs * Music.RATE / 1000).toInt()
+                    val part = Music.decode(context, clip.uri, clip.trimStartMs + offMs, (hi - first + 1) * 1000L / Music.RATE + 2)
+                        ?.let { cleanUp(context, clip, it) } ?: continue
+                    for (f in a until b) {
+                        val i = (srcFrames - 1 - (f * sp).toInt() - first) * 2
+                        if (i < 0 || i + 1 >= part.size) continue
+                        add(base + f, part[i] * vol, part[i + 1] * vol)
+                    }
+                } else {
+                    val k0 = (a * sp).toInt(); val k1 = ((b - 1) * sp).toInt() + 1
+                    val offMs = k0 * 1000L / Music.RATE; val first = (offMs * Music.RATE / 1000).toInt()
+                    val place = { k: Int, l: Int, r: Int ->
+                        val src = first + k // source frame from the trim start
+                        var f = kotlin.math.ceil(src / sp).toInt()
+                        val end = minOf(kotlin.math.ceil((src + 1) / sp).toInt(), b)
+                        while (f < end) { add(base + f, l * vol, r * vol); f++ }
+                    }
+                    val enh = if (clip.clean != NoiseReduction.OFF || clip.boost) VoiceEnhance.Stream(context, clip.clean, clip.boost, place) else null
+                    Music.stream(context, clip.uri, clip.trimStartMs + offMs, (k1 - first) * 1000L / Music.RATE + 2) { k, l, r ->
+                        if (enh != null) enh.put(l, r) else place(k, l, r)
+                    }
+                    enh?.finish()
+                }
+            }
+
+            for (v in project.voices) {
+                val span = voiceSpan(v)
+                if (span.last < from || span.first >= to) continue
+                val pcm = voice(v) ?: continue
+                for (f in maxOf(from, span.first) until minOf(to, span.first + pcm.size)) {
+                    val s = pcm[f - span.first] * v.volume
+                    add(f, s, s)
+                }
+            }
+            return acc
+        }
+    }
+
     /** A clip's decoded stereo sound with its speech clean-up and boost (unchanged when both are off). */
     private fun cleanUp(context: Context, clip: VideoClip, src: ShortArray): ShortArray {
         if (clip.clean == NoiseReduction.OFF && !clip.boost) return src
