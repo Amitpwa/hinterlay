@@ -400,6 +400,18 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
      * Text to speech: the made WAV becomes a voice-over at the playhead (no noise clean-up or boost: it is already
      * clean), and with [asText] the words show as a text for as long as they are spoken.
      */
+    /** Every blend mode applied to text [id] on the current preview frame, as small tiles (empty if it isn't on screen). */
+    suspend fun blendSamples(id: Long, w: Int, h: Int): Map<com.hinterlay.app.video.TextBlend, android.graphics.Bitmap> {
+        val t = text(id) ?: return emptyMap()
+        val layer = t.layerAt(_playhead.value) ?: return emptyMap()
+        val frame = _frame.value?.takeIf { !it.isRecycled }?.let { runCatching { it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) }.getOrNull() } ?: return emptyMap()
+        return withContext(Dispatchers.Default) {
+            try {
+                com.hinterlay.app.video.TextBlend.entries.mapNotNull { b -> com.hinterlay.app.video.blendSample(frame, t, layer, b, w, h)?.let { b to it } }.toMap()
+            } finally { frame.recycle() }
+        }
+    }
+
     // ---- Cover: frame 0 of the export shows it.
     fun setCoverAt(ms: Long) = edit { it.copy(coverMs = ms.coerceIn(0, (it.durationMs - 1).coerceAtLeast(0)), coverImage = null) }
     fun clearCover() = edit { it.copy(coverMs = null, coverImage = null) }

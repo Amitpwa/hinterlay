@@ -500,3 +500,40 @@ class VideoRenderer(
         }
     }
 }
+
+/**
+ * What [t] looks like with [blend] over [backdrop] (a preview frame), cut to the area around it and scaled to
+ * [outW] x [outH]: for the blend tiles, so every mode can be seen before it's picked. Stands alone (own bitmaps),
+ * so it can run next to the preview renderer. The subject cut-out is left out (the words show in full).
+ */
+fun blendSample(backdrop: Bitmap, t: VideoText, layer: com.hinterlay.app.editor.TextLayer, blend: TextBlend, outW: Int, outH: Int): Bitmap? {
+    val w = backdrop.width; val h = backdrop.height
+    val l = (if (t.image != null) layer.copy(image = t.image, imageAspect = t.imageAspect) else layer).copy(behindSubject = false)
+    val box = if (t.image != null) (l.sizeRel * w).let { it to it * t.imageAspect }
+        else Compositor.measure(l, w)?.let { it.width.toFloat() to it.height.toFloat() } ?: return null
+    val out = backdrop.copy(Bitmap.Config.ARGB_8888, true)
+    val lay = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = Canvas(lay)
+    Compositor.drawLayer(c, l, w, h)
+    if (t.sceneBlend > 0.01f) {
+        val a = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
+        Canvas(a).drawBitmap(lay, 0f, 0f, null)
+        c.drawBitmap(backdrop, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+            blendMode = android.graphics.BlendMode.HARD_LIGHT; alpha = (t.sceneBlend.coerceIn(0f, 1f) * 255).toInt()
+        })
+        c.drawBitmap(a, 0f, 0f, Paint().apply { blendMode = android.graphics.BlendMode.DST_IN })
+        a.recycle()
+    }
+    Canvas(out).drawBitmap(lay, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { blendMode = blend.mode })
+    lay.recycle()
+    // Around the item, at the tile's shape.
+    val cx = l.x * w; val cy = l.y * h
+    var cw = box.first * 1.1f; var ch = cw * outH / outW
+    if (ch < box.second * 1.3f) { ch = box.second * 1.3f; cw = ch * outW / outH }
+    val r = Rect((cx - cw / 2).toInt(), (cy - ch / 2).toInt(), (cx + cw / 2).toInt(), (cy + ch / 2).toInt())
+    val tile = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+    Canvas(tile).apply { drawColor(Color.BLACK); drawBitmap(out, r, Rect(0, 0, outW, outH), Paint(Paint.FILTER_BITMAP_FLAG)) }
+    out.recycle()
+    return tile
+}

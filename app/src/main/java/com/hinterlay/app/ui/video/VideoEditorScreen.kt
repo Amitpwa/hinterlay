@@ -812,11 +812,21 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LabeledSlider("Scene blend", t.sceneBlend, 0f..1f, "%.0f%%".format(t.sceneBlend * 100)) { v -> vm.updateText(t.id, record = false) { it.copy(sceneBlend = v) } }
                 Text("Blend mode", style = MaterialTheme.typography.labelLarge)
-                ChipRow {
+                // Each mode drawn on this very frame, so it's clear what it does (and when a colour makes no change).
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val tw = with(density) { 68.dp.roundToPx() }; val th = with(density) { 56.dp.roundToPx() }
+                val samples by androidx.compose.runtime.produceState(emptyMap<com.hinterlay.app.video.TextBlend, android.graphics.Bitmap>(),
+                    t.id, t.style, t.sceneBlend, playhead / 200) { value = vm.blendSamples(t.id, tw, th) }
+                TileRow {
                     com.hinterlay.app.video.TextBlend.entries.forEach { b ->
-                        Chip(t.blend == b, { vm.updateText(t.id) { it.copy(blend = b) } }, { Text(b.label) }, leadingIcon = chipIconFor(b.label))
+                        val img = samples[b]?.asImageBitmap()
+                        OptionTile(b.label, t.blend == b, { vm.updateText(t.id) { it.copy(blend = b) } }) {
+                            if (img != null) drawImage(img, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()))
+                        }
                     }
                 }
+                if (samples.isEmpty()) Text("Move to a moment where the text is on screen to see each mode.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ChipRow {
                     // One-tap mixes that usually look right.
                     listOf(
@@ -828,7 +838,7 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                         SecondaryButton(name, { vm.updateText(t.id) { it.copy(blend = v.first, sceneBlend = v.second) } })
                     }
                 }
-                Text("Multiply darkens like ink, Screen lightens like light, Overlay and Soft light mix both. White text under Multiply disappears: pick a darker colour.",
+                Text("Modes mix the letters' colour with the video: white letters vanish in Multiply, Darken and Burn and look plain in Screen, Lighten and Dodge; black ones the other way round. A colour in between (Style) shows every mode.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Panel.PHOTO -> if (c != null) {
