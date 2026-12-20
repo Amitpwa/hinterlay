@@ -136,6 +136,8 @@ data class TextLayer(
     val materialLight: Float = 0.5f,
     /** Drawn between the background and the detected subject. */
     val behindSubject: Boolean = true,
+    /** How the layer mixes with the photo under it (Multiply = ink, Screen = light, ...). Normal = drawn as is. */
+    val blend: com.hinterlay.app.video.TextBlend = com.hinterlay.app.video.TextBlend.NORMAL,
     val visible: Boolean = true,
     /**
      * A picture or sticker instead of words: path of a PNG in the app's files. Its width is [sizeRel] x the photo

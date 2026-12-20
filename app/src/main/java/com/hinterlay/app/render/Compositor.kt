@@ -315,8 +315,22 @@ object Compositor {
         xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
     }
 
+    private val blendPaint = Paint()
+
     fun drawLayer(canvas: Canvas, layer: TextLayer, imageWidth: Int, imageHeight: Int) {
         if (!layer.visible) return
+        if (layer.blend != com.hinterlay.app.video.TextBlend.NORMAL) {
+            // Drawn into its own layer, which then mixes with what's under it in the blend mode.
+            val p = synchronized(blendPaint) { Paint(blendPaint).apply { blendMode = layer.blend.mode } }
+            val saved = canvas.saveLayer(null, p)
+            drawLayerUnblended(canvas, layer, imageWidth, imageHeight)
+            canvas.restoreToCount(saved)
+            return
+        }
+        drawLayerUnblended(canvas, layer, imageWidth, imageHeight)
+    }
+
+    private fun drawLayerUnblended(canvas: Canvas, layer: TextLayer, imageWidth: Int, imageHeight: Int) {
         val mask = layer.eraseMask
         if (mask == null) {
             drawLayerContent(canvas, layer, imageWidth, imageHeight)

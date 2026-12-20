@@ -1570,6 +1570,14 @@ private fun ColorPanel(layer: TextLayer, onChange: Edit, palette: List<Int>) {
 
 @Composable
 private fun EffectsPanel(layer: TextLayer, onChange: Edit) {
+    Text("Blend with the photo", style = MaterialTheme.typography.labelLarge)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.hinterlay.app.video.TextBlend.entries.forEach { b ->
+            Chip(layer.blend == b, { onChange { it.copy(blend = b) } }, { Text(b.label) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(b.label))
+        }
+    }
+    Text("Mixes the letters' colour with the photo: Multiply darkens like ink, Screen lightens like light. White letters vanish in Multiply and look plain in Screen: a colour in between shows every mode.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("3D look", style = MaterialTheme.typography.labelLarge)
     MaterialStrip(layer, onChange)
     val isMaterial = layer.material != com.hinterlay.app.editor.TextMaterial.NONE

@@ -217,7 +217,7 @@ object HistoryStore {
             arr.put(
                 JSONObject()
                     .put("text", l.text).put("font", l.font.name).put("weight", l.weight.name)
-                    .put("italic", l.italic).put("textCase", l.textCase.name).put("perspective", l.perspective?.let { p -> JSONArray(p.map { it.toDouble() }) } ?: JSONObject.NULL).put("curve", l.curve?.let { p -> JSONArray(p.map { it.toDouble() }) } ?: JSONObject.NULL).put("sizeRel", l.sizeRel.toDouble()).put("color", l.color)
+                    .put("italic", l.italic).put("textCase", l.textCase.name).put("perspective", l.perspective?.let { p -> JSONArray(p.map { it.toDouble() }) } ?: JSONObject.NULL).put("curve", l.curve?.let { p -> JSONArray(p.map { it.toDouble() }) } ?: JSONObject.NULL).put("blend", l.blend.name).put("sizeRel", l.sizeRel.toDouble()).put("color", l.color)
                     .put("opacity", l.opacity.toDouble()).put("x", l.x.toDouble()).put("y", l.y.toDouble())
                     .put("rotation", l.rotation.toDouble()).put("letterSpacing", l.letterSpacing.toDouble())
                     .put("align", l.align.name).put("strokeWidth", l.strokeWidth.toDouble())
@@ -258,6 +258,7 @@ object HistoryStore {
         perspective = o.optJSONArray("perspective")?.let { a -> if (a.length() == 8) List(8) { a.getDouble(it).toFloat() } else null },
         curve = o.optJSONArray("curve")?.let { a -> if (a.length() == 8) List(8) { a.getDouble(it).toFloat() } else null },
         behindSubject = o.optBoolean("behindSubject", true),
+        blend = o.enum("blend", com.hinterlay.app.video.TextBlend.NORMAL),
         visible = o.optBoolean("visible", true),
         image = o.optString("image").takeIf { it.isNotEmpty() && it != "null" && java.io.File(it).exists() },
         imageAspect = o.optDouble("imageAspect", 1.0).toFloat(),
