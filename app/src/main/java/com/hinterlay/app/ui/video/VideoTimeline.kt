@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.video
 
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.gestures.calculateZoom
@@ -107,6 +108,8 @@ fun VideoTimeline(
     onAddPicture: () -> Unit = {},
     onAddClips: () -> Unit = {},
     onAddVoice: () -> Unit = {},
+    /** Long-press on a clip without moving it: the clip's sound menu (detach, mute, reattach). */
+    onClipHold: (VideoClip) -> Unit = {},
     /** Two-finger pinch: the factor the fingers spread by since the last event (>1 = zoom in). */
     onZoom: (Float) -> Unit = {},
 ) {
@@ -179,6 +182,10 @@ fun VideoTimeline(
         val d = drag ?: return
         drag = null
         when {
+            d.clipId != null && d.move.getDistance() < with(density) { 10.dp.toPx() } -> {
+                // Held but not moved: not a reorder, the clip's sound menu.
+                project.clips.firstOrNull { it.id == d.clipId }?.let(onClipHold)
+            }
             d.clipId != null -> {
                 val target = clipIndexAt(fingerMs(d), d.clipId)
                 if (target != project.clips.indexOfFirst { it.id == d.clipId }) vm.moveClipTo(d.clipId, target)
@@ -194,7 +201,13 @@ fun VideoTimeline(
         start = { clipId, textId, at -> drag = TimelineDrag(clipId, textId, at) },
         move = { by -> drag = drag?.let { it.copy(move = it.move + by) } },
         end = { endDrag() },
-        cancel = { drag = null },
+        // A long-press lifted without moving ends as "cancel" (the clip's tap handler takes the finger-up): that's the
+        // clip's hold menu. A real cancel (the system took the gesture) after a move just drops the drag.
+        cancel = {
+            val d = drag
+            drag = null
+            if (d?.clipId != null && d.move.getDistance() < with(density) { 10.dp.toPx() }) project.clips.firstOrNull { it.id == d.clipId }?.let(onClipHold)
+        },
     )
 
     BoxWithConstraints(modifier.fillMaxWidth().pointerInput(Unit) {
@@ -404,8 +417,20 @@ private fun ClipBlock(vm: VideoEditorViewModel, clip: VideoClip, x: Dp, w: Dp, s
     Box(
         Modifier.offset(x = x, y = 4.dp).longDrag(clip.id, null, drag, callbacks).width(w - 2.dp).height(CLIP_H).clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(if (selected) 2.dp else 0.dp, if (selected) ink else Color.Transparent, RoundedCornerShape(8.dp))
-            .clickable { vm.select(if (selected) Selection.None else Selection.Clip(clip.id)) },
+            .clickable { vm.select(if (selected) Selection.None else Selection.Clip(clip.id)) }
+            // Every clip has its own ring so neighbours read apart: solid for video, dashed for a photo; thick when selected.
+            .drawWithContent {
+                drawContent()
+                val sw = (if (selected) 2.5.dp else 1.5.dp).toPx()
+                val r = 8.dp.toPx()
+                drawRoundRect(
+                    if (selected) ink else ink.copy(alpha = 0.55f), topLeft = Offset(sw / 2, sw / 2),
+                    size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(r),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(sw, pathEffect = if (clip.photo && !selected)
+                        androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())) else null),
+                )
+            },
     ) {
         Row(Modifier.fillMaxSize()) {
             var t = clip.trimStartMs
@@ -418,7 +443,8 @@ private fun ClipBlock(vm: VideoEditorViewModel, clip: VideoClip, x: Dp, w: Dp, s
             }
         }
         // Small badges: speed and "◀◀" for a clip that plays backwards.
-        val badge = listOfNotNull(if (clip.photo) "Photo" else null, if (clip.reversed) "◀◀" else null, if (clip.speed != 1f) "${clip.speed}×" else null).joinToString(" ")
+        val badge = listOfNotNull(if (clip.photo) "Photo" else null,
+            if (clip.audioDetached) "Sound detached" else if (!clip.photo && clip.volume < 0.01f) "Muted" else null, if (clip.reversed) "◀◀" else null, if (clip.speed != 1f) "${clip.speed}×" else null).joinToString(" ")
         if (badge.isNotEmpty()) Text(badge, style = MaterialTheme.typography.labelSmall, color = Color.White,
             modifier = Modifier.align(Alignment.TopEnd).padding(end = if (selected) 20.dp else 6.dp, top = 4.dp).background(Color(0x99000000), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
         if (selected) {

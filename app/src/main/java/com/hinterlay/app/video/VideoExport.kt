@@ -70,7 +70,7 @@ object AudioMix {
 
         var startMs = 0L
         for (clip in project.clips) {
-            if (clip.volume > 0.01f && !clip.photo) { // a photo has no sound
+            if (clip.playsSound) { // a photo has no sound; a detached sound plays from the voice lane
                 val outFrames = (clip.playedMs * Music.RATE / 1000).toInt()
                 val base = (startMs * Music.RATE / 1000).toInt()
                 val vol = clip.volume
@@ -205,7 +205,7 @@ object AudioMix {
                 val base = (startMs * Music.RATE / 1000).toInt()
                 val outFrames = (clip.playedMs * Music.RATE / 1000).toInt()
                 startMs += clip.playedMs
-                if (clip.volume <= 0.01f || clip.photo) continue
+                if (!clip.playsSound) continue
                 val a = maxOf(from, base) - base; val b = minOf(to, base + outFrames) - base // this piece, in clip frames
                 if (a >= b) continue
                 val sp = clip.speed.toDouble(); val vol = clip.volume

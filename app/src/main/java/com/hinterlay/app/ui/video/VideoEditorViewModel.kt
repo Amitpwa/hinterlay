@@ -421,12 +421,41 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         if (at < 100 || at > v.durationMs - 100) return
         val srcAt = (at * v.speed).toLong()
         val second = v.copy(id = newId(), startMs = v.startMs + at, durationMs = v.durationMs - at, offsetMs = v.offsetMs + srcAt)
-        edit { p -> p.copy(voices = p.voices.flatMap { if (it.id == id) listOf(it.copy(durationMs = at), second) else listOf(it) }) }
+        edit { p -> p.copy(voices = p.voices.flatMap { if (it.id == id) listOf(it.copy(durationMs = at, pristine = false), second.copy(pristine = false)) else listOf(it) }) }
         _selection.value = Selection.Voice(second.id)
     }
 
     fun voice(id: Long) = _project.value.voices.firstOrNull { it.id == id }
-    fun updateVoice(id: Long, record: Boolean = true, f: (VoiceOver) -> VoiceOver) = edit(record) { p -> p.copy(voices = p.voices.map { if (it.id == id) f(it) else it }) }
+    fun updateVoice(id: Long, record: Boolean = true, f: (VoiceOver) -> VoiceOver) = edit(record) { p ->
+        p.copy(voices = p.voices.map { if (it.id == id) f(it).let { n -> if (n != it) n.copy(pristine = false) else n } else it })
+    }
+
+    /**
+     * Takes a clip's own sound off into its own item in the voice lane, at the same place and with the same volume,
+     * speed and clean-up, so it can be moved, split or cleaned on its own. The clip goes silent.
+     */
+    fun detachAudio(clipId: Long) {
+        val p = _project.value
+        val i = p.clips.indexOfFirst { it.id == clipId }.takeIf { it >= 0 } ?: return
+        val c = p.clips[i]
+        if (c.photo || c.reversed || c.audioDetached) return
+        val v = VoiceOver(newId(), "", p.clipStarts()[i], c.playedMs, c.volume.coerceAtLeast(0.05f), c.clean, c.boost,
+            offsetMs = c.trimStartMs, source = c.uri, speed = c.speed, fromClip = c.id, pristine = true)
+        edit { q -> q.copy(clips = q.clips.map { if (it.id == clipId) it.copy(audioDetached = true) else it }, voices = q.voices + v) }
+        _selection.value = Selection.Voice(v.id)
+    }
+
+    /** The unchanged detached sound of [clipId], if there is one (only that can go back to its clip). */
+    fun reattachable(clipId: Long): VoiceOver? = _project.value.voices.firstOrNull { it.fromClip == clipId && it.pristine }
+
+    fun reattachAudio(clipId: Long) {
+        val v = reattachable(clipId) ?: return
+        edit { q -> q.copy(clips = q.clips.map { if (it.id == clipId) it.copy(audioDetached = false) else it }, voices = q.voices.filterNot { it.id == v.id }) }
+        _selection.value = Selection.Clip(clipId)
+    }
+
+    /** Mute or unmute a clip's own sound (volume 0, or back to as recorded). */
+    fun setClipMuted(clipId: Long, muted: Boolean) = updateClip(clipId) { c -> c.copy(volume = if (muted) 0f else if (c.volume < 0.01f) 1f else c.volume) }
     fun setDuckMusic(on: Boolean) = edit { it.copy(duckMusic = on) }
 
     fun setRatio(r: VideoRatio) { edit { it.copy(ratio = r) }; rebuildRenderer() }

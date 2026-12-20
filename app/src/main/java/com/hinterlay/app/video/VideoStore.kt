@@ -154,7 +154,7 @@ object VideoStore {
                 JSONObject().put("id", c.id).put("uri", c.uri.toString()).put("sourceMs", c.sourceMs).put("trimStartMs", c.trimStartMs)
                     .put("trimEndMs", c.trimEndMs).put("speed", c.speed.toDouble()).put("volume", c.volume.toDouble())
                     .put("transition", c.transition.name).put("transitionMs", c.transitionMs).put("reversed", c.reversed)
-                    .put("photo", c.photo).put("motion", c.motion.name).put("clean", c.clean.name).put("boost", c.boost)
+                    .put("photo", c.photo).put("motion", c.motion.name).put("clean", c.clean.name).put("boost", c.boost).put("audioDetached", c.audioDetached)
                     .put("adjust", c.adjust.let { a -> JSONObject().put("look", a.look.name).put("brightness", a.brightness.toDouble())
                         .put("contrast", a.contrast.toDouble()).put("saturation", a.saturation.toDouble()).put("warmth", a.warmth.toDouble())
                         .put("vignette", a.vignette.toDouble()) })
@@ -172,7 +172,7 @@ object VideoStore {
                 JSONObject().put("id", v.id).put("path", v.path).put("startMs", v.startMs).put("durationMs", v.durationMs)
                     .put("volume", v.volume.toDouble()).put("noise", v.noise.name).put("boost", v.boost)
                     .put("offsetMs", v.offsetMs).put("source", v.source?.toString() ?: JSONObject.NULL).put("speed", v.speed.toDouble())
-                    .put("fromClip", v.fromClip ?: JSONObject.NULL)
+                    .put("fromClip", v.fromClip ?: JSONObject.NULL).put("pristine", v.pristine)
             }))
             .put("duckMusic", p.duckMusic)
         p.music?.let { m -> o.put("music", JSONObject().put("uri", m.uri?.toString() ?: JSONObject.NULL).put("builtIn", m.builtIn?.name ?: JSONObject.NULL).put("name", m.name).put("volume", m.volume.toDouble())) }
@@ -190,7 +190,7 @@ object VideoStore {
                 volume = c.getDouble("volume").toFloat(), transition = enumOr(c.optString("transition"), Transition.NONE), transitionMs = c.optLong("transitionMs", 500),
                 reversed = c.optBoolean("reversed", false),
                 photo = c.optBoolean("photo", false), motion = enumOr(c.optString("motion"), PhotoMotion.ZOOM_IN),
-                clean = enumOr(c.optString("clean"), NoiseReduction.OFF), boost = c.optBoolean("boost", false),
+                clean = enumOr(c.optString("clean"), NoiseReduction.OFF), boost = c.optBoolean("boost", false), audioDetached = c.optBoolean("audioDetached", false),
                 adjust = c.optJSONObject("adjust")?.let { a -> com.hinterlay.app.render.PhotoAdjust(
                     look = enumOr(a.optString("look"), com.hinterlay.app.render.Look.NORMAL),
                     brightness = a.optDouble("brightness", 0.0).toFloat(), contrast = a.optDouble("contrast", 0.0).toFloat(),
@@ -224,7 +224,7 @@ object VideoStore {
             VoiceOver(v.getLong("id"), v.getString("path"), v.getLong("startMs"), v.getLong("durationMs"),
                 v.optDouble("volume", 1.0).toFloat(), enumOr(v.optString("noise"), NoiseReduction.MEDIUM), v.optBoolean("boost", true),
                 v.optLong("offsetMs", 0), v.optString("source").takeIf { it.isNotEmpty() && it != "null" }?.let { android.net.Uri.parse(it) },
-                v.optDouble("speed", 1.0).toFloat(), if (v.isNull("fromClip") || !v.has("fromClip")) null else v.getLong("fromClip"))
+                v.optDouble("speed", 1.0).toFloat(), if (v.isNull("fromClip") || !v.has("fromClip")) null else v.getLong("fromClip"), v.optBoolean("pristine", false))
         } }.orEmpty().filter { it.source != null || File(it.path).exists() }
         VideoProject(clips, texts, enumOr(o.optString("ratio"), VideoRatio.Story), music, o.optBoolean("fill", true), voices, o.optBoolean("duckMusic", true))
     }.getOrNull()

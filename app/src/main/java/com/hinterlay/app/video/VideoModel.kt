@@ -90,7 +90,12 @@ data class VideoClip(
     val clean: NoiseReduction = NoiseReduction.OFF,
     /** Speech boost on this clip's own sound. */
     val boost: Boolean = false,
+    /** The sound was taken off into its own item in the voice lane ("Detach audio"); the clip itself is silent. */
+    val audioDetached: Boolean = false,
 ) {
+    /** Whether this clip adds its own sound to the mix. */
+    val playsSound: Boolean get() = volume > 0.01f && !photo && !audioDetached
+
     /** How long the clip lasts on the timeline. */
     val playedMs: Long get() = ((trimEndMs - trimStartMs) / speed).toLong().coerceAtLeast(MIN_CLIP_MS)
 
@@ -242,6 +247,8 @@ data class VoiceOver(
     val speed: Float = 1f,
     /** The clip this sound was detached from, for "Reattach audio". */
     val fromClip: Long? = null,
+    /** A detached sound nobody has changed yet (moving, splitting, any setting clears it); only then can it be reattached. */
+    val pristine: Boolean = false,
 ) {
     val endMs get() = startMs + durationMs
     val detached get() = source != null

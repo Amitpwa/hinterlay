@@ -1,5 +1,8 @@
 package com.hinterlay.app.ui.video
 
+import androidx.compose.material.icons.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -203,6 +206,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
     val exportState by vm.export.collectAsState()
     val busy by vm.busy.collectAsState()
     var panel by remember { mutableStateOf(Panel.NONE) }
+    var holdClip by remember { mutableStateOf<Long?>(null) }
     var msPerDp by remember { mutableFloatStateOf(16f) }
     // Timeline height, set by dragging the handle above it (kept for next time); at most ~55% of the screen.
     val sizePrefs = remember { context.getSharedPreferences("video_editor", android.content.Context.MODE_PRIVATE) }
@@ -260,6 +264,10 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
         onRecord = { showVoiceChoice = false; startRecording() },
         onSpeech = { showVoiceChoice = false; showSpeech = true },
     )
+    holdClip?.let { id ->
+        val c = project.clips.firstOrNull { it.id == id }
+        if (c == null) holdClip = null else ClipSoundSheet(vm, c, onDismiss = { holdClip = null })
+    }
     if (showSpeech) SpeechSheet(vm, onDismiss = { showSpeech = false })
 
     Scaffold(
@@ -340,6 +348,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                     onAddClips = pickClips,
                     onAddVoice = recordVoice,
                     onZoom = { z -> msPerDp = (msPerDp / z).coerceIn(3f, 80f) },
+                    onClipHold = { c -> holdClip = c.id },
                 )
             }
             // ---- Panel + toolbar ----
@@ -515,6 +524,35 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
         }
     }
     @Suppress("UNUSED_EXPRESSION") selection
+}
+
+/** Long-press menu of a clip: take its sound off into the voice lane, put it back, or mute it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClipSoundSheet(vm: VideoEditorViewModel, clip: com.hinterlay.app.video.VideoClip, onDismiss: () -> Unit) {
+    val back = vm.reattachable(clip.id)
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Clip sound", style = MaterialTheme.typography.titleLarge)
+            when {
+                clip.photo -> Text("A photo has no sound.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                clip.audioDetached -> {
+                    if (back != null) PrimaryButton(text = "Reattach audio", icon = Icons.Outlined.Link, onClick = { vm.reattachAudio(clip.id); onDismiss() }, modifier = Modifier.fillMaxWidth())
+                    Text(if (back != null) "Puts the sound back on the clip and removes its item from the voice lane."
+                        else "The sound was changed or split in the voice lane, so it stays there. Edit it in the voice lane.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                else -> {
+                    PrimaryButton(text = "Detach audio", icon = Icons.Outlined.LinkOff, enabled = !clip.reversed, onClick = { vm.detachAudio(clip.id); onDismiss() }, modifier = Modifier.fillMaxWidth())
+                    Text(if (clip.reversed) "A clip that plays backwards keeps its sound." else "Moves the sound to its own item in the voice lane, where you can move, split and clean it.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val muted = clip.volume < 0.01f
+                    SecondaryButton(text = if (muted) "Unmute video" else "Mute video", icon = if (muted) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
+                        onClick = { vm.setClipMuted(clip.id, !muted); onDismiss() }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
 }
 
 /** A short pill to drag: up gives the timeline more room, down gives it back to the preview. */
@@ -779,7 +817,7 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
             }
             Panel.REVERSE -> if (c != null) ReversePanel(vm, c, playhead)
             Panel.VOICE -> if (v != null) {
-                Text("Voice-over · ${fmtTime(v.startMs)} – ${fmtTime(v.endMs)}", style = MaterialTheme.typography.labelLarge)
+                Text("${if (v.detached) "Detached sound" else "Voice-over"} · ${fmtTime(v.startMs)} – ${fmtTime(v.endMs)}", style = MaterialTheme.typography.labelLarge)
                 val hear = { vm.previewRange(v.startMs, minOf(v.endMs, v.startMs + 6000)) }
                 SpeechCleanUp(v.noise, v.boost,
                     onLevel = { n -> vm.updateVoice(v.id) { it.copy(noise = n) }; hear() },
