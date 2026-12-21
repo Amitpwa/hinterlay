@@ -127,9 +127,18 @@ fun VideoTimeline(
         val target = (playhead * pxPerMs).roundToInt()
         if (!scroll.isScrollInProgress && kotlin.math.abs(scroll.value - target) > 1) scroll.scrollTo(target)
     }
+    // Our own follow-scroll always lands exactly on the playhead, so any position that differs from it came from
+    // the finger (a drag or the fling after it). That seeks, also while playing (which pauses, like other
+    // editors), and once more where a fling comes to rest so Play starts from what is under the line.
+    // The state flows are read live here: a value captured when this effect started would go stale.
     LaunchedEffect(scroll, pxPerMs) {
-        snapshotFlow { scroll.value to scroll.isScrollInProgress }.collect { (v, dragging) ->
-            if (dragging && !playing) vm.seek((v / pxPerMs).toLong())
+        var userMoved = false
+        snapshotFlow { scroll.value to scroll.isScrollInProgress }.collect { (v, moving) ->
+            val off = kotlin.math.abs(v - vm.playhead.value * pxPerMs)
+            // While playing the strip trails the playhead by a frame or two; only a real drag is that far off.
+            val slack = if (vm.playing.value) 150f * pxPerMs else 1.5f
+            if (moving && off > slack) { userMoved = true; vm.seek((v / pxPerMs).toLong()) }
+            else if (!moving && userMoved) { userMoved = false; if (off > 1.5f) vm.seek((v / pxPerMs).toLong()) }
         }
     }
 

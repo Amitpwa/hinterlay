@@ -1,0 +1,45 @@
+<en-US>
+• 23 video effects: colour pop, spotlight, outline, blur behind, shake, VHS, old film, snow, hearts, mirror and more
+• Export settings: up to 4K, 24 to 60 fps, quality, file size, or sound only
+• Text to speech voice-overs, split and detach audio
+• Set a cover, full-screen preview, import subtitles (.srt)
+• Drag 4 corners for perspective, blend text with your photo
+• Library folders and search
+• Play starts where you scroll
+</en-US>
+<es-419>
+• 23 efectos de video: color selectivo, foco, contorno, fondo borroso, temblor, VHS, película antigua, nieve, corazones, espejo y más
+• Exportación: hasta 4K, de 24 a 60 fps, calidad, tamaño o solo sonido
+• Voz desde texto, dividir y separar el audio
+• Portada, vista a pantalla completa, subtítulos (.srt)
+• Perspectiva con 4 esquinas, fusión del texto con la foto
+• Carpetas y búsqueda en la Biblioteca
+• Reproduce desde donde deslizas
+</es-419>
+<hi-IN>
+• 23 वीडियो इफ़ेक्ट: कलर पॉप, स्पॉटलाइट, आउटलाइन, पीछे ब्लर, शेक, VHS, पुरानी फ़िल्म, बर्फ़, दिल, मिरर और भी
+• एक्सपोर्ट सेटिंग: 4K तक, 24 से 60 fps, क्वालिटी, फ़ाइल साइज़, या सिर्फ़ आवाज़
+• टेक्स्ट से आवाज़, ऑडियो को बाँटें और अलग करें
+• कवर चुनें, फ़ुल-स्क्रीन प्रीव्यू, सबटाइटल (.srt)
+• 4 कोनों से पर्सपेक्टिव, टेक्स्ट को फ़ोटो में ब्लेंड करें
+• लाइब्रेरी में फ़ोल्डर और सर्च
+• जहाँ तक स्क्रॉल करें, वहीं से प्ले
+</hi-IN>
+<id>
+• 23 efek video: warna pilihan, sorotan, garis tepi, latar blur, guncang, VHS, film lama, salju, hati, cermin, dan lainnya
+• Pengaturan ekspor: hingga 4K, 24 sampai 60 fps, kualitas, ukuran file, atau suara saja
+• Sulih suara dari teks, pisah dan lepas audio
+• Sampul, pratinjau layar penuh, subtitel (.srt)
+• Perspektif 4 sudut, padukan teks dengan foto
+• Folder dan pencarian di Pustaka
+• Putar dari posisi yang kamu geser
+</id>
+<pt-BR>
+• 23 efeitos de vídeo: cor seletiva, holofote, contorno, fundo desfocado, tremor, VHS, filme antigo, neve, corações, espelho e mais
+• Exportação: até 4K, de 24 a 60 fps, qualidade, tamanho ou só o som
+• Narração a partir de texto, dividir e separar o áudio
+• Capa, prévia em tela cheia, legendas (.srt)
+• Perspectiva com 4 cantos, mesclar texto com a foto
+• Pastas e busca na Biblioteca
+• Toca de onde você rolou
+</pt-BR>
