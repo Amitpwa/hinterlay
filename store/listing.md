@@ -8,21 +8,30 @@ Paste each block into Play Console. Character limits: title 30, short descriptio
 Hinterlay: Text Behind Photo
 ```
 
-## Short description (73 / 80)
+## Short description (75 / 80, 2026-12-21)
 
 ```
-Photo editor: put text behind people, name art, 3D text, fonts & stickers
+Photo & video editor: text behind people, video effects, 3D text & name art
 ```
 
-## Full description (2026-12-13, keywords: photo editor, picture editor, text on photo, add text to photo, text behind image, name art, name on pic, 3D text, fonts, curved text, sticker maker, selfie editor, story maker, thumbnail maker, quotes on photos, WhatsApp status)
+## Full description (2026-12-21, keywords: photo editor, video editor, video maker, reels maker, text on video, video effects, add music to video, voice over, subtitles, picture editor, text on photo, add text to photo, text behind image, name art, name on pic, 3D text, fonts, curved text, sticker maker, selfie editor, story maker, thumbnail maker, quotes on photos, WhatsApp status)
 
 ```
-Hinterlay is a free photo editor that puts text behind the person, pet or object in your photo – the depth effect from magazine covers, YouTube thumbnails and viral Instagram posts. Add text to photos, write names on pictures and make name art in seconds. It finds the subject right on your phone and slides your words behind it.
+Hinterlay is a free photo and video editor that puts text behind the person, pet or object in your photos and videos – the depth effect from magazine covers, YouTube thumbnails and viral Instagram reels. Add text to photos and videos, write names on pictures and make name art in seconds. It finds the subject right on your phone and slides your words behind it.
 
 HOW TO PUT TEXT BEHIND A PHOTO
 1. Pick a photo from your gallery, or take a selfie with the built-in camera.
 2. Type your words. Hinterlay cuts out the subject and places the text behind it.
 3. Style it with fonts, colours, curved text and 3D text, then save in HD or share.
+
+VIDEO EDITOR AND REELS MAKER
+• Text behind the subject in videos too: your words stay behind you as you move
+• Video maker: join clips and photos, trim, split, speed, reverse and 15 transitions
+• 23 video effects: colour pop, spotlight, outline, blur behind, shake, zoom, VHS, old film, glitch, snow, hearts, confetti, mirror and more
+• Add music to video, record a voice-over with noise reduction, or use text to speech
+• Text on video with keyframe animation, curved and perspective text, stickers and pictures
+• Filters per clip, subtitles (.srt), a cover frame and full-screen preview
+• Export in HD up to 4K and 60 fps on supported phones, or save the sound only
 
 TEXT ON PHOTO, DONE RIGHT
 • Text behind image: people, pets, cars, buildings and food, with a clean cut-out edge
@@ -47,10 +56,10 @@ A FULL PHOTO EDITOR AND PICTURE EDITOR
 • Story maker and thumbnail maker sizes: Instagram story 9:16, post 4:5, square 1:1, or the original size
 
 GREAT FOR
-Instagram stories and reels covers, YouTube thumbnails, posters and flyers, WhatsApp status, quotes on pictures, birthday and anniversary photos, couple photos, travel memories and writing names on photos.
+Instagram reels and stories, YouTube Shorts and thumbnails, video status, posters and flyers, WhatsApp status, quotes on pictures, birthday and anniversary photos, couple photos, travel memories and writing names on photos.
 
 PRIVATE BY DESIGN
-• The subject cut-out and caption ideas run on your phone. Your photos are never uploaded
+• The subject cut-out, video editing and caption ideas run on your phone. Your photos and videos are never uploaded
 • No account, no sign-up, no watermark you can't remove
 • Anonymous usage statistics are optional and can be turned off in More
 
