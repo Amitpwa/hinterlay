@@ -78,6 +78,12 @@ import androidx.compose.material.icons.outlined.MusicOff
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Hd
 import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.GridView
 import com.hinterlay.app.ui.components.chipIcon
 import com.hinterlay.app.ui.components.chipIconFor
 import androidx.compose.material.icons.outlined.AspectRatio
@@ -1300,6 +1306,15 @@ private fun cleanIcon(n: NoiseReduction) = when (n) {
     NoiseReduction.STUDIO -> Icons.Outlined.Mic
 }
 
+private fun fxGroupIcon(g: com.hinterlay.app.video.FxGroup) = when (g) {
+    com.hinterlay.app.video.FxGroup.SUBJECT -> Icons.Outlined.Person
+    com.hinterlay.app.video.FxGroup.CAMERA -> Icons.Outlined.Videocam
+    com.hinterlay.app.video.FxGroup.LIGHT -> Icons.Outlined.WbSunny
+    com.hinterlay.app.video.FxGroup.RETRO -> Icons.Outlined.Tv
+    com.hinterlay.app.video.FxGroup.OVERLAY -> Icons.Outlined.AcUnit
+    com.hinterlay.app.video.FxGroup.FRAME -> Icons.Outlined.GridView
+}
+
 /**
  * Effects: with nothing selected, the picker (tap a tile = add it at the playhead); with an effect selected, its
  * kind (tap to swap) and strength. Tiles are the effect drawn on the current frame.
@@ -1308,15 +1323,22 @@ private fun cleanIcon(n: NoiseReduction) = when (n) {
 private fun FxPanel(vm: VideoEditorViewModel, f: com.hinterlay.app.video.VideoFx?, playhead: Long) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val tw = with(density) { 68.dp.roundToPx() }; val th = with(density) { 56.dp.roundToPx() }
-    val samples by produceState<Map<com.hinterlay.app.video.FxKind, android.graphics.Bitmap>>(emptyMap(), playhead / 500) { value = vm.fxSamples(tw, th) }
+    // Tiles are drawn a group at a time (23 effects on every frame would be slow); the group follows the selection.
+    var group by remember(f?.kind) { mutableStateOf(f?.kind?.group ?: com.hinterlay.app.video.FxGroup.SUBJECT) }
+    val samples by produceState<Map<com.hinterlay.app.video.FxKind, android.graphics.Bitmap>>(emptyMap(), playhead / 500, group) { value = vm.fxSamples(tw, th, group) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             if (f == null) "Effects · tap one to add it at the playhead. Subject effects change only what is behind the subject."
             else "${f.kind.label} · ${fmtTime(f.startMs)} to ${fmtTime(f.endMs)}. Drag its ends on the Effects lane to change when it runs.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        ChipRow {
+            com.hinterlay.app.video.FxGroup.entries.forEach { g ->
+                Chip(selected = group == g, onClick = { group = g }, label = { Text(g.label) }, leadingIcon = chipIcon(fxGroupIcon(g)))
+            }
+        }
         TileRow {
-            com.hinterlay.app.video.FxKind.entries.forEach { k ->
+            com.hinterlay.app.video.FxKind.entries.filter { it.group == group }.forEach { k ->
                 OptionTile(k.label, selected = f?.kind == k, onClick = {
                     if (f == null) vm.addFx(k) else { vm.updateFx(f.id) { it.copy(kind = k) }; vm.previewRange(f.startMs, f.endMs) }
                 }) {

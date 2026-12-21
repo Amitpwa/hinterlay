@@ -26,6 +26,8 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Card
@@ -109,7 +111,50 @@ fun CreationsScreen(
         val (d, v) = withContext(Dispatchers.IO) { VideoStore.drafts(context) to VideoStore.library(context) }
         drafts.clear(); drafts.addAll(d); videos.clear(); videos.addAll(v)
     }
-    val entries = (items.map { LibEntry.Photo(it) } + videos.map { LibEntry.Video(it) }).sortedByDescending { it.time }
+    val allEntries = (items.map { LibEntry.Photo(it) } + videos.map { LibEntry.Video(it) }).sortedByDescending { it.time }
+    // Folders and search (both on this phone only).
+    var folders by remember { mutableStateOf(com.hinterlay.app.data.FolderState()) }
+    var foldersLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { folders = withContext(Dispatchers.IO) { com.hinterlay.app.data.LibraryFolders.load(context) }; foldersLoaded = true }
+    fun setFolders(f: com.hinterlay.app.data.FolderState) {
+        folders = f
+        saveFolders(context, f)
+    }
+    var currentFolder by remember { mutableStateOf<String?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val searchText = remember { androidx.compose.runtime.mutableStateMapOf<String, Triple<List<String>, String, Boolean>>() }
+    LaunchedEffect(items.size, videos.size, searching) {
+        if (!searching) return@LaunchedEffect
+        val fmt = DateFormat.getDateInstance(DateFormat.MEDIUM)
+        val missing = allEntries.filter { it.key !in searchText }
+        val found = withContext(Dispatchers.IO) {
+            missing.associate { e ->
+                e.key to when (e) {
+                    is LibEntry.Photo -> Triple(com.hinterlay.app.data.LibrarySearch.photoWords(e.item), fmt.format(Date(e.time)), false)
+                    is LibEntry.Video -> Triple(com.hinterlay.app.data.LibrarySearch.videoWords(e.video.project), fmt.format(Date(e.time)), true)
+                }
+            }
+        }
+        searchText.putAll(found)
+    }
+    // Forget deleted creations in the folder file once everything has loaded.
+    LaunchedEffect(foldersLoaded, items.size, videos.size) {
+        if (foldersLoaded && folders.assign.isNotEmpty()) {
+            val pruned = folders.prune(allEntries.map { it.key }.toSet())
+            if (pruned != folders && allEntries.isNotEmpty()) setFolders(pruned)
+        }
+    }
+    val entries = allEntries.filter { e ->
+        (currentFolder == null || folders.assign[e.key] == currentFolder) &&
+            (query.isBlank() || searchText[e.key]?.let { (w, d, v) ->
+                com.hinterlay.app.data.LibrarySearch.matches(query, com.hinterlay.app.data.SearchText(w, d, v, folders.folderOf(e.key)?.name))
+            } == true)
+    }
+    val filtering = currentFolder != null || query.isNotBlank()
+    var moveTarget by remember { mutableStateOf<String?>(null) }
+    var nameDialog by remember { mutableStateOf<Pair<com.hinterlay.app.data.LibFolder?, String?>?>(null) } // (folder to rename, entry to move into the new one)
+    var deleteFolder by remember { mutableStateOf<com.hinterlay.app.data.LibFolder?>(null) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     var stickerTarget by remember { mutableStateOf<HistoryItem?>(null) }
@@ -143,6 +188,32 @@ fun CreationsScreen(
         }
     }
 
+    moveTarget?.let { key ->
+        MoveToFolderDialog(folders, folders.assign[key],
+            onMove = { id -> setFolders(folders.move(key, id)); moveTarget = null },
+            onNew = { nameDialog = null to key; moveTarget = null },
+            onDismiss = { moveTarget = null })
+    }
+    nameDialog?.let { (rename, moveKey) ->
+        FolderNameDialog(
+            title = if (rename != null) "Rename folder" else "New folder", initial = rename?.name ?: "",
+            confirm = if (rename != null) "Rename" else "Create",
+            onDone = { name ->
+                if (rename != null) setFolders(folders.rename(rename.id, name))
+                else {
+                    val (next, f) = folders.add(name)
+                    setFolders(if (moveKey != null) next.move(moveKey, f.id) else next)
+                    if (moveKey == null) currentFolder = f.id
+                }
+                nameDialog = null
+            },
+            onDismiss = { nameDialog = null })
+    }
+    deleteFolder?.let { f ->
+        DeleteFolderDialog(f.name, onConfirm = { setFolders(folders.remove(f.id)); if (currentFolder == f.id) currentFolder = null; deleteFolder = null },
+            onDismiss = { deleteFolder = null })
+    }
+
     stickerTarget?.let { target ->
         StickerChoiceDialog(
             existing = com.hinterlay.app.sticker.StickerStore.list(context).size,
@@ -160,6 +231,9 @@ fun CreationsScreen(
             TopAppBar(
                 title = { Text(if (onBack == null) "Library" else "My creations") },
                 navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                actions = {
+                    if (allEntries.isNotEmpty() && !searching) IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, "Search") }
+                },
             )
         },
     ) { padding ->
@@ -184,7 +258,20 @@ fun CreationsScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (drafts.isNotEmpty() && onOpenDraft != null) {
+                if (allEntries.isNotEmpty()) item(key = "tools", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (searching) LibrarySearchField(query, { query = it }, onClose = { query = ""; searching = false })
+                        LibraryFolderBar(folders, currentFolder, allEntries.size,
+                            onSelect = { currentFolder = it }, onNew = { nameDialog = null to null },
+                            onRename = { nameDialog = it to null }, onDelete = { deleteFolder = it })
+                    }
+                }
+                if (filtering && entries.isEmpty()) item(key = "nothing", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Text(if (query.isNotBlank()) "Nothing matches \"${query.trim()}\". Try a word you wrote on it, a month like \"Dec\", or photo / video."
+                        else "No creations in this folder yet. Open a creation's menu and pick Move to folder.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
+                }
+                if (drafts.isNotEmpty() && onOpenDraft != null && !filtering) {
                     item(key = "drafts", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                         DraftsRow(drafts, onOpenDraft, onDelete = { d ->
                             drafts.remove(d); scope.launch(Dispatchers.IO) { VideoStore.deleteDraft(context, d.id) }
@@ -203,6 +290,7 @@ fun CreationsScreen(
                         curling = curling.contains(v.id),
                         onCurled = { scope.launch(Dispatchers.IO) { VideoStore.deleteSaved(v) }; curling.remove(v.id); videos.remove(v) },
                         onDelete = { if (!curling.contains(v.id)) curling.add(v.id) },
+                        onMove = { moveTarget = "v" + v.id },
                         onEditAgain = if (onOpenDraft != null) ({
                             scope.launch { withContext(Dispatchers.IO) { VideoStore.draftFrom(context, v) }?.let(onOpenDraft) }
                         }) else null,
@@ -255,6 +343,11 @@ fun CreationsScreen(
                                         onClick = { menu = false; stickerTarget = item },
                                     )
                                     DropdownMenuItem(
+                                        text = { Text("Move to folder") },
+                                        leadingIcon = { Icon(Icons.Outlined.Folder, null) },
+                                        onClick = { menu = false; moveTarget = "p" + item.id },
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("Delete") },
                                         leadingIcon = { Icon(Icons.Outlined.Delete, null) },
                                         onClick = {
@@ -278,13 +371,22 @@ fun CreationsScreen(
                     when (e) { is LibEntry.Photo -> cell(e.item); is LibEntry.Video -> videoCell(e.video) }
                 }
                 items(entries.take(LIBRARY_AD_AFTER), key = { it.key }) { entry(it) }
-                if (entries.isNotEmpty()) item(key = "ad", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                if (entries.size > LIBRARY_AD_AFTER || (!filtering && entries.isNotEmpty())) item(key = "ad", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     com.hinterlay.app.ads.NativeAdCard()
                 }
                 items(entries.drop(LIBRARY_AD_AFTER), key = { it.key }) { entry(it) }
             }
         }
     }
+}
+
+/** One writer, in order: two quick folder changes can never be saved the wrong way round. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private val folderWriter = kotlinx.coroutines.CoroutineScope(Dispatchers.IO.limitedParallelism(1))
+
+/** Saves the folder file off the main thread. */
+private fun saveFolders(context: android.content.Context, f: com.hinterlay.app.data.FolderState) {
+    folderWriter.launch { runCatching { com.hinterlay.app.data.LibraryFolders.save(context.applicationContext, f) } }
 }
 
 /** The themed ad card in Library comes after this many creations. */
@@ -343,7 +445,7 @@ private fun DraftsRow(drafts: List<VideoDraft>, onOpen: (String) -> Unit, onDele
 /** An exported video: tap to play it, menu to share, edit again or delete. */
 @Composable
 private fun VideoCard(
-    v: SavedVideo, curling: Boolean, onCurled: () -> Unit, onDelete: () -> Unit, onEditAgain: (() -> Unit)?, modifier: Modifier,
+    v: SavedVideo, curling: Boolean, onCurled: () -> Unit, onDelete: () -> Unit, onMove: () -> Unit, onEditAgain: (() -> Unit)?, modifier: Modifier,
 ) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -372,6 +474,8 @@ private fun VideoCard(
                             onClick = { menu = false; context.safeStart(com.hinterlay.app.export.Exporter.shareVideoIntent(context, v.video)) })
                         if (onEditAgain != null) DropdownMenuItem(text = { Text("Edit again") }, leadingIcon = { Icon(Icons.Outlined.Edit, null) },
                             onClick = { menu = false; onEditAgain() })
+                        DropdownMenuItem(text = { Text("Move to folder") }, leadingIcon = { Icon(Icons.Outlined.Folder, null) },
+                            onClick = { menu = false; onMove() })
                         DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Outlined.Delete, null) },
                             onClick = { menu = false; onDelete() })
                     }

@@ -429,13 +429,14 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     fun fx(id: Long) = _project.value.fx.firstOrNull { it.id == id }
 
     /** Every effect drawn on the current preview frame, tile-sized (the subject ones use a quick cut-out). */
-    suspend fun fxSamples(w: Int, h: Int): Map<com.hinterlay.app.video.FxKind, android.graphics.Bitmap> {
+    suspend fun fxSamples(w: Int, h: Int, group: com.hinterlay.app.video.FxGroup): Map<com.hinterlay.app.video.FxKind, android.graphics.Bitmap> {
         val frame = _frame.value?.takeIf { !it.isRecycled }?.let { runCatching { it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) }.getOrNull() } ?: return emptyMap()
         return withContext(Dispatchers.Default) {
             try {
-                val mask = runCatching { com.hinterlay.app.video.PeopleMask().use { pm -> pm.mask(frame)?.copy(android.graphics.Bitmap.Config.ALPHA_8, false) } }.getOrNull()
+                val kinds = com.hinterlay.app.video.FxKind.entries.filter { it.group == group }
+                val mask = if (group != com.hinterlay.app.video.FxGroup.SUBJECT) null else runCatching { com.hinterlay.app.video.PeopleMask().use { pm -> pm.mask(frame)?.copy(android.graphics.Bitmap.Config.ALPHA_8, false) } }.getOrNull()
                 val painter = com.hinterlay.app.video.FxPainter(w, h)
-                try { com.hinterlay.app.video.FxKind.entries.associateWith { painter.sample(frame, mask, it) } }
+                try { kinds.associateWith { painter.sample(frame, mask, it) } }
                 finally { painter.release(); mask?.recycle() }
             } finally { frame.recycle() }
         }

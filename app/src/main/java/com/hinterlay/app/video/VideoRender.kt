@@ -395,12 +395,15 @@ class VideoRenderer(
         val pop = fx.firstOrNull { it.first.kind == FxKind.COLOR_POP }?.first?.strength ?: 0f
         val blur = fx.firstOrNull { it.first.kind == FxKind.BG_BLUR }?.first?.strength ?: 0f
         val glow = fx.firstOrNull { it.first.kind == FxKind.GLOW }
+        val dark = fx.firstOrNull { it.first.kind == FxKind.SPOTLIGHT }?.first?.strength ?: 0f
+        val outline = fx.firstOrNull { it.first.kind == FxKind.OUTLINE }?.first
         // The background (changed by subject effects, which need the cut-out), then the texts behind.
-        if (mask != null && (pop > 0f || blur > 0f)) fxPainter.background(out, picture, pop, blur)
+        if (mask != null && (pop > 0f || blur > 0f || dark > 0f)) fxPainter.background(out, picture, pop, blur, dark)
         else out.drawBitmap(picture, 0f, 0f, null)
         behind.forEach { (t, layer) -> drawItem(out, t, layer, picture) }
-        if (mask != null && (behind.isNotEmpty() || pop > 0f || blur > 0f || glow != null)) {
+        if (mask != null && (behind.isNotEmpty() || pop > 0f || blur > 0f || dark > 0f || glow != null || outline != null)) {
             glow?.let { (f, t) -> fxPainter.glow(out, mask, rect, f.strength, t) }
+            outline?.let { fxPainter.outline(out, mask, rect, it.strength) }
             // The person back on top, as filmed.
             val c = Canvas(subjectBmp)
             c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
