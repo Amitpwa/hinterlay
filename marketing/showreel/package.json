@@ -1,0 +1,11 @@
+{
+  "name": "hinterlay-showreel",
+  "private": true,
+  "description": "60 s Hinterlay showreel: vector UI rebuilt in HTML, soundtrack in Web Audio, rendered with Playwright + ffmpeg",
+  "dependencies": {
+    "@material-design-icons/svg": "^0.14.15",
+    "geist": "^1.10.0",
+    "playwright-core": "1.58",
+    "qrcode": "^1.5.4"
+  }
+}
