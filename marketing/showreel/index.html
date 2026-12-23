@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hinterlay showreel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=block" rel="stylesheet">
+<style>
+@font-face{font-family:Anton;src:url(../../app/src/main/assets/fonts/anton.ttf)}
+@font-face{font-family:Bebas;src:url(../../app/src/main/assets/fonts/bebas_neue.ttf)}
+@font-face{font-family:Monoton;src:url(../../app/src/main/assets/fonts/monoton.ttf)}
+@font-face{font-family:Pacifico;src:url(../../app/src/main/assets/fonts/pacifico.ttf)}
+html,body{margin:0;background:#fff;overflow:hidden}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="out" width="1920" height="1080"></canvas>
+<script>
+// Hinterlay showreel: 15 s, 1920x1080. Every frame is a pure function of t (seek(t)); no timers.
+// Scenes: 01 type -> 02 looks -> 03 on-device -> 04 video -> 05 scale -> 06 hello. One continuous piece, no cuts.
+const W = 1920, H = 1080, DUR = 15;
+const INK = '#111111', SOFT = '#5f6068', LINE = '#e6e7ea', TINT = '#f5f6f8', GREY = '#8b8b92';
+const SANS = 'Geist', SERIF = 'Instrument Serif';
+
+// ---------- maths ----------
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const P = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const E = {
+  outExpo: k => k >= 1 ? 1 : 1 - Math.pow(2, -10 * k),
+  inExpo: k => k <= 0 ? 0 : Math.pow(2, 10 * k - 10),
+  inOutExpo: k => k <= 0 ? 0 : k >= 1 ? 1 : k < .5 ? Math.pow(2, 20 * k - 10) / 2 : (2 - Math.pow(2, -20 * k + 10)) / 2,
+  outCubic: k => 1 - Math.pow(1 - k, 3),
+  inCubic: k => k * k * k,
+  inOutCubic: k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2,
+  outQuint: k => 1 - Math.pow(1 - k, 5),
+  outBack: k => { const c = 1.6; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); },
+};
+// damped spring from 0 to 1 starting at t0 (seconds)
+const spring = (t, t0, f = 2.4, d = 7) => { const k = t - t0; return k <= 0 ? 0 : 1 - Math.exp(-d * k) * Math.cos(f * 2 * Math.PI * k); };
+const hash = i => { let x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const rr = (c, x, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.roundRect(x, y, w, h, r); };
+const lerpRect = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), w: lerp(a.w, b.w, k), h: lerp(a.h, b.h, k), r: lerp(a.r, b.r, k) });
+const font = (size, fam = SANS, w = 500, it = false) => `${it ? 'italic ' : ''}${w} ${size}px "${fam}"`;
+
+// ---------- assets ----------
+const T = '../../app/src/main/assets/templates/';
+const PHOTOS = { soft: { fy: .08 }, campus: {}, flip: {}, ride: {} };
+const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+let LOGO;
+
+async function load() {
+  for (const k of Object.keys(PHOTOS)) {
+    PHOTOS[k].bg = await img(T + k + '.webp');
+    PHOTOS[k].fg = await img(T + k + '_fg.webp');
+  }
+  LOGO = await img('../landing/img/logo.svg');
+  await Promise.all([font(40), font(40, SERIF, 400, true), '40px Anton', '40px Bebas', '40px Monoton', '40px Pacifico', font(40, SANS, 600)]
+    .map(f => document.fonts.load(f)));
+  await document.fonts.ready;
+  // Precomputed plates for the on-device scene (soft photo): halftone background, white outline, soft shadow.
+  const s = PHOTOS.soft, w = 1080, h = 1350;
+  const small = canvas(90, 112), sc = small.getContext('2d'); sc.drawImage(s.bg, 0, 0, 90, 112);
+  const px = sc.getImageData(0, 0, 90, 112).data;
+  const half = canvas(w, h), hc = half.getContext('2d');
+  hc.fillStyle = TINT; hc.fillRect(0, 0, w, h); hc.fillStyle = 'rgba(17,17,17,.82)';
+  const step = 12;
+  for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) {
+    const i = (Math.floor(y / h * 112) * 90 + Math.floor(x / w * 90)) * 4;
+    const lum = (px[i] * .3 + px[i + 1] * .59 + px[i + 2] * .11) / 255;
+    const r = (1 - lum) * step * .52;
+    if (r > .4) { hc.beginPath(); hc.arc(x + step / 2, y + step / 2, r, 0, 7); hc.fill(); }
+  }
+  s.half = half;
+  const tint = (src, col) => { const c = canvas(w, h), x = c.getContext('2d'); x.drawImage(src, 0, 0, w, h); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, w, h); return c; };
+  const white = tint(s.fg, '#fff');
+  const out = canvas(w, h), oc = out.getContext('2d');
+  for (let a = 0; a < 16; a++) oc.drawImage(white, Math.cos(a / 16 * 2 * Math.PI) * 9, Math.sin(a / 16 * 2 * Math.PI) * 9);
+  s.outline = out;
+  const blk = tint(s.fg, '#0b0d14'), sh = canvas(w, h), shc = sh.getContext('2d');
+  shc.filter = 'blur(28px)'; shc.drawImage(blk, 0, 0); s.shadow = sh;
+}
+
+// ---------- drawing helpers ----------
+function coverTx(rect, ph, zoom = 1, fy) {
+  const s = Math.max(rect.w / 1080, rect.h / 1350) * zoom;
+  const iw = 1080 * s, ih = 1350 * s;
+  return { s, x: rect.x + (rect.w - iw) * .5, y: rect.y + (rect.h - ih) * (fy ?? ph.fy ?? .3) };
+}
+// draw a photo card: bg, then words (template space), then subject; extra hooks for scan/lift
+function photoCard(c, rect, ph, o = {}) {
+  const tx = coverTx(rect, ph, o.zoom || 1, o.fy);
+  c.save();
+  if (o.shadow !== false && rect.r > 1) { c.save(); c.shadowColor = 'rgba(26,33,51,.16)'; c.shadowBlur = 60; c.shadowOffsetY = 24; rr(c, rect.x, rect.y, rect.w, rect.h, rect.r); c.fillStyle = '#fff'; c.fill(); c.restore(); }
+  rr(c, rect.x, rect.y, rect.w, rect.h, rect.r); c.clip();
+  c.translate(tx.x, tx.y); c.scale(tx.s, tx.s);
+  c.drawImage(ph.bg, 0, 0, 1080, 1350);
+  if (o.scanY != null && ph.half) { // above the scan line: halftone plate
+    c.save(); c.beginPath(); c.rect(0, 0, 1080, o.scanY); c.clip(); c.drawImage(ph.half, 0, 0); c.restore();
+  }
+  if (o.dim) { c.fillStyle = `rgba(10,10,14,${o.dim})`; c.fillRect(0, 0, 1080, 1350); }
+  if (o.words) o.words(c, tx);
+  const lift = o.lift || 0;
+  if (lift > 0 && ph.shadow) { c.globalAlpha = .35 * lift; c.drawImage(ph.shadow, 10 * lift, 30 * lift); c.globalAlpha = 1; }
+  c.save();
+  if (lift) { c.translate(540, 1350); c.scale(1 + .035 * lift, 1 + .035 * lift); c.translate(-540, -1350 - 26 * lift); }
+  if (o.outline && ph.outline) { c.globalAlpha = o.outline; c.drawImage(ph.outline, 0, 0); c.globalAlpha = 1; }
+  c.drawImage(ph.fg, 0, 0, 1080, 1350);
+  c.restore();
+  if (o.front) o.front(c, tx);
+  c.restore();
+}
+function fit(c, text, f, maxW, size) { c.font = f(size); const w = c.measureText(text).width; return w > maxW ? size * maxW / w : size; }
+// text that rises out of its own line (masked), k = 0..1
+function riseText(c, text, x, y, size, f, k, align = 'left', col = INK) {
+  if (k <= 0) return;
+  c.save(); c.font = f; c.textAlign = align; c.textBaseline = 'alphabetic';
+  const w = c.measureText(text).width, x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  c.beginPath(); c.rect(x0 - size, y - size * 1.05, w + size * 2, size * 1.35); c.clip();
+  c.fillStyle = col; c.fillText(text, x, y + (1 - E.outExpo(k)) * size * 1.1);
+  c.restore();
+}
+function chip(c, text, x, y, k, dark = false) {
+  if (k <= 0) return;
+  c.save(); c.font = font(22); const w = c.measureText(text).width + 64, h = 46;
+  c.translate(x + w / 2, y + h / 2); const s = .6 + .4 * k; c.scale(s, s); c.globalAlpha = clamp(k * 1.5);
+  rr(c, -w / 2, -h / 2, w, h, 23); c.fillStyle = dark ? INK : '#fff'; c.fill();
+  if (!dark) { c.strokeStyle = LINE; c.lineWidth = 1.5; c.stroke(); }
+  c.fillStyle = dark ? '#fff' : INK; c.beginPath(); c.arc(-w / 2 + 26, 0, 5, 0, 7); c.fill();
+  c.fillStyle = dark ? '#fff' : '#333'; c.textBaseline = 'middle'; c.fillText(text, -w / 2 + 42, 1);
+  c.restore();
+  return w;
+}
+function textOnArc(c, text, cx, cy, size, f, bend, col) {
+  c.save(); c.font = f; c.fillStyle = col; c.textBaseline = 'middle'; c.textAlign = 'center';
+  const total = c.measureText(text).width;
+  if (bend < .01) { c.fillText(text, cx, cy); c.restore(); return; }
+  const ang = bend * Math.PI * .9, R = total / ang;
+  let a = -ang / 2;
+  for (const ch of text) {
+    const cw = c.measureText(ch).width, mid = a + cw / R / 2;
+    c.save(); c.translate(cx + Math.sin(mid) * R, cy + R - Math.cos(mid) * R); c.rotate(mid); c.fillText(ch, 0, 0); c.restore();
+    a += cw / R;
+  }
+  c.restore();
+}
+function extruded(c, text, x, y, size, f, depth) {
+  c.save(); c.font = f; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let i = Math.round(depth); i > 0; i--) { const g = 40 + i * 4; c.fillStyle = `rgb(${g},${g},${g + 4})`; c.fillText(text, x + i * .9, y + i * 1.1); }
+  c.fillStyle = '#fff'; c.fillText(text, x, y);
+  c.restore();
+}
+function odometer(c, value, x, y, size, k, stagger = .12) {
+  const s = String(value); c.save(); c.font = font(size); c.textBaseline = 'alphabetic';
+  const dw = c.measureText('0').width;
+  c.beginPath(); c.rect(x - 10, y - size * .8, dw * s.length + 20, size * .9); c.clip(); c.fillStyle = INK;
+  [...s].forEach((d, i) => {
+    const kk = E.outExpo(clamp((k - i * stagger) / (1 - stagger * (s.length - 1) || 1)));
+    const pos = (+d + 10) * kk; // roll through one full turn then land
+    for (let n = Math.floor(pos) - 1; n <= Math.floor(pos) + 1; n++) {
+      const dy = (pos - n) * size * 1.05; c.fillText(String(((n % 10) + 10) % 10), x + i * dw, y + dy);
+    }
+  });
+  c.restore();
+}
+function catmull(pts, u) { // u 0..1 across segments
+  const n = pts.length - 1, f = clamp(u) * n, i = Math.min(n - 1, Math.floor(f)), k = f - i;
+  const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)];
+  const q = (a, b, cc, d) => .5 * (2 * b + (-a + cc) * k + (2 * a - 5 * b + 4 * cc - d) * k * k + (-a + 3 * b - 3 * cc + d) * k * k * k);
+  return { x: q(p0.x, p1.x, p2.x, p3.x), y: q(p0.y, p1.y, p2.y, p3.y), s: q(p0.s, p1.s, p2.s, p3.s) };
+}
+
+// ---------- scene layout constants ----------
+const FULL = { x: 0, y: 0, w: W, h: H, r: 0 };
+const CENTER = { x: 700, y: 215, w: 520, h: 650, r: 30 };
+const LEFTC = { x: 160, y: 262, w: 446, h: 556, r: 28 };
+const RIGHTC = { x: 1314, y: 262, w: 446, h: 556, r: 28 };
+const SCAN = { x: 250, y: 190, w: 560, h: 700, r: 30 };
+const PHONE = { x: 340, y: 118, w: 396, h: 846, r: 46 };
+const ROLL = [ // centre-card word roll: [time, text, font, size cap]
+  [0, 'behind', s => font(s, SERIF, 400, true), 360],
+  [3.05, 'ICONIC', s => `${s}px Anton`, 330],
+  [3.45, 'MAIN CHARACTER', s => `${s}px Bebas`, 300],
+  [3.85, 'SOFT LIFE', s => `${s}px Monoton`, 260],
+  [4.25, 'Weekend', s => `${s}px Pacifico`, 300],
+  [7.85, 'MOVE', s => `${s}px Anton`, 330],
+];
+const FX = ['Colour pop', 'Blur behind', 'Subject glow', 'Spotlight', 'Outline', 'Shake', 'Zoom pulse', 'Slow push-in', 'Flash', 'Light leak', 'Bokeh', 'VHS',
+  'Glitch', 'Film grain', 'Old film', 'Pixelate', 'Snow', 'Rain', 'Confetti', 'Sparkles', 'Hearts', 'Mirror', 'Kaleidoscope'];
+const GLOBE_N = 760;
+const GLOBE = Array.from({ length: GLOBE_N }, (_, i) => { // fibonacci sphere
+  const y = 1 - (i + .5) / GLOBE_N * 2, r = Math.sqrt(1 - y * y), th = i * Math.PI * (3 - Math.sqrt(5));
+  return { x: Math.cos(th) * r, y, z: Math.sin(th) * r, hot: hash(i) < 178 / GLOBE_N };
+});
+
+// ---------- the card that travels through scenes 1-4 ----------
+function cardRect(t) {
+  if (t < 1.3) { const k = spring(t, 1.15, 1.6, 6.5); return { x: 960 - 150 * k, y: 540 - 187 * k, w: 300 * k, h: 375 * k, r: 26 }; }
+  if (t < 2.4) { const k = E.inOutExpo(P(t, 1.35, 2.2)); return lerpRect({ x: 810, y: 352, w: 300, h: 375, r: 26 }, FULL, k); }
+  if (t < 5.0) return lerpRect(FULL, CENTER, E.inOutExpo(P(t, 2.4, 3.05)));
+  if (t < 7.4) return lerpRect(CENTER, SCAN, E.inOutExpo(P(t, 5.0, 5.65)));
+  return lerpRect(SCAN, PHONE, E.inOutExpo(P(t, 7.4, 8.05)));
+}
+function rollWord(c, t, cx, cy, maxW) { // words behind the subject, rolling vertically
+  let i = 0; while (i + 1 < ROLL.length && t >= ROLL[i + 1][0]) i++;
+  const cur = ROLL[i], k = E.outExpo(P(t, cur[0], cur[0] + .42));
+  const draw = (w, dy, a) => {
+    const size = fit(c, w[1], w[2], maxW, w[3]); c.font = w[2](size);
+    c.globalAlpha = a; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(w[1], cx, cy + dy); c.globalAlpha = 1;
+  };
+  if (i > 0 && k < 1) draw(ROLL[i - 1], -k * 420, 1 - k);
+  draw(cur, i > 0 ? (1 - k) * 420 : 0, i > 0 ? k : 1);
+}
+
+// ---------- scenes ----------
+function sceneType(c, t) { // 0 - 2.4
+  // opening hairline
+  const hl = E.outExpo(P(t, 0, .35)) * (1 - E.inCubic(P(t, .3, .5)));
+  if (hl > 0) { c.fillStyle = INK; c.fillRect(960 - 340 * hl, 539, 680 * hl, 2); }
+  const out = E.inCubic(P(t, 1.2, 1.55));
+  c.save(); c.globalAlpha = 1 - out; c.translate(0, out * 50);
+  riseText(c, 'Your', 520, 500, 150, font(150), P(t, .12, .72));
+  riseText(c, 'words,', 890, 500, 150, font(150), P(t, .2, .8));
+  riseText(c, 'anything.', 890, 670, 150, font(150), P(t, .62, 1.22));
+  c.restore();
+}
+// "behind": typographic position (screen) -> template position on the card, drawn in two passes (outside: ink, inside: white)
+function behindWord(c, t, rect, inside) {
+  const k = E.inOutExpo(P(t, 1.3, 2.2));
+  const tx = coverTx(rect, PHOTOS.soft);
+  const A = { x: 640, y: 615, s: 170 }; // first layout
+  const B = { x: tx.x + 540 * tx.s, y: tx.y + 300 * tx.s, s: 360 * tx.s };
+  const x = lerp(A.x, B.x, k), y = lerp(A.y, B.y, k), s = lerp(A.s, B.s, k);
+  const letters = 'behind'; c.save(); c.font = font(s, SERIF, 400, true); c.textBaseline = 'middle';
+  const tw = c.measureText(letters).width; let lx = x - tw / 2;
+  c.fillStyle = inside ? '#fff' : INK;
+  [...letters].forEach((ch, i) => {
+    const kk = E.outExpo(P(t, .42 + i * .035, .95 + i * .035));
+    c.save(); c.beginPath(); c.rect(lx - 20, y - s * .75, c.measureText(ch).width + 40, s * 1.3); c.clip();
+    c.fillText(ch, lx, y + (1 - kk) * s * 1.1); c.restore();
+    lx += c.measureText(ch).width;
+  });
+  c.restore();
+}
+function sceneLooksSide(c, t) { // side cards 2.7 - 5.6
+  const inL = E.outExpo(P(t, 2.7, 3.35)), inR = E.outExpo(P(t, 2.8, 3.45));
+  const out = E.inCubic(P(t, 5.0, 5.45));
+  const L = { ...LEFTC, x: LEFTC.x - (1 - inL) * 900 - out * 900 }, R = { ...RIGHTC, x: RIGHTC.x + (1 - inR) * 900 + out * 900 };
+  if (inL > 0 && L.x + L.w > 0) photoCard(c, L, PHOTOS.campus, { zoom: 1.02, words: (cc) => {
+    const bend = E.inOutCubic(P(t, 3.2, 4.0)) * (1 - E.inOutCubic(P(t, 4.5, 5.0)) * .5);
+    textOnArc(cc, 'WEEKEND', 540, 330, 250, '250px Bebas', bend, '#fff');
+  } });
+  if (inR > 0 && R.x < W) photoCard(c, R, PHOTOS.flip, { zoom: 1.02, words: (cc) => {
+    extruded(cc, 'ICON', 540, 370, 330, '330px Anton', 22 * E.outCubic(P(t, 3.3, 4.0)));
+  } });
+  // labels under the cards
+  const la = E.outExpo(P(t, 3.5, 4.0)) * (1 - out);
+  c.save(); c.globalAlpha = la; c.font = font(24); c.fillStyle = SOFT; c.textAlign = 'center';
+  c.fillText('Curved text', L.x + L.w / 2, L.y + L.h + 52); c.fillText('30 fonts', CENTER.x + CENTER.w / 2, CENTER.y + CENTER.h + 52);
+  c.fillText('3D letters', R.x + R.w / 2, R.y + R.h + 52); c.restore();
+  // heading
+  c.save(); c.globalAlpha = 1 - out;
+  riseText(c, 'The magazine-cover look,', 960 - 210, 140, 58, font(58), P(t, 2.95, 3.5), 'center');
+  riseText(c, 'in a few taps.', 960 + 330, 140, 64, font(64, SERIF, 400, true), P(t, 3.1, 3.65), 'center');
+  c.restore();
+}
+function sceneDevice(c, t) { // right-side copy 5.3 - 7.6
+  const out = E.inCubic(P(t, 7.35, 7.7));
+  c.save(); c.globalAlpha = 1 - out; c.translate(0, -out * 40);
+  riseText(c, 'Nothing leaves', 960, 470, 104, font(104), P(t, 5.3, 5.9));
+  riseText(c, 'your phone.', 960, 600, 116, font(116, SERIF, 400, true), P(t, 5.45, 6.05));
+  c.font = font(26, SANS, 400); c.fillStyle = SOFT; c.globalAlpha = (1 - out) * E.outExpo(P(t, 5.8, 6.3));
+  c.fillText('The cut-out runs on the device. Your photos are never uploaded.', 962, 668);
+  c.globalAlpha = 1 - out;
+  let x = 960; for (const [i, s] of ['On-device AI', '0 uploads', 'No sign-up'].entries()) x += (chip(c, s, x, 720, spring(t, 6.2 + i * .1, 2, 7.5), i === 1) || 0) + 14;
+  c.restore();
+}
+function scanState(t) { return { scanY: t > 5.6 && t < 7.75 ? lerp(-40, 1390, E.inOutCubic(P(t, 5.7, 6.6))) : null, lift: E.outExpo(P(t, 6.55, 7.1)) * (1 - E.inCubic(P(t, 7.4, 7.8))) }; }
+
+const KEYS = [{ x: 430, y: 980, s: .5 }, { x: 540, y: 320, s: .82 }, { x: 650, y: 640, s: .62 }];
+const KT = [8.05, 8.75, 9.45];
+function moveKey(t) { const u = clamp((t - KT[0]) / (KT[2] - KT[0])); return catmull(KEYS, E.inOutCubic(u)); }
+function sceneVideo(c, t) { // 7.4 - 10.4
+  const out = E.inCubic(P(t, 10.0, 10.45));
+  c.save(); c.globalAlpha = 1 - out;
+  riseText(c, 'Now it', 900, 210, 92, font(92), P(t, 7.75, 8.3));
+  riseText(c, 'moves.', 1215, 210, 104, font(104, SERIF, 400, true), P(t, 7.85, 8.4));
+  // timeline panel
+  const pin = E.outExpo(P(t, 7.65, 8.25)), px = 900 + (1 - pin) * 1100, py = 290, pw = 900, ph = 600;
+  c.save(); c.shadowColor = 'rgba(26,33,51,.12)'; c.shadowBlur = 50; c.shadowOffsetY = 20;
+  rr(c, px, py, pw, ph, 28); c.fillStyle = '#fff'; c.fill(); c.restore();
+  rr(c, px, py, pw, ph, 28); c.strokeStyle = LINE; c.lineWidth = 1.5; c.stroke();
+  const lanes = ['Music', 'Text', 'Stickers', 'Video', 'Voice', 'Effects'];
+  const lx = px + 150, lw = pw - 190, lane0 = py + 70, lh = 82;
+  const T0 = 8.05, T1 = 9.95, ph01 = P(t, T0, T1), head = lx + lw * ph01;
+  // ruler
+  c.font = font(16, SANS, 400); c.fillStyle = GREY; c.textAlign = 'center';
+  for (let i = 0; i <= 8; i++) { const x = lx + lw * i / 8; c.fillRect(x, py + 30, 1.5, i % 2 ? 6 : 10); if (i % 2 === 0) c.fillText(`0:0${i / 2}`, x, py + 58); }
+  lanes.forEach((name, i) => {
+    const y = lane0 + i * lh, a = E.outExpo(P(t, 7.95 + i * .06, 8.5 + i * .06));
+    c.globalAlpha = (1 - out) * a; c.font = font(20); c.fillStyle = SOFT; c.textAlign = 'left'; c.fillText(name, px + 36, y + 38);
+    c.fillStyle = LINE; c.fillRect(px + 30, y + lh - 1, pw - 60, 1);
+    const grow = E.outExpo(P(t, 8.0 + i * .07, 8.7 + i * .07));
+    const bar = (x0, x1, col, label, txt = '#fff') => {
+      const bw = (x1 - x0) * lw * grow; if (bw < 2) return; rr(c, lx + x0 * lw, y + 14, bw, lh - 30, 12); c.fillStyle = col; c.fill();
+      if (label && bw > 90) { c.fillStyle = txt; c.font = font(18); c.fillText(label, lx + x0 * lw + 16, y + 44); }
+    };
+    if (i === 0) { bar(0, 1, TINT); for (let b = 0; b < 70 * grow; b++) { const hh = 6 + 22 * Math.abs(Math.sin(b * .7) * Math.sin(b * .13 + 1)); c.fillStyle = '#c9cad0'; c.fillRect(lx + b * lw / 70 + 4, y + 41 - hh / 2, 4, hh); } }
+    if (i === 1) { bar(.02, .98, INK, 'MOVE'); KT.forEach((kt, j) => { const kx = lx + lw * (.02 + .96 * (kt - T0) / (T1 - T0) * .98), pop = spring(t, kt, 2.2, 6.5);
+        c.save(); c.translate(kx, y + 41); c.rotate(Math.PI / 4); const s = 9 + 5 * (t > kt ? pop : 0) * (pop > 1 ? 1 : pop); c.fillStyle = t > kt ? '#fff' : '#777'; c.fillRect(-s / 2, -s / 2, s, s); c.restore(); }); }
+    if (i === 2) bar(.5, .82, '#d8d9de', 'Sticker', INK);
+    if (i === 3) { bar(0, 1, '#2a2b30'); if (grow > .3) for (let f = 0; f < 9; f++) { c.save(); rr(c, lx + f * lw / 9 + 3, y + 17, lw / 9 - 6, lh - 36, 6); c.clip(); c.globalAlpha = (1 - out) * a * .9;
+        c.drawImage(PHOTOS.soft.bg, 200, 150 + f * 40, 680, 500, lx + f * lw / 9, y + 10, lw / 9, lh - 20); c.restore(); } c.globalAlpha = (1 - out) * a; }
+    if (i === 4) { bar(.1, .7, TINT); for (let b = 0; b < 46 * grow; b++) { const live = Math.abs(Math.sin(b * 1.7 + t * 9) * Math.sin(b * .3)); const hh = 4 + 26 * live; c.fillStyle = INK; c.fillRect(lx + .1 * lw + 10 + b * lw * .6 / 46, y + 41 - hh / 2, 3, hh); } }
+    if (i === 5) { bar(.42, .6, INK, 'Spotlight'); bar(.62, 1, '#3a3b42', 'Hearts'); }
+  });
+  c.globalAlpha = 1 - out;
+  // playhead
+  if (t > T0 - .1) { c.fillStyle = INK; c.fillRect(head - 1.5, py + 24, 3, ph - 50); c.beginPath(); c.arc(head, py + 24, 9, 0, 7); c.fill(); }
+  c.restore();
+}
+function phoneFront(c, t, tx) { // keyframe path, diamonds, hearts (template space -> screen)
+  const vis = E.outExpo(P(t, 8.0, 8.3)) * (1 - E.inCubic(P(t, 9.6, 9.9)));
+  if (vis > 0) {
+    c.save(); c.globalAlpha = vis; c.setLineDash([16, 14]); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 5;
+    c.beginPath(); for (let u = 0; u <= 1.001; u += .02) { const p = catmull(KEYS, u); u ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); } c.stroke(); c.setLineDash([]);
+    KEYS.forEach((k, j) => { const pop = t > KT[j] ? 1 + .5 * Math.exp(-8 * (t - KT[j])) : 1; c.save(); c.translate(k.x, k.y); c.rotate(Math.PI / 4); c.scale(pop, pop);
+      c.fillStyle = t > KT[j] ? '#fff' : 'rgba(255,255,255,.5)'; c.fillRect(-16, -16, 32, 32); c.restore(); });
+    c.restore();
+  }
+  const ht = P(t, 9.25, 10.2);
+  if (ht > 0) { c.save(); for (let i = 0; i < 26; i++) { const st = hash(i) * .5, life = P(t, 9.25 + st, 9.25 + st + .9); if (life <= 0 || life >= 1) continue;
+      const x = 100 + hash(i + 7) * 880 + Math.sin(life * 6 + i) * 40, y = 1300 - life * 900 * (.7 + hash(i + 3) * .5), s = 26 + hash(i + 11) * 40;
+      c.globalAlpha = Math.sin(life * Math.PI); c.fillStyle = '#fff'; heart(c, x, y, s); } c.restore(); }
+}
+function heart(c, x, y, s) { c.beginPath(); c.moveTo(x, y + s * .3); c.bezierCurveTo(x, y, x - s * .5, y, x - s * .5, y + s * .3); c.bezierCurveTo(x - s * .5, y + s * .6, x, y + s * .8, x, y + s); c.bezierCurveTo(x, y + s * .8, x + s * .5, y + s * .6, x + s * .5, y + s * .3); c.bezierCurveTo(x + s * .5, y, x, y, x, y + s * .3); c.fill(); }
+
+function sceneScale(c, t) { // 10.0 - 12.9: 23 effect tiles -> globe + counters
+  const cols = 6, tw = 210, th = 128, gap = 18, gx = 960 - (cols * tw + (cols - 1) * gap) / 2, gy = 300;
+  const collapse = E.inOutExpo(P(t, 10.95, 11.55));
+  const globeIn = E.outExpo(P(t, 11.25, 11.9)), globeOut = E.inOutExpo(P(t, 12.45, 12.95));
+  const rot = t * .55, tilt = .38, R = 300, gcx = 960, gcy = 560;
+  const proj = q => { const x = q.x * Math.cos(rot) + q.z * Math.sin(rot), z0 = -q.x * Math.sin(rot) + q.z * Math.cos(rot);
+    const y = q.y * Math.cos(tilt) - z0 * Math.sin(tilt), z = q.y * Math.sin(tilt) + z0 * Math.cos(tilt); return { x: gcx + x * R, y: gcy + y * R, z }; };
+  // logo target points for the morph into the end tile
+  const logoPt = i => ({ x: 960 - 80 + hash(i + 2) * 160, y: 330 - 80 + hash(i + 5) * 160 });
+  // header counter "23 video effects"
+  const hk = E.outExpo(P(t, 10.1, 10.7)) * (1 - E.inCubic(P(t, 10.95, 11.25)));
+  if (hk > 0) { c.save(); c.globalAlpha = hk; odometer(c, 23, 760, 220, 96, P(t, 10.1, 10.9)); riseText(c, 'video effects', 900, 220, 96, font(96, SERIF, 400, true), P(t, 10.2, 10.8)); c.restore(); }
+  FX.forEach((name, i) => {
+    const r = Math.floor(i / cols), col = i % cols, x = gx + col * (tw + gap), y = gy + r * (th + gap);
+    const k = spring(t, 10.0 + (r + col) * .045, 1.9, 7.5);
+    if (k <= 0) return;
+    const g = proj(GLOBE[i * 31 % GLOBE_N]);
+    const cx = lerp(x + tw / 2, g.x, collapse), cy = lerp(y + th / 2 + (1 - k) * 260, g.y, collapse);
+    const w = lerp(tw, 12, collapse), h = lerp(th, 12, collapse);
+    const dark = (i * 7) % 5 === 0;
+    c.save(); c.globalAlpha = clamp(k * 1.4) * (1 - globeOut);
+    rr(c, cx - w / 2, cy - h / 2, w, h, lerp(20, 6, collapse)); c.fillStyle = dark ? INK : TINT; c.fill();
+    if (collapse < .5) { c.globalAlpha *= 1 - collapse * 2; c.fillStyle = dark ? '#fff' : INK; c.font = font(22); c.textAlign = 'left'; c.fillText(name, cx - w / 2 + 20, cy + h / 2 - 22);
+      fxGlyph(c, i, cx - w / 2 + 20, cy - h / 2 + 18, t, dark); }
+    c.restore();
+  });
+  if (globeIn > 0) {
+    const pts = GLOBE.map((q, i) => ({ ...proj(q), q, i })).sort((a, b) => a.z - b.z);
+    for (const p of pts) {
+      const appear = clamp(globeIn * 1.3 - hash(p.i) * .3); if (appear <= 0) continue;
+      const lp = logoPt(p.i), x = lerp(gcx + (p.x - gcx) * appear, lp.x, globeOut), y = lerp(gcy + (p.y - gcy) * appear, lp.y, globeOut);
+      const front = (p.z + 1) / 2, hot = p.q.hot, pulse = hot ? 1 + .35 * Math.sin(t * 6 + p.i) : 1;
+      c.globalAlpha = (hot ? .35 + .65 * front : .08 + .25 * front) * (1 - E.inCubic(P(t, 12.8, 13.0)));
+      c.fillStyle = INK; c.beginPath(); c.arc(x, y, (hot ? 4.2 * pulse : 2.6) * (.6 + .4 * front), 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  // counters either side of the globe
+  const ck = E.outExpo(P(t, 11.35, 11.95)), cout = E.inCubic(P(t, 12.4, 12.75));
+  if (ck > 0) {
+    c.save(); c.globalAlpha = 1 - cout; c.translate(-cout * 120, 0);
+    odometer(c, 178, 200, 600, 170, P(t, 11.35, 12.1));
+    riseText(c, 'countries on Google Play', 206, 660, 28, font(28, SANS, 400), P(t, 11.5, 12.0), 'left', SOFT);
+    c.restore();
+    c.save(); c.globalAlpha = 1 - cout; c.translate(cout * 120, 0);
+    odometer(c, 5, 1420, 600, 170, P(t, 11.45, 12.0)); riseText(c, 'languages', 1530, 600, 64, font(64, SERIF, 400, true), P(t, 11.55, 12.05));
+    riseText(c, '1 developer. Every pixel.', 1426, 660, 28, font(28, SANS, 400), P(t, 11.65, 12.15), 'left', SOFT);
+    c.restore();
+  }
+}
+function fxGlyph(c, i, x, y, t, dark) { // tiny looping glyph per effect tile
+  const col = dark ? '#fff' : INK; c.save(); c.translate(x, y); c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 2.5;
+  const ph = t * 2 + i;
+  switch (i % 6) {
+    case 0: c.beginPath(); c.arc(18, 18, 8 + 6 * Math.abs(Math.sin(ph)), 0, 7); c.stroke(); break;
+    case 1: for (let k = 0; k < 4; k++) c.fillRect(k * 10, 30 - 22 * Math.abs(Math.sin(ph + k)), 6, 22 * Math.abs(Math.sin(ph + k)) + 4); break;
+    case 2: c.save(); c.translate(18, 18); c.rotate(ph); c.strokeRect(-11, -11, 22, 22); c.restore(); break;
+    case 3: heart(c, 18 + Math.sin(ph) * 6, 4, 26); break;
+    case 4: c.beginPath(); for (let k = 0; k < 5; k++) { const a = ph + k * 1.256; c.moveTo(18, 18); c.lineTo(18 + Math.cos(a) * 16, 18 + Math.sin(a) * 16); } c.stroke(); break;
+    case 5: c.fillRect(Math.sin(ph * 2) * 8 + 6, 6, 24, 8); c.fillRect(-Math.sin(ph * 2) * 8 + 6, 22, 24, 8); break;
+  }
+  c.restore();
+}
+function sceneHello(c, t) { // 12.6 - 15
+  const lk = spring(t, 12.82, 1.6, 6.5);
+  if (lk > 0) {
+    c.save(); c.translate(960, 330); const s = lerp(.86, 1, clamp(lk)) * (1 + .01 * P(t, 13, 15)); c.scale(s, s); c.globalAlpha = clamp(lk * 2);
+    c.save(); c.shadowColor = 'rgba(26,33,51,.18)'; c.shadowBlur = 40; c.shadowOffsetY = 16; rr(c, -84, -84, 168, 168, 38); c.fillStyle = '#111'; c.fill(); c.restore();
+    c.drawImage(LOGO, -84, -84, 168, 168); c.restore();
+  }
+  // badge-free headline: statement then italic tail, word by word rising from a blur
+  const line = (words, x0, y, size, f, col, start, step, center = true) => {
+    c.save(); c.font = f; const sp = c.measureText(' ').width, ws = words.map(w => c.measureText(w).width);
+    let x = center ? 960 - (ws.reduce((a, b) => a + b, 0) + sp * (words.length - 1)) / 2 : x0;
+    words.forEach((w, i) => { const k = E.outCubic(P(t, start + i * step, start + i * step + .34));
+      if (k > 0) { c.save(); c.globalAlpha = k; c.filter = `blur(${(1 - k) * 12}px)`; c.fillStyle = col; c.fillText(w, x, y + (1 - k) * 16); c.restore(); }
+      x += ws[i] + sp; });
+    c.restore();
+  };
+  line(['Your', 'words,', 'behind', 'anything.'], 0, 590, 96, font(96), INK, 13.05, .07);
+  line(['Made', 'right', 'on', 'your', 'phone.'], 0, 690, 104, font(104, SERIF, 400, true), GREY, 13.3, .06);
+  const bk = spring(t, 13.75, 2, 7);
+  if (bk > 0) { c.save(); c.translate(960, 810); c.scale(lerp(.7, 1, clamp(bk)), lerp(.7, 1, clamp(bk))); c.globalAlpha = clamp(bk * 2);
+    c.font = font(26); const w = c.measureText('Get it on Google Play').width + 110; rr(c, -w / 2, -34, w, 68, 34); c.fillStyle = INK; c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-w / 2 + 34, -13); c.lineTo(-w / 2 + 56, 0); c.lineTo(-w / 2 + 34, 13); c.fill();
+    c.textBaseline = 'middle'; c.fillText('Get it on Google Play', -w / 2 + 74, 2); c.restore(); }
+  const fk = E.outExpo(P(t, 14.0, 14.5));
+  if (fk > 0) { c.save(); c.globalAlpha = fk; c.font = font(22, SANS, 400); c.fillStyle = GREY; c.textAlign = 'center';
+    c.fillText('Hinterlay  ·  designed, built and animated by Ashutosh Pandey', 960, 960 + (1 - fk) * 10); c.restore(); }
+}
+function hud(c, t) {
+  const names = ['Type', 'Looks', 'On-device', 'Video', 'Scale', 'Hello'], cuts = [0, 2.4, 5.0, 7.4, 10.0, 12.6];
+  let s = 0; while (s + 1 < cuts.length && t >= cuts[s + 1]) s++;
+  const a = E.outExpo(P(t, .3, .9)) * (1 - E.inCubic(P(t, 12.6, 13.0)));
+  if (a <= 0) return;
+  c.save(); c.globalAlpha = a; c.font = font(17, SANS, 500); c.fillStyle = INK; c.textBaseline = 'middle';
+  c.drawImage(LOGO, 56, 44, 28, 28); c.fillText('Hinterlay', 96, 59); c.fillStyle = GREY; c.fillText('Showreel 2026', 186, 59);
+  c.textAlign = 'right'; c.fillStyle = INK; c.fillText(`0${s + 1} / 06`, 1864, 59); c.fillStyle = GREY; c.fillText(names[s], 1790, 59);
+  const f = Math.floor(t * 60); c.fillText(`00:${String(Math.floor(t)).padStart(2, '0')}:${String(f % 60).padStart(2, '0')}`, 1864, 1030);
+  c.fillStyle = LINE; c.fillRect(56, 1028, 600, 2); c.fillStyle = INK; c.fillRect(56, 1028, 600 * t / DUR, 2);
+  c.restore();
+}
+function backdrop(c, t) {
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  // faint drifting grid (the app's backdrop, kept at ~4%)
+  c.save(); c.strokeStyle = 'rgba(17,17,17,.045)'; c.lineWidth = 1; const g = 80, ox = (t * 14) % g;
+  c.beginPath(); for (let x = -g + ox; x < W + g; x += g) { c.moveTo(x, 0); c.lineTo(x, H); } for (let y = 0; y < H; y += g) { c.moveTo(0, y + .5); c.lineTo(W, y + .5); } c.stroke(); c.restore();
+}
+
+// ---------- one frame ----------
+function frame(c, t) {
+  c.save(); c.clearRect(0, 0, W, H);
+  backdrop(c, t);
+  // gentle camera breathing over the whole film
+  const z = 1 + .012 * Math.sin(t * .7); c.translate(960, 540); c.scale(z, z); c.translate(-960, -540);
+  if (t < 2.45) sceneType(c, t);
+  if (t > .9 && t < 10.5) {
+    const rect = cardRect(t), ph = PHOTOS.soft, sc = scanState(t);
+    if (t < 2.45) behindWord(c, t, rect, false); // ink pass, outside the card
+    if (t > 7.45) { // phone bezel
+      const b = E.outExpo(P(t, 7.55, 8.05)), out = 1 - E.inCubic(P(t, 10.0, 10.45));
+      c.save(); c.globalAlpha = b * out; c.shadowColor = 'rgba(26,33,51,.18)'; c.shadowBlur = 50; c.shadowOffsetY = 22;
+      rr(c, rect.x - 14 * b, rect.y - 14 * b, rect.w + 28 * b, rect.h + 28 * b, rect.r + 12 * b); c.fillStyle = '#0d0d0f'; c.fill(); c.restore();
+    }
+    const outA = 1 - E.inCubic(P(t, 10.0, 10.45));
+    c.save(); c.globalAlpha = outA;
+    if (t > 10) { const s = 1 - .08 * E.inCubic(P(t, 10, 10.45)); c.translate(960, 540); c.scale(s, s); c.translate(-960, -540); }
+    const pz = t > 7.9 ? 1 + .08 * P(t, 7.9, 10) : 1 + .05 * P(t, 1.4, 5);
+    const spot = E.inOutCubic(P(t, 8.85, 9.15)) * (1 - E.inOutCubic(P(t, 9.35, 9.6)));
+    photoCard(c, rect, ph, { zoom: pz, scanY: sc.scanY, lift: sc.lift, outline: sc.scanY != null ? 1 - E.inCubic(P(t, 7.3, 7.6)) : 0, dim: spot * .55,
+      shadow: t > 2.4 && t < 7.5,
+      fy: t < 2.4 ? lerp(.08, .3, 0) : undefined,
+      words: (cc, tx) => {
+        if (t < 2.45) { cc.save(); cc.setTransform(1, 0, 0, 1, 0, 0); const z2 = 1 + .012 * Math.sin(t * .7); cc.translate(960, 540); cc.scale(z2, z2); cc.translate(-960, -540); behindWord(cc, t, rect, true); cc.restore(); return; }
+        if (t < 7.9) { rollWord(cc, t, 540, 300, 980); return; }
+        const p = moveKey(t), sz = 300 * p.s; if (t < 8.0) rollWord(cc, t, 540, 300, 980); else { cc.font = `${sz}px Anton`; cc.fillStyle = '#fff'; cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText('MOVE', p.x, p.y); }
+      },
+      front: (cc, tx) => {
+        if (sc.scanY != null && sc.scanY > -30 && sc.scanY < 1380) { const g = cc.createLinearGradient(0, sc.scanY - 90, 0, sc.scanY); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.45)');
+          cc.fillStyle = g; cc.fillRect(0, sc.scanY - 90, 1080, 90); cc.fillStyle = '#fff'; cc.fillRect(0, sc.scanY - 3, 1080, 6); }
+        if (t > 7.95) phoneFront(cc, t, tx);
+      } });
+    c.restore();
+  }
+  if (t > 2.6 && t < 5.6) sceneLooksSide(c, t);
+  if (t > 5.2 && t < 7.8) sceneDevice(c, t);
+  if (t > 7.6 && t < 10.5) sceneVideo(c, t);
+  if (t > 9.95 && t < 13.1) sceneScale(c, t);
+  if (t > 12.7) sceneHello(c, t);
+  c.restore();
+  hud(c, t);
+}
+
+// ---------- seek with motion blur (subframes over half a frame, 180° shutter) ----------
+const out = document.getElementById('out'), oc = out.getContext('2d');
+const work = canvas(W, H), wc = work.getContext('2d');
+window.seek = (t, sub = 5) => {
+  oc.clearRect(0, 0, W, H);
+  for (let i = 0; i < sub; i++) {
+    const st = Math.min(DUR - 1e-3, t + (sub > 1 ? (i / (sub - 1) - .5) * (.5 / 60) : 0));
+    frame(wc, Math.max(0, st));
+    oc.globalAlpha = 1 / (i + 1); oc.drawImage(work, 0, 0);
+  }
+  oc.globalAlpha = 1;
+};
+window.ready = load().then(() => { seek(0, 1); return true; });
+</script>
+</body>
+</html>
