@@ -438,17 +438,21 @@ object Compositor {
         val w = background.width
         val h = background.height
         val photoPaint = adjust?.paint(bitmapPaint) ?: bitmapPaint
+        // Depth clock: the photo background (not the subject or text) gets the clock's wash
+        // (saturation + dim) and vignette, in the same order as the live wallpaper (DepthScene).
+        val washFilter = clock?.let { com.hinterlay.app.wallpaper.DepthFx.backFilter(it) }
+        val wash = if (washFilter != null) canvas.saveLayer(null, Paint().apply { colorFilter = washFilter }) else -1
         canvas.drawBitmap(background, 0f, 0f, photoPaint)
-        // Depth-clock back-plane wash (dim + vignette), behind everything, matching the live wallpaper.
-        if (clock != null) {
-            if (clock.dim > 0f) canvas.drawColor(((clock.dim.coerceIn(0f, 1f) * 255f).toInt() shl 24))
-            com.hinterlay.app.wallpaper.DepthFx.drawVignette(canvas, w, h, clock)
+        fun endWash() {
+            if (wash >= 0) canvas.restoreToCount(wash)
+            if (clock != null) com.hinterlay.app.wallpaper.DepthFx.drawVignette(canvas, w, h, clock)
         }
         fun drawClock() = clock?.let {
             com.hinterlay.app.wallpaper.ClockRenderer.draw(canvas, w, h, it, clockCal ?: java.util.Calendar.getInstance(), background)
         }
         if (foreground == null) {
             drawSmooth(canvas, edit, adjust, w, h)
+            endWash()
             adjust?.drawVignette(canvas, w, h)
             layers.forEach { drawLayer(canvas, it, w, h) }
             drawClock()
@@ -463,6 +467,7 @@ object Compositor {
             canvas.drawBitmap(mask, null, Rect(0, 0, w, h), dstInPaint)
             canvas.restoreToCount(saved)
         }
+        endWash()
         layers.filter { it.behindSubject }.forEach { drawLayer(canvas, it, w, h) }
         if (clock != null && clock.behind) drawClock()
         drawSubject(canvas, foreground, edit, w, h, photoPaint)
@@ -473,6 +478,9 @@ object Compositor {
     }
 
     private val smoothPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    /** Skin smoothing over the photo, as [render] draws it (used to bake the depth-clock planes). */
+    fun drawSmoothLayer(canvas: Canvas, edit: SubjectEdit?, adjust: PhotoAdjust?, w: Int, h: Int) = drawSmooth(canvas, edit, adjust, w, h)
 
     /** Skin smoothing: the pre-blurred skin layer drawn over the photo at the user's strength. */
     private fun drawSmooth(canvas: Canvas, edit: SubjectEdit?, adjust: PhotoAdjust?, w: Int, h: Int) {

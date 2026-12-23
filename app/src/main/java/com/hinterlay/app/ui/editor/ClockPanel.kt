@@ -107,7 +107,7 @@ fun ClockPanel(
             LabeledSlider("Vignette", config.vignette, 0f..1f, "${(config.vignette * 100).toInt()}%") { v -> onConfig { it.copy(vignette = v) } }
 
             com.hinterlay.app.ui.components.PrimaryButton(
-                "Set as depth clock", onClick = onApply, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                "Frame and set as wallpaper", onClick = onApply, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             )
         }
     }

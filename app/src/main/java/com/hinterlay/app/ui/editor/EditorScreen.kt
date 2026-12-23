@@ -390,7 +390,13 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                         },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Outlined.Compare, contentDescription = "Hold to compare with the original") }
-                    PrimaryButton(
+                    // A depth clock is a live wallpaper, never a saved picture: its one action is to set it.
+                    if (ui.clock != null) PrimaryButton(
+                        text = "Set clock",
+                        enabled = ui.phase == Phase.Ready,
+                        onClick = { showClockApply = true },
+                        modifier = Modifier.padding(end = 12.dp),
+                    ) else PrimaryButton(
                         text = "Export",
                         enabled = ui.phase == Phase.Ready,
                         onClick = { showExportSheet = true },
@@ -691,42 +697,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
     }
 
     if (showClockApply) {
-        com.hinterlay.app.ui.components.AlertDialog(
-            onDismissRequest = { showClockApply = false },
-            title = { Text("Set depth clock") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        "Your phone's own lock-screen clock and notification icons stay under Android's control — " +
-                            "this app can't move them. Place the depth clock where your phone's clock isn't.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    com.hinterlay.app.ui.components.PrimaryButton(
-                        "Live — lock & home (ticks)",
-                        onClick = {
-                            showClockApply = false
-                            scope.launch {
-                                if (vm.prepareDepthClock()) context.safeStart(com.hinterlay.app.wallpaper.DepthClockStore.setIntent(context))
-                                else Toast.makeText(context, "Couldn't set the depth clock", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    com.hinterlay.app.ui.components.SecondaryButton(
-                        "Lock screen only (still image)",
-                        onClick = {
-                            showClockApply = false
-                            scope.launch {
-                                val ok = vm.applyDepthClockLock()
-                                Toast.makeText(context, if (ok) "Set on your lock screen" else "Couldn't set the lock screen", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            },
-            confirmButton = { com.hinterlay.app.ui.components.SubtleButton("Cancel", onClick = { showClockApply = false }) },
-        )
+        ui.clock?.let { cfg -> DepthClockFrameScreen(vm, cfg, onClose = { showClockApply = false }) }
     }
 
     if (exportVisible && export != ExportState.Idle) {
@@ -1026,6 +997,7 @@ private fun EditorCanvas(
                 nc, fxSource ?: source, if (fxSource != null) fxForeground ?: foreground else foreground, layers, subjectEdit, adjust,
                 clock, if (clock != null) java.util.Calendar.getInstance().apply { timeInMillis = clockMillis } else null,
             )
+            if (clock != null && !showOriginal) com.hinterlay.app.wallpaper.drawScreenGuide(nc, source.width, source.height, clock, 1.5f * density / (s * viewZoom))
             layers.firstOrNull { it.id == selectedId && it.visible }?.let {
                 Compositor.drawSelection(nc, it, source.width, source.height, selectionColor, 1.5f * density / (s * viewZoom))
             }

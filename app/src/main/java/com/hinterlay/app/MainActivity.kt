@@ -68,7 +68,6 @@ import com.hinterlay.app.editor.EditorViewModel
 import com.hinterlay.app.ui.editor.EditorScreen
 import com.hinterlay.app.ui.home.CreateTab
 import com.hinterlay.app.ui.screens.CreationsScreen
-import com.hinterlay.app.ui.screens.DepthClockScreen
 import com.hinterlay.app.ui.screens.InspireScreen
 import com.hinterlay.app.ui.screens.MoreScreen
 import com.hinterlay.app.ui.screens.OnboardingScreen
@@ -165,7 +164,7 @@ private fun Modifier.gridBackground(): Modifier = composed {
         .nestedScroll(scroll)
 }
 
-private enum class Screen { Home, Stickers, Support, Privacy, Onboarding, Camera, DepthClock, ArVideo, Video }
+private enum class Screen { Home, Stickers, Support, Privacy, Onboarding, Camera, ArVideo, Video }
 private enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     Create("Create", Icons.Outlined.Home, Icons.Filled.Home),
     Inspire("Inspire", Icons.Outlined.AutoAwesome, Icons.Filled.AutoAwesome),
@@ -313,7 +312,6 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
             onPhoto = { uri -> screen = Screen.Home; editingUri = uri },
         )
         Screen.Privacy -> PrivacyScreen(onBack = { screen = Screen.Home })
-        Screen.DepthClock -> DepthClockScreen(onBack = { screen = Screen.Home })
         Screen.ArVideo -> com.hinterlay.app.ui.ar.ArFeature.Screen(onBack = { screen = Screen.Home })
         Screen.Support -> SupportScreen(onBack = { screen = Screen.Home })
         Screen.Video -> androidx.compose.runtime.key(videoDraft) {

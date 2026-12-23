@@ -13,30 +13,21 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import android.os.Handler
-import android.os.Looper
-import android.service.wallpaper.WallpaperService
-import android.view.SurfaceHolder
 import com.hinterlay.app.editor.FontChoice
 import com.hinterlay.app.render.Compositor
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Calendar
-import kotlin.math.max
 
 /**
  * Depth-effect lock-screen clock wallpaper.
  *
- * A big clock is slipped *behind* the detected subject of a photo: the photo is split into a soft
- * back plane and a sharp subject cut-out (by [Compositor.renderPlanes]), and the live wallpaper
- * draws the clock between the two, so the subject naturally occludes it. The clock reads the real
- * time every frame, and both planes (and the clock) parallax as the phone tilts, like the 3D tilt
- * wallpaper. Everything stays on the phone.
+ * A big clock is slipped *behind* the detected subject of a photo. Setting it always installs the
+ * live wallpaper [DepthClockWallpaperService], which draws our own clock between the photo and the
+ * subject cut-out ([DepthScene]) with a light tilt parallax, from planes baked by the same code the
+ * editor previews with. There is no still-image version: a still can't tick. Everything stays on
+ * the phone.
  */
 
 // ---- Config ----------------------------------------------------------------------------------
@@ -87,7 +78,25 @@ data class DepthClockConfig(
     val saturation: Float = 1f,
     /** Darken the corners of the back plane, 0 = none .. 1 = strong. */
     val vignette: Float = 0f,
+    /** Framing on the phone screen: centre of the visible window (0..1 of the image) and zoom (1 = just covers the screen). */
+    val frameX: Float = 0.5f,
+    val frameY: Float = 0.5f,
+    val frameZoom: Float = DepthFrame.MIN_ZOOM,
+    /** Show the clock on the home screen too (when the wallpaper is also the home screen's). Off = photo only at home. */
+    val onHome: Boolean = false,
+    /**
+     * The phone screen's width / height. When set, the clock is laid out in the part of the photo the
+     * screen shows ([box]), like a lock-screen clock, so it never runs off the phone. 0 = whole photo
+     * (designs saved before framing existed).
+     */
+    val aspect: Float = 0f,
 ) {
+    val frame: DepthFrame get() = DepthFrame(frameX, frameY, frameZoom)
+
+    /** The area the clock is placed in, in image pixels: the framed screen window, or the whole photo. */
+    fun box(imgW: Int, imgH: Int): android.graphics.RectF =
+        if (aspect > 0f) frame.window(imgW, imgH, aspect) else android.graphics.RectF(0f, 0f, imgW.toFloat(), imgH.toFloat())
+
     val fontChoice: FontChoice
         get() = runCatching { FontChoice.valueOf(fontName) }.getOrDefault(FontChoice.ANTON)
 
@@ -111,6 +120,11 @@ data class DepthClockConfig(
         put("dim", dim.toDouble())
         put("saturation", saturation.toDouble())
         put("vignette", vignette.toDouble())
+        put("frameX", frameX.toDouble())
+        put("frameY", frameY.toDouble())
+        put("frameZoom", frameZoom.toDouble())
+        put("onHome", onHome)
+        put("aspect", aspect.toDouble())
     }.toString()
 
     companion object {
@@ -134,6 +148,11 @@ data class DepthClockConfig(
                 dim = o.optDouble("dim", d.dim.toDouble()).toFloat(),
                 saturation = o.optDouble("saturation", d.saturation.toDouble()).toFloat(),
                 vignette = o.optDouble("vignette", d.vignette.toDouble()).toFloat(),
+                frameX = o.optDouble("frameX", d.frameX.toDouble()).toFloat(),
+                frameY = o.optDouble("frameY", d.frameY.toDouble()).toFloat(),
+                frameZoom = o.optDouble("frameZoom", d.frameZoom.toDouble()).toFloat(),
+                onHome = o.optBoolean("onHome", d.onHome),
+                aspect = o.optDouble("aspect", d.aspect.toDouble()).toFloat(),
             )
         }.getOrDefault(DepthClockConfig())
     }
@@ -141,35 +160,50 @@ data class DepthClockConfig(
 
 // ---- Storage ---------------------------------------------------------------------------------
 
-/** Holds the two depth planes and the config the depth-clock wallpaper reads. All local. */
+/**
+ * Holds the baked depth planes ([DepthPlanes], cut to the framed part of the photo at screen size)
+ * and the config the live wallpaper reads. All local, in filesDir/depthclock.
+ */
 object DepthClockStore {
     private fun dir(context: Context) = File(context.filesDir, "depthclock").apply { mkdirs() }
     fun back(context: Context) = File(dir(context), "back.jpg")
-    fun front(context: Context) = File(dir(context), "front.png")
+    private fun mid(context: Context) = File(dir(context), "mid.png")
+    private fun subject(context: Context) = File(dir(context), "subject.png")
+    private fun top(context: Context) = File(dir(context), "top.png")
+    /** Older versions kept the subject (plus front text) here, over a whole-photo back plane. */
+    private fun legacyFront(context: Context) = File(dir(context), "front.png")
+    private fun metaFile(context: Context) = File(dir(context), "meta.json")
     private fun configFile(context: Context) = File(dir(context), "config.json")
 
-    /** True once a wallpaper has been prepared (used to decide whether "Apply" is available). */
+    /** True once a wallpaper has been prepared. */
     fun hasWallpaper(context: Context) = back(context).exists()
 
-    /**
-     * Splits [source] (with its [foreground] cut-out) into the two planes and saves them with
-     * [config]. Any [layers] / subject [edit] / [plate] from the editor are baked into the planes
-     * (crop, text, erase, smoothing), so the depth clock inherits the full photo edit; the clock
-     * itself is drawn live by the service.
-     */
-    fun write(
-        context: Context, source: Bitmap, foreground: Bitmap?, config: DepthClockConfig,
-        layers: List<com.hinterlay.app.editor.TextLayer> = emptyList(),
-        edit: Compositor.SubjectEdit? = null, plate: Bitmap? = null,
-    ) {
+    /** Changes every time a new design is saved, so a running wallpaper knows to reload. */
+    fun stamp(context: Context): Long = maxOf(metaFile(context).lastModified(), configFile(context).lastModified())
+
+    /** Saves [planes] (already framed) and [config]. Written meta last, so a reader never sees half a set. */
+    fun write(context: Context, planes: DepthPlanes, config: DepthClockConfig) {
         com.hinterlay.app.cloud.Track.event("depth_clock_set")
-        val (back, front) = Compositor.renderPlanes(source, foreground, layers, edit, plate)
-        FileOutputStream(back(context)).use { back.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-        val f = front(context)
-        if (front != null) FileOutputStream(f).use { front.compress(Bitmap.CompressFormat.PNG, 100, it) } else f.delete()
-        back.recycle()
-        front?.recycle()
+        fun png(f: File, b: Bitmap?) {
+            if (b == null) { f.delete(); return }
+            val tmp = File(f.path + ".tmp")
+            FileOutputStream(tmp).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            tmp.renameTo(f)
+        }
+        val bt = File(back(context).path + ".tmp")
+        FileOutputStream(bt).use { planes.back.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+        bt.renameTo(back(context))
+        png(mid(context), planes.mid)
+        png(subject(context), planes.subject)
+        png(top(context), planes.top)
+        legacyFront(context).delete()
         saveConfig(context, config)
+        val r = planes.region
+        metaFile(context).writeText(JSONObject().apply {
+            put("imgW", planes.imgW); put("imgH", planes.imgH)
+            put("l", r.left.toDouble()); put("t", r.top.toDouble()); put("r", r.right.toDouble()); put("b", r.bottom.toDouble())
+            put("vignette", planes.adjustVignette.toDouble())
+        }.toString())
     }
 
     fun saveConfig(context: Context, config: DepthClockConfig) {
@@ -181,41 +215,30 @@ object DepthClockStore {
         return if (f.exists()) DepthClockConfig.fromJson(f.readText()) else DepthClockConfig()
     }
 
+    /** Reads the saved planes back (null when nothing is set). Understands the older two-plane save. */
+    fun load(context: Context): DepthPlanes? = runCatching {
+        val back = BitmapFactory.decodeFile(back(context).path) ?: return null
+        fun png(f: File) = if (f.exists()) BitmapFactory.decodeFile(f.path) else null
+        val meta = metaFile(context)
+        if (!meta.exists()) {
+            // Saved by an older version: whole photo, subject + front text in one plane.
+            return DepthPlanes(back.width, back.height, android.graphics.RectF(0f, 0f, back.width.toFloat(), back.height.toFloat()),
+                back, null, png(legacyFront(context)), null, 0f)
+        }
+        val o = JSONObject(meta.readText())
+        DepthPlanes(
+            o.getInt("imgW"), o.getInt("imgH"),
+            android.graphics.RectF(o.getDouble("l").toFloat(), o.getDouble("t").toFloat(), o.getDouble("r").toFloat(), o.getDouble("b").toFloat()),
+            back, png(mid(context)), png(subject(context)), png(top(context)), o.optDouble("vignette", 0.0).toFloat(),
+        )
+    }.getOrNull()
+
+    /** The system screen that previews our live wallpaper and lets the user set it. */
     fun setIntent(context: Context): Intent =
         Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
             android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
             ComponentName(context, DepthClockWallpaperService::class.java),
         )
-
-    /**
-     * Renders the composite at the current time and sets it directly as a static LOCK-screen
-     * wallpaper (leaving the home screen untouched). A still image can't tick, so it shows the
-     * time it was set; re-apply to update. Returns true on success.
-     */
-    fun applyStaticLock(
-        context: Context, source: Bitmap, foreground: Bitmap?, config: DepthClockConfig,
-        layers: List<com.hinterlay.app.editor.TextLayer> = emptyList(),
-        edit: Compositor.SubjectEdit? = null, plate: Bitmap? = null,
-    ): Boolean = runCatching {
-        saveConfig(context, config)
-        val (back, front) = Compositor.renderPlanes(source, foreground, layers, edit, plate)
-        val out = Bitmap.createBitmap(back.width, back.height, Bitmap.Config.ARGB_8888)
-        val c = Canvas(out)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val cal = Calendar.getInstance()
-        p.colorFilter = DepthFx.backFilter(config)
-        c.drawBitmap(back, 0f, 0f, p)
-        p.colorFilter = null
-        DepthFx.drawVignette(c, back.width, back.height, config)
-        if (config.behind || front == null) ClockRenderer.draw(c, back.width, back.height, config, cal, back)
-        front?.let { c.drawBitmap(it, 0f, 0f, p) }
-        if (!config.behind && front != null) ClockRenderer.draw(c, back.width, back.height, config, cal, back)
-        android.app.WallpaperManager.getInstance(context)
-            .setBitmap(out, null, true, android.app.WallpaperManager.FLAG_LOCK)
-        back.recycle(); front?.recycle(); out.recycle()
-        com.hinterlay.app.cloud.Track.event("depth_clock_lock_still")
-        true
-    }.getOrDefault(false)
 }
 
 // ---- Time formatting -------------------------------------------------------------------------
@@ -263,9 +286,16 @@ object ClockRenderer {
      * @param fillSource the back-plane photo, used only by [ClockEffect.PHOTO] to fill the digits
      *   with the image behind them. Everything else ignores it.
      */
-    fun draw(canvas: Canvas, imgW: Int, imgH: Int, config: DepthClockConfig, cal: Calendar, fillSource: Bitmap? = null) {
+    fun draw(
+        canvas: Canvas, imgW: Int, imgH: Int, config: DepthClockConfig, cal: Calendar,
+        fillSource: Bitmap? = null, fillMatrix: android.graphics.Matrix? = null,
+    ) {
         val parts = DepthClockFormat.timeParts(config, cal)
-        val size = (config.sizeRel * imgW).coerceAtLeast(8f)
+        // Laid out in the screen's window of the photo (or the whole photo for old designs).
+        val box = config.box(imgW, imgH)
+        val bw = box.width()
+        val bh = box.height()
+        val size = (config.sizeRel * bw).coerceAtLeast(8f)
         val big = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Compositor.typeface(config.fontChoice, 900, false)
             textSize = size
@@ -274,7 +304,7 @@ object ClockRenderer {
         }
         val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Compositor.typeface(config.fontChoice, 700, false)
-            textSize = (config.dateSizeRel * imgW).coerceAtLeast(6f)
+            textSize = (config.dateSizeRel * bw).coerceAtLeast(6f)
             color = config.color
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.08f
@@ -296,7 +326,7 @@ object ClockRenderer {
         // only ever shrink — never enlarge past the chosen size.
         val widest = lines.maxOf { it.paint.measureText(it.text) }.coerceAtLeast(1f)
         var totalH = lines.fold(0f) { acc, l -> val fm = l.paint.fontMetrics; acc + (fm.descent - fm.ascent) }
-        val fit = kotlin.math.min(1f, kotlin.math.min(imgW * 0.92f / widest, imgH * 0.9f / totalH.coerceAtLeast(1f)))
+        val fit = kotlin.math.min(1f, kotlin.math.min(bw * 0.92f / widest, bh * 0.9f / totalH.coerceAtLeast(1f)))
         if (fit < 1f) {
             lines.forEach { it.paint.textSize = it.paint.textSize * fit }
             totalH *= fit
@@ -304,13 +334,13 @@ object ClockRenderer {
 
         // Geometry of the stacked block, centred on (x, y).
         val heights = lines.map { val fm = it.paint.fontMetrics; fm.descent - fm.ascent }
-        val cx = config.x * imgW
-        val blockTop = config.y * imgH - totalH / 2f
+        val cx = box.left + config.x * bw
+        val blockTop = box.top + config.y * bh - totalH / 2f
 
         // Decorate the digit paints for the chosen effect (shadow/glow/gradient/photo). The big
         // digits take every effect; the date shares shadow/glow but keeps a solid fill so it stays
         // legible. Outline is drawn as a separate stroke pass below.
-        applyEffect(config.clockEffect, big, small, cx, blockTop, totalH, config.color, fillSource)
+        applyEffect(config.clockEffect, big, small, cx, blockTop, totalH, config.color, fillSource, fillMatrix)
         val stroke: Paint? = if (config.clockEffect == ClockEffect.OUTLINE) {
             Paint(big).apply {
                 style = Paint.Style.STROKE
@@ -345,6 +375,7 @@ object ClockRenderer {
         blockH: Float,
         color: Int,
         fillSource: Bitmap?,
+        fillMatrix: android.graphics.Matrix?,
     ) {
         when (effect) {
             ClockEffect.NONE, ClockEffect.OUTLINE -> Unit // solid fill (outline adds a stroke pass)
@@ -361,6 +392,7 @@ object ClockRenderer {
                 // plane in image coordinates, so it lines up with the scene under the clock.
                 if (fillSource != null) {
                     big.shader = BitmapShader(fillSource, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                        .apply { fillMatrix?.let { setLocalMatrix(it) } }
                 }
             }
             ClockEffect.GRADIENT -> {
@@ -436,9 +468,10 @@ object DepthFx {
     fun drawVignette(canvas: Canvas, imgW: Int, imgH: Int, config: DepthClockConfig) {
         val v = config.vignette.coerceIn(0f, 1f)
         if (v <= 0f) return
-        val cx = imgW / 2f
-        val cy = imgH / 2f
-        val radius = kotlin.math.hypot(cx.toDouble(), cy.toDouble()).toFloat()
+        val box = config.box(imgW, imgH)
+        val cx = box.centerX()
+        val cy = box.centerY()
+        val radius = kotlin.math.hypot(box.width() / 2.0, box.height() / 2.0).toFloat()
         val edge = ((v * 210f).toInt().coerceIn(0, 255) shl 24) // black, rising alpha toward the edge
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
@@ -449,132 +482,5 @@ object DepthFx {
             )
         }
         canvas.drawRect(0f, 0f, imgW.toFloat(), imgH.toFloat(), p)
-    }
-}
-
-// ---- Live wallpaper service ------------------------------------------------------------------
-
-/**
- * Live wallpaper that draws back plane -> clock -> subject cut-out, so the clock sits behind the
- * subject, and reads the real time every frame. Both planes and the clock parallax on tilt.
- * Mirrors [TiltWallpaperService]'s engine; the only addition is the live clock between the planes.
- */
-class DepthClockWallpaperService : WallpaperService() {
-    override fun onCreateEngine(): Engine = ClockEngine()
-
-    private inner class ClockEngine : Engine(), SensorEventListener {
-        private val handler = Handler(Looper.getMainLooper())
-        private val sensors by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager }
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        private var back: Bitmap? = null
-        private var front: Bitmap? = null
-        private var config = DepthClockConfig()
-        private var width = 0
-        private var height = 0
-
-        private var tx = 0f
-        private var ty = 0f
-        private var cx = 0f
-        private var cy = 0f
-        private var baseY = Float.NaN
-        private var visible = false
-
-        private val frame = object : Runnable {
-            override fun run() {
-                draw()
-                if (visible) handler.postDelayed(this, 16)
-            }
-        }
-
-        private fun load() {
-            back = BitmapFactory.decodeFile(DepthClockStore.back(applicationContext).path)
-            val f = DepthClockStore.front(applicationContext)
-            front = if (f.exists()) BitmapFactory.decodeFile(f.path) else null
-            config = DepthClockStore.config(applicationContext)
-        }
-
-        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
-            width = w; height = h
-            draw()
-        }
-
-        override fun onVisibilityChanged(isVisible: Boolean) {
-            visible = isVisible
-            handler.removeCallbacks(frame)
-            sensors.unregisterListener(this)
-            if (isVisible) {
-                load()
-                baseY = Float.NaN
-                val sensor = sensors.getDefaultSensor(Sensor.TYPE_GRAVITY)
-                    ?: sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-                if (sensor != null) sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
-                handler.post(frame)
-            }
-        }
-
-        override fun onDestroy() {
-            visible = false
-            handler.removeCallbacks(frame)
-            sensors.unregisterListener(this)
-        }
-
-        override fun onSensorChanged(e: SensorEvent) {
-            if (baseY.isNaN()) baseY = e.values[1]
-            baseY += (e.values[1] - baseY) * 0.002f
-            tx = (-e.values[0] / 4f).coerceIn(-1f, 1f)
-            ty = ((e.values[1] - baseY) / 4f).coerceIn(-1f, 1f)
-        }
-
-        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-
-        private fun draw() {
-            val b = back ?: return
-            if (width == 0) return
-            cx += (tx - cx) * 0.12f
-            cy += (ty - cy) * 0.12f
-            val holder = surfaceHolder
-            val canvas: Canvas = runCatching { holder.lockCanvas() }.getOrNull() ?: return
-            try {
-                canvas.drawColor(0xFF000000.toInt())
-                val scale = max(width / b.width.toFloat(), height / b.height.toFloat()) * 1.14f
-                val sw = b.width * scale
-                val sh = b.height * scale
-                val maxX = (sw - width) / 2f
-                val maxY = (sh - height) / 2f
-                val f = front
-                drawPlane(canvas, b, scale, sw, sh, cx * maxX * 0.45f, cy * maxY * 0.45f, back = true)
-                // Clock sits between the planes when behind, with parallax midway between them.
-                if (config.behind || f == null) drawClock(canvas, b, scale, sw, sh, maxX, maxY, 0.7f)
-                f?.let { drawPlane(canvas, it, scale, sw, sh, cx * maxX, cy * maxY) }
-                if (!config.behind && f != null) drawClock(canvas, b, scale, sw, sh, maxX, maxY, 1f)
-            } finally {
-                holder.unlockCanvasAndPost(canvas)
-            }
-        }
-
-        private fun drawPlane(c: Canvas, bmp: Bitmap, scale: Float, sw: Float, sh: Float, dx: Float, dy: Float, back: Boolean = false) {
-            val left = (width - sw) / 2f + dx
-            val top = (height - sh) / 2f + dy
-            c.save()
-            c.translate(left, top)
-            c.scale(scale, scale)
-            if (back) paint.colorFilter = DepthFx.backFilter(config)
-            c.drawBitmap(bmp, 0f, 0f, paint)
-            if (back) {
-                paint.colorFilter = null
-                DepthFx.drawVignette(c, bmp.width, bmp.height, config)
-            }
-            c.restore()
-        }
-
-        private fun drawClock(c: Canvas, b: Bitmap, scale: Float, sw: Float, sh: Float, maxX: Float, maxY: Float, factor: Float) {
-            val left = (width - sw) / 2f + cx * maxX * factor
-            val top = (height - sh) / 2f + cy * maxY * factor
-            c.save()
-            c.translate(left, top)
-            c.scale(scale, scale)
-            ClockRenderer.draw(c, b.width, b.height, config, Calendar.getInstance(), b)
-            c.restore()
-        }
     }
 }

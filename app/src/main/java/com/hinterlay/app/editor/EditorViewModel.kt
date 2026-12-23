@@ -236,7 +236,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         phase = Phase.Ready, foreground = foreground, subjectFound = foreground != null,
                         layers = emptyList(), selectedId = null,
-                        clock = com.hinterlay.app.wallpaper.DepthClockConfig(behind = foreground != null),
+                        clock = com.hinterlay.app.wallpaper.phoneScreenSize(getApplication()).let { (sw, sh) ->
+                            com.hinterlay.app.wallpaper.DepthClockConfig(behind = foreground != null, aspect = sw / sh.toFloat())
+                        },
                     )
                 }
                 scheduleFx()
@@ -1258,25 +1260,39 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { s -> s.clock?.let { s.copy(clock = transform(it)) } ?: s }
     }
 
-    /** Sets the edited composition + clock as the live depth-clock wallpaper (lock & home). */
-    suspend fun prepareDepthClock(): Boolean {
+    /** Size of the photo being edited (for framing the depth clock), or null before one is open. */
+    fun photoSize(): Pair<Int, Int>? = _state.value.source?.let { it.width to it.height }
+
+    /**
+     * Bakes the depth-clock planes from the current edit (photo tools, adjustments, erase,
+     * smoothing, text and pictures) for [region] of the photo, at most [maxWidth] pixels wide.
+     * The framing preview and the wallpaper both draw these, so they match the editor.
+     */
+    suspend fun bakeDepthPlanes(region: android.graphics.RectF?, maxWidth: Int): com.hinterlay.app.wallpaper.DepthPlanes? {
         val s = _state.value
-        val source = s.source ?: return false
-        val config = s.clock ?: return false
+        val source = s.source ?: return null
         return withContext(Dispatchers.Default) {
             runCatching {
-                com.hinterlay.app.wallpaper.DepthClockStore.write(getApplication(), source, s.foreground, config, s.layers, s.subjectEdit, s.plate)
-            }.isSuccess
+                val fg = s.foreground
+                val (photo, photoFg) = if (s.fx.isNeutral) source to fg
+                    else if (s.fxSource != null) s.fxSource to (s.fxForeground ?: fg)
+                    else PhotoFx.render(source, fg, s.plate, s.fx, s.blendBitmap, s.faces)
+                val r = region ?: android.graphics.RectF(0f, 0f, source.width.toFloat(), source.height.toFloat())
+                val scale = kotlin.math.min(1f, maxWidth / r.width())
+                com.hinterlay.app.wallpaper.DepthScene.bake(photo, photoFg, s.layers, s.subjectEdit, s.adjust, s.plate, r, scale)
+            }.getOrNull()
         }
     }
 
-    /** Sets the edited composition + clock as a still lock-screen wallpaper. */
-    suspend fun applyDepthClockLock(): Boolean {
-        val s = _state.value
-        val source = s.source ?: return false
-        val config = s.clock ?: return false
-        return withContext(Dispatchers.Default) {
-            com.hinterlay.app.wallpaper.DepthClockStore.applyStaticLock(getApplication(), source, s.foreground, config, s.layers, s.subjectEdit, s.plate)
+    /** Saves the framed depth clock ([config] carries the framing) for the live wallpaper to draw. */
+    suspend fun saveDepthClock(config: com.hinterlay.app.wallpaper.DepthClockConfig, screenW: Int, screenH: Int): Boolean {
+        val (w, h) = photoSize() ?: return false
+        _state.update { s -> s.clock?.let { s.copy(clock = config) } ?: s }
+        val region = config.frame.bakeRegion(w, h, screenW / screenH.toFloat())
+        val planes = bakeDepthPlanes(region, (screenW * (1f + 2f * com.hinterlay.app.wallpaper.DepthFrame.ROOM)).toInt()) ?: return false
+        return withContext(Dispatchers.IO) {
+            runCatching { com.hinterlay.app.wallpaper.DepthClockStore.write(getApplication(), planes, config) }.isSuccess
+                .also { planes.recycle() }
         }
     }
 

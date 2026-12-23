@@ -13,7 +13,7 @@
       permission on Android 10+ (minSdk 29).
     -->
 
-    <!-- Setting a static lock-screen image directly (the "Lock screen only" depth-clock option). -->
+    <!-- Depth clock: before Android 14, removes a still lock-screen image so the live depth clock shows there. -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
@@ -107,7 +107,7 @@
                 android:resource="@xml/tilt_wallpaper" />
         </service>
 
-        <!-- Depth-effect lock-screen clock: a live clock tucked behind the photo's subject. -->
+        <!-- Depth-effect lock-screen clock: our own live clock tucked behind the photo's subject, with tilt parallax. -->
         <service
             android:name=".wallpaper.DepthClockWallpaperService"
             android:exported="true"
