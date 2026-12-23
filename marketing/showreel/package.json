@@ -2,6 +2,7 @@
   "name": "hinterlay-showreel",
   "private": true,
   "dependencies": {
-    "playwright-core": "1.58"
+    "playwright-core": "1.58",
+    "qrcode": "^1.5.4"
   }
 }

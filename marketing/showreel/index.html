@@ -488,7 +488,7 @@ function frame(c, t) {
   if (t > 9.95 && t < 13.1) sceneScale(c, t);
   if (t > 12.7) sceneHello(c, t);
   c.restore();
-  hud(c, t);
+  // no corner overlay (owner: not required)
 }
 
 // ---------- seek with motion blur (subframes over half a frame, 180° shutter) ----------

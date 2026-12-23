@@ -1,4 +1,5 @@
 node_modules/
 frames/
 stills/
-render.log
+out/
+*.log
