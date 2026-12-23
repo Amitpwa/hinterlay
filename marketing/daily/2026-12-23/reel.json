@@ -1,0 +1,29 @@
+{
+  "out": "reel.mp4",
+  "credit": "Photos: Freepik (Hinterlay Inspire templates)",
+  "scenes": [
+    {"type": "depth", "seconds": 2.6, "bg": "app/src/main/assets/templates/campus.webp",
+     "fg": "app/src/main/assets/templates/campus_fg.webp", "word": "SOLO", "y": 0.12, "delay": 0, "rise_s": 0.5,
+     "font": "app/src/main/assets/fonts/anton.ttf",
+     "caption": "Text behind him. Hinterlay does it on your phone, no cloud."},
+    {"type": "depth", "seconds": 2.4, "bg": "app/src/main/assets/templates/boss.webp",
+     "fg": "app/src/main/assets/templates/boss_fg.webp", "word": "BUILT", "y": 0.12, "color": "#111111",
+     "font": "app/src/main/assets/fonts/bebas_neue.ttf",
+     "caption": "One developer: design, Android code, on-device AI"},
+    {"type": "depth", "seconds": 2.4, "bg": "app/src/main/assets/templates/ride.webp",
+     "fg": "app/src/main/assets/templates/ride_fg.webp", "word": "178", "y": 0.12,
+     "font": "app/src/main/assets/fonts/anton.ttf",
+     "caption": "Live on Google Play in 178 countries"},
+    {"type": "screen", "seconds": 1.8, "image": "store/screenshots/03-curve.png",
+     "caption": "Curved text, 3D text, 30 fonts"},
+    {"type": "screen", "seconds": 1.8, "image": "store/screenshots/04-template.png",
+     "caption": "Ready-made looks on real photos"},
+    {"type": "depth", "seconds": 2.2, "bg": "app/src/main/assets/templates/flip.webp",
+     "fg": "app/src/main/assets/templates/flip_fg.webp", "word": "VIDEO", "y": 0.12,
+     "font": "app/src/main/assets/fonts/anton.ttf",
+     "caption": "New in 2.2: a full video editor"},
+    {"type": "card", "seconds": 2.8,
+     "lines": ["HINTERLAY", "Text behind photo & video", "Free on Google Play", "Build log #1 · Ashutosh Pandey"],
+     "sizes": [170, 60, 48, 40]}
+  ]
+}
