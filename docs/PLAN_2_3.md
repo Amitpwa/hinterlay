@@ -28,8 +28,16 @@ Expected size of this step: half a day. Any bug found is fixed before the featur
 
 - **Export with the 13 newer effects: works.** Draft made by hand (59 s clip trimmed to 13.5 s, text "FX TEST" behind the subject the whole time, one effect per second at strength 0.8: Spotlight, Outline, Slow push-in, Light leak, Bokeh, Old film, Pixelate, Snow, Rain, Confetti, Sparkles, Mirror, Kaleidoscope). 720p 30 fps export: 405 frames in 25.2 s (62 ms/frame, 93 frames on the GPU = the gaps with no effect, 312 cut-outs reused, 0 made), h264 720x1280 + AAC, 13.5 s. A frame from the middle of each effect shows the effect clearly, and the text stays behind the subject under every one, including Spotlight, Outline, Old film and Pixelate. NOT compared frame by frame with the editor preview (the earlier session checked every preview tile).
 - False alarm while checking: a second "Hinterlay" word (2-5 s) and a doubled corner mark in that export came from the test clip itself. `media/1000000148` is `Movies/Hinterlay/hinterlay_video_1797590844708.mp4`, an earlier bench export with that text burned in. Use a camera clip for future checks.
-- **Export time over a long effect: not done yet.** Drafts are ready on the emulator (same 59 s clip with no effect, Film grain 0-59 s, Colour pop 0-59 s). The run was cut off because another session (depth clock) started using the shared emulator.
-- **Cover from a phone photo: not done yet** (same reason).
+- **Export time over a long effect: measured.** Same 59 s clip, a text behind the subject 0-5 s, 720p 30 fps, 1770 frames each:
+
+  | Effect over the whole clip | Time | Path | vs. no effect |
+  |---|---|---|---|
+  | None | 51.9 s (29 ms/frame) | 1770 on the GPU | - |
+  | Film grain (frame effect) | 56.9 s (32 ms/frame) | all CPU | +10% |
+  | Colour pop (subject effect, cut-out every frame) | 73.1 s (41 ms/frame) | all CPU, 1770 cut-outs reused | +41% |
+
+  So a long effect costs 10 to 40% more export time on the emulator, not a multiple; no failures, no fallbacks. Subject effects cost the most because of drawing through the cut-out (the editor had stored all 1770 cut-outs first, which took about 70 s while preparing). Phone numbers not measured. One earlier run of the no-effect export took 31 minutes of wall time but only 105 s by the app's own clock: the emulator VM was frozen in between (the PC was idle), not an app problem; the clean re-run is the number above.
+- **Cover from a phone photo: works.** 4 s draft, Cover > Pick a photo > a photo from the system picker: the app copies it to `files/video/media/cover_<id>.jpg` (972x2160, capped at 2160 px) and saves the path in the draft. 720p export: 120 frames, frame 0 is the photo (centre-cropped to fill 720x1280, with the corner mark), frames 1-119 are the video, 119 frames on the GPU (the cover frame is drawn the CPU way, as designed). NOT checked: Library thumbnail of that export, a landscape cover photo.
 - Phone-only checks (2K/4K, pinch zoom, real mic, TTS voices): waiting for the owner.
 
 ---
