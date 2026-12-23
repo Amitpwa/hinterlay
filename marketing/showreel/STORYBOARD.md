@@ -66,3 +66,13 @@ Springs with at most a small overshoot; nothing appears from nothing (it rises o
 unfolds, or is wiped in by the line); the camera always moves (each scene pushes 1.00 to 1.04
 and starts from the zoom the last one ended on); outgoing and incoming text never overlap.
 Not used: particles, glows, flares, camera shake, RGB split, crossfades, gradients, bounce.
+
+## Blur follows speed
+
+Each film frame is the average of several renders spread over its 1/60 s: 3 as a rule, up to 24
+where the camera zooms fast or the line bends quickly, so nothing moves more than about 3 px
+between two of them (`window.subframes` in `src/late.js`). On top of that every moving part is
+blurred along its own motion: the motion pass (`MO` in `src/core.js`) renders the moments just
+before and after each frame, measures how far each part moved and blurs it that way, and softens
+clip edges while they sweep; the camera blurs the world along its pan, and the line blurs along its
+own travel. `render.mjs film` averages the renders itself and hands raw frames to ffmpeg.

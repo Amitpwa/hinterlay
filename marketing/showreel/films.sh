@@ -18,9 +18,13 @@ for p in "${pids[@]}"; do wait "$p" || fail=1; done
 [ $fail = 0 ] || { echo "a chunk failed: see out/film_*.log"; exit 1; }
 for o in l p; do
   if [ "$o" = l ]; then name=showreel-1920x1080; else name=showreel-1080x1920; fi
-  : > "out/concat_$o.txt"
-  for c in 0 1 2 3; do echo "file '${o}_c$c.mp4'" >> "out/concat_$o.txt"; done
-  ffmpeg -y -loglevel error -f concat -safe 0 -i "out/concat_$o.txt" -i out/showreel.wav -map 0:v -map 1:a \
-    -c:v copy -c:a aac -b:a 320k -shortest -movflags +faststart "out/$name.mp4" || { echo "join failed ($o)"; exit 1; }
+  # MP4 chunks joined by stream copy lose a frame at every join (B-frame timing offsets); MPEG-TS joins them cleanly
+  parts=""
+  for c in 0 1 2 3; do
+    ffmpeg -y -loglevel error -i "out/${o}_c$c.mp4" -map 0:v -c copy -bsf:v h264_mp4toannexb -f mpegts "out/${o}_c$c.ts" || exit 1
+    parts="$parts${parts:+|}out/${o}_c$c.ts"
+  done
+  ffmpeg -y -loglevel error -i "concat:$parts" -i out/showreel.wav -map 0:v -map 1:a \
+    -c:v copy -c:a aac -b:a 320k -movflags +faststart "out/$name.mp4" || { echo "join failed ($o)"; exit 1; }
   echo "wrote out/$name.mp4"
 done

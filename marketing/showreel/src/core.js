@@ -83,7 +83,15 @@ function icon(name, size = 24, color = 'currentColor') {
   const body = (window.ICONS && ICONS[name]) || '';
   return `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="${color}">${body}</svg>`;
 }
-const S = (e, prop, v) => { if (e.style[prop] !== v) e.style[prop] = v; };
+// Every style a scene sets goes through S(). The motion pass (MO, below) notes where parts move and how clips
+// sweep; while it probes the moments just before and after a frame, S only notes and sets nothing.
+const MO_PROPS = { transform: 1, left: 1, top: 1, width: 1, height: 1, clipPath: 1, filter: 1 };
+const MO_POS = ['transform', 'left', 'top', 'width', 'height'];
+const S = (e, prop, v) => {
+  if (MO_PROPS[prop] === 1) MO.note(e, prop, v);
+  if (MO.probe) return;
+  if (e.style[prop] !== v) e.style[prop] = v;
+};
 const vis = (e, on) => S(e, 'display', on ? '' : 'none');
 const op = (e, a) => S(e, 'opacity', String(Math.round(clamp(a) * 1000) / 1000));
 function tf(e, x = 0, y = 0, s = 1, r = 0) {
@@ -125,7 +133,7 @@ function makeBlur(defs, userSpace = false) {
   const reg = userSpace ? { filterUnits: 'userSpaceOnUse', x: -4000, y: -4000, width: 12000, height: 12000 } : { x: '-20%', y: '-20%', width: '140%', height: '140%' };
   const f = sv('filter', Object.assign({ id, 'color-interpolation-filters': 'sRGB' }, reg), defs);
   const g = sv('feGaussianBlur', { stdDeviation: '0 0', in: 'SourceGraphic' }, f);
-  return { id, g };
+  return { id, g, f };
 }
 // wrapper rotated to the motion direction, child counter-rotated, blur along the wrapper's x axis
 function applyBlur(mb, wrap, inner, vx, vy, cx, cy, k = 1 / 360) {
@@ -136,6 +144,167 @@ function applyBlur(mb, wrap, inner, vx, vy, cx, cy, k = 1 / 360) {
   S(wrap, 'transformOrigin', `${cx}px ${cy}px`); S(inner, 'transformOrigin', `${cx}px ${cy}px`);
   S(wrap, 'transform', `rotate(${a.toFixed(2)}deg)`); S(inner, 'transform', `rotate(${(-a).toFixed(2)}deg)`);
   S(wrap, 'filter', `url(#${mb.id})`);
+}
+
+// ---------- motion pass: blur follows speed for every part, not just the camera ----------
+// The film blends 3 subframes per frame. A part that moves faster than ~2 px per subframe would show as 3 copies,
+// and a fast wipe as 3 steps. So each frame is also run at t - MO_H and t + MO_H with S() only noting values, and:
+//  - a part that slides (transform, left, top) gets a Gaussian blur along its own motion, sigma = speed / 360
+//    (the camera's rule), which joins the 3 copies into one smear;
+//  - a clip edge that sweeps gets a soft ramp as wide as it travels in one subframe (a mask, the clip opened by the
+//    same amount), which joins the 3 steps into one even ramp.
+// Only smooth motion counts: if the frame's own value is not halfway between the probes, it was a jump, not a move.
+const MO_H = 1 / 360, MO_SUB = 1 / 180, MO_SMAX = 40, MO_RMAX = 420;
+const MO_MASK = ['maskImage', 'maskComposite', 'maskRepeat', 'maskPosition', 'maskSize', 'maskClip', 'maskOrigin'];
+const MO = {
+  probe: null, A: new Map(), B: new Map(), R: new Map(), skip: new Set(),
+  filters: new Map(), blurred: new Set(), masked: new Set(), origins: new Map(), clips: new Map(),
+  note(e, p, v) { const m = this.probe || this.R; let r = m.get(e); if (!r) m.set(e, (r = {})); r[p] = v; },
+  frame(t, run) {
+    this.A.clear(); this.probe = this.A; run(t - MO_H);
+    this.B.clear(); this.probe = this.B; run(t + MO_H);
+    this.probe = null; this.R.clear(); run(t);
+    this.apply();
+  },
+  apply() {
+    const blurNow = new Set(), maskNow = new Set();
+    for (const [e, r] of this.R) {
+      if (this.skip.has(e) || e.style.display === 'none') continue;
+      const a = this.A.get(e), b = this.B.get(e);
+      if (!a || !b) continue;
+      if (this.moveOf(e, a, b, r)) blurNow.add(e);
+      if (r.clipPath != null && this.sweepOf(e, a.clipPath, b.clipPath, r.clipPath)) { maskNow.add(e); this.clips.set(e, r.clipPath); }
+    }
+    for (const e of this.blurred) if (!blurNow.has(e)) e.style.filter = '';
+    for (const e of this.masked) if (!maskNow.has(e)) {
+      for (const p of MO_MASK) e.style[p] = '';
+      // the scene sets its clip again on every frame it shows the part; if it did not this frame, put its last one back
+      const r = this.R.get(e);
+      if (!(r && r.clipPath != null) && this.clips.has(e)) e.style.clipPath = this.clips.get(e);
+    }
+    this.blurred = blurNow; this.masked = maskNow;
+  },
+  // centre of the part in its parent's pixels, and its own 2x2 linear map (to turn the motion into its own pixels)
+  place(e, r) {
+    let x = 0, y = 0, L = [1, 0, 0, 1];
+    const tr = r.transform;
+    if (tr && tr !== 'none') {
+      if (tr.indexOf('%') >= 0) { const m = /^translateY\((-?[\d.]+)%\)$/.exec(tr); if (!m) return null; y += (parseFloat(m[1]) / 100) * (e.offsetHeight || 0); }
+      else {
+        let M; try { M = new DOMMatrixReadOnly(tr); } catch (err) { return null; }
+        if (!M.is2D) return null; // a perspective warp: its 2D part says nothing about how it moves
+        const o = this.originOf(e), w = e.offsetWidth || 0, h = e.offsetHeight || 0, cx = w / 2 - o[0], cy = h / 2 - o[1];
+        x += M.a * cx + M.c * cy + M.e - cx; y += M.b * cx + M.d * cy + M.f - cy; L = [M.a, M.b, M.c, M.d];
+      }
+    }
+    if (r.left != null) x += (parseFloat(r.left) || 0) + (r.width != null ? (parseFloat(r.width) || 0) / 2 : 0);
+    if (r.top != null) y += (parseFloat(r.top) || 0) + (r.height != null ? (parseFloat(r.height) || 0) / 2 : 0);
+    return { x, y, L };
+  },
+  originOf(e) {
+    const k = e.style.transformOrigin, c = this.origins.get(e);
+    if (c && c.k === k) return c.o;
+    const s = getComputedStyle(e).transformOrigin.split(' ').map(parseFloat), o = [s[0] || 0, s[1] || 0];
+    this.origins.set(e, { k, o }); return o;
+  },
+  moveOf(e, a, b, r) {
+    if (r.transform == null && r.left == null && r.top == null) return false;
+    if (MO_POS.every(p => a[p] === r[p] && b[p] === r[p])) return false;
+    if (MO_POS.some(p => (a[p] == null) !== (r[p] == null) || (b[p] == null) !== (r[p] == null))) return false;
+    // a part whose filter the scene sets itself (a look, the camera's own blur) is left alone
+    if (r.filter != null || (e.style.filter && !this.blurred.has(e))) return false;
+    const pa = this.place(e, a), pb = this.place(e, b), pr = this.place(e, r);
+    if (!pa || !pb || !pr) return false;
+    const dx = pb.x - pa.x, dy = pb.y - pa.y;
+    if (Math.hypot(pr.x - (pa.x + pb.x) / 2, pr.y - (pa.y + pb.y) / 2) > 0.25 * Math.hypot(dx, dy) + 0.3) return false;
+    // speed in the part's own pixels (its own transform scales the blur back up)
+    const [la, lb, lc, ld] = pr.L, det = la * ld - lb * lc;
+    if (Math.abs(det) < 1e-6) return false;
+    const vx = dx / (2 * MO_H), vy = dy / (2 * MO_H), ux = (ld * vx - lc * vy) / det, uy = (-lb * vx + la * vy) / det;
+    let w = e.offsetWidth, h = e.offsetHeight, ow = 0, oh = 0;
+    if (w == null && e.getBBox) { const bb = e.getBBox(); w = bb.width; h = bb.height; }
+    else { ow = Math.max(0, e.scrollWidth - w); oh = Math.max(0, e.scrollHeight - h); }
+    if (!(w >= 1 && h >= 1)) return false; // no box to hang the blur's region on: it stays sharp
+    // a part that grows or shrinks: its points spread from the centre; blur by the speed of a point halfway out
+    const sc = q => Math.sqrt(Math.abs(q.L[0] * q.L[3] - q.L[1] * q.L[2]));
+    const sz = ((Math.abs(sc(pb) - sc(pa)) / (2 * MO_H)) / sc(pr)) * 0.25 * Math.hypot(w, h) / 360;
+    const sx = Math.min(MO_SMAX, Math.hypot(Math.abs(ux) / 360, sz)), sy = Math.min(MO_SMAX, Math.hypot(Math.abs(uy) / 360, sz));
+    if (sx < 0.45 && sy < 0.45) return false;
+    let f = this.filters.get(e);
+    if (!f) { f = makeBlur(DEFS); this.filters.set(e, f); }
+    // room for the blur around the part and for anything that hangs out of its box (the region is a fraction of the box)
+    const mx = 3 * sx + 12 + 0.06 * w, my = 3 * sy + 12 + 0.06 * h;
+    f.f.setAttribute('x', (-mx / w).toFixed(4)); f.f.setAttribute('width', ((w + 2 * mx + ow) / w).toFixed(4));
+    f.f.setAttribute('y', (-my / h).toFixed(4)); f.f.setAttribute('height', ((h + 2 * my + oh) / h).toFixed(4));
+    f.g.setAttribute('stdDeviation', `${sx.toFixed(2)} ${sy.toFixed(2)}`);
+    const v = `url(#${f.id})`;
+    if (e.style.filter !== v) e.style.filter = v;
+    return true;
+  },
+  sweepOf(e, ca, cb, cr) {
+    if (ca == null || cb == null || cr === 'none' || (ca === cr && cb === cr)) return false;
+    const W = e.offsetWidth, H = e.offsetHeight;
+    if (!W || !H) return false;
+    if (e.style.maskImage && !this.masked.has(e)) return false; // the scene's own mask stays
+    const A = moClip(ca, W, H), B = moClip(cb, W, H), R = moClip(cr, W, H);
+    if (!A || !B || !R || A.kind !== R.kind || B.kind !== R.kind) return false;
+    const ramp = i => {
+      const d = B.v[i] - A.v[i];
+      if (Math.abs(R.v[i] - (A.v[i] + B.v[i]) / 2) > 0.25 * Math.abs(d) + 0.3) return 0;
+      return Math.min(MO_RMAX, (Math.abs(d) / (2 * MO_H)) * MO_SUB * 1.3);
+    };
+    const st = e.style;
+    if (R.kind === 'inset') {
+      const r = [0, 1, 2, 3].map(ramp);
+      if (Math.max(...r) < 1.2) return false;
+      const [T, Rt, Bt, Lf] = R.v, x0 = Lf, x1 = W - Rt, y0 = T, y1 = H - Bt;
+      // the mask reaches past the box only as far as the clip itself did (an outline or a glyph hanging out); stops may lie
+      // outside the mask image, a gradient does not care
+      const P = Math.ceil(4 + Math.min(Math.max(0, -T, -Rt, -Bt, -Lf) + Math.max(...r) / 2, 0.35 * Math.max(W, H)));
+      const g = (p, rp, q, rq, dir) => `linear-gradient(${dir}, #0000 ${(p - rp / 2 + P).toFixed(1)}px, #000 ${(p + rp / 2 + P).toFixed(1)}px, #000 ${(q - rq / 2 + P).toFixed(1)}px, #0000 ${(q + rq / 2 + P).toFixed(1)}px)`;
+      st.maskImage = g(x0, r[3], x1, r[1], '90deg') + ', ' + g(y0, r[0], y1, r[2], '180deg');
+      st.maskComposite = 'intersect';
+      this.maskBox(st, W, H, P);
+      st.clipPath = `inset(${(T - r[0] / 2).toFixed(1)}px ${(Rt - r[1] / 2).toFixed(1)}px ${(Bt - r[2] / 2).toFixed(1)}px ${(Lf - r[3] / 2).toFixed(1)}px${R.round ? ' round ' + R.round : ''})`;
+      return true;
+    }
+    // circle(r at x y): the radius sweeps
+    const rr = ramp(0);
+    if (rr < 1.2) return false;
+    const [rad, cx, cy] = R.v, P = Math.ceil(rr + 4);
+    st.maskImage = `radial-gradient(circle at ${(cx + P).toFixed(1)}px ${(cy + P).toFixed(1)}px, #000 ${Math.max(0, rad - rr / 2).toFixed(1)}px, #0000 ${(rad + rr / 2).toFixed(1)}px)`;
+    st.maskComposite = 'add';
+    this.maskBox(st, W, H, P);
+    st.clipPath = `circle(${(rad + rr / 2).toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px)`;
+    return true;
+  },
+  // the mask image reaches P px past the box on every side, so outlines drawn just outside it still show
+  maskBox(st, W, H, P) {
+    st.maskRepeat = 'no-repeat'; st.maskOrigin = 'border-box'; st.maskClip = 'no-clip';
+    st.maskPosition = `-${P}px -${P}px`; st.maskSize = `${W + 2 * P}px ${H + 2 * P}px`;
+  },
+};
+// clip-path values as the scenes write them: inset(a [b [c [d]]] [round r]) in px, %, or calc(% + px); circle(r at x y)
+function moLen(v, ref) {
+  if (v.startsWith('calc(')) { const m = /^calc\((-?[\d.]+)% ([+-]) (-?[\d.]+)px\)$/.exec(v); return m ? (parseFloat(m[1]) / 100) * ref + (m[2] === '-' ? -1 : 1) * parseFloat(m[3]) : NaN; }
+  if (v.endsWith('%')) return (parseFloat(v) / 100) * ref;
+  return parseFloat(v);
+}
+function moSplit(s) { const o = []; let d = 0, c = ''; for (const ch of s) { if (ch === '(') d++; else if (ch === ')') d--; if (ch === ' ' && d === 0) { if (c) o.push(c); c = ''; } else c += ch; } if (c) o.push(c); return o; }
+function moClip(s, W, H) {
+  let m = /^inset\((.*)\)$/.exec(s);
+  if (m) {
+    let body = m[1], round = null;
+    const ri = body.indexOf(' round ');
+    if (ri >= 0) { round = body.slice(ri + 7); body = body.slice(0, ri); }
+    const p = moSplit(body);
+    if (!p.length || p.length > 4) return null;
+    const [a, b = a, c = a, d = b] = p, v = [moLen(a, H), moLen(b, W), moLen(c, H), moLen(d, W)];
+    return v.some(isNaN) ? null : { kind: 'inset', v, round };
+  }
+  m = /^circle\((\S+) at (\S+) (\S+)\)$/.exec(s);
+  if (m) { const v = [moLen(m[1], Math.hypot(W, H) / Math.SQRT2), moLen(m[2], W), moLen(m[3], H)]; return v.some(isNaN) ? null : { kind: 'circle', v }; }
+  return null;
 }
 
 // ---------- polylines for the Edge ----------
@@ -189,6 +358,9 @@ function morph(A, B, u) { // A, B: {pts, closed}
 }
 // shapes
 const segPts = (p, q) => [p, q];
+// clip for a pill that unfolds from its left edge. The -2px margins keep the outline's anti-aliasing; folded (u = 0)
+// the right inset grows by the same 2px so nothing at all shows (a plain 100% inset leaves a 2px strip of border).
+const unfoldClip = (u, round) => { const k = 1 - clamp(u); return `inset(-2px calc(${(k * 100).toFixed(2)}% + ${(k * 2).toFixed(2)}px) -2px -2px round ${round})`; };
 function rectPts(x, y, w, h, r = 0) {
   if (r <= 0) return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
   const out = [], seg = 8;

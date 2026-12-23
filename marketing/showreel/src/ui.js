@@ -248,7 +248,7 @@ function updateTitles(t, dark) {
     for (const c of T.chipEls) {
       const e = clamp(spr(t - c.t, wOf(0.38)), 0, 1.02), x = expoIn(ex, 4);
       const reveal = clamp(e) * (1 - x);
-      S(c.e, 'clipPath', `inset(-2px ${((1 - reveal) * 100).toFixed(2)}% -2px -2px round 999px)`);
+      S(c.e, 'clipPath', unfoldClip(reveal, '999px'));
       S(c.e, 'transform', `translateX(${((1 - e) * -18).toFixed(2)}px)`);
       S(c.e.firstChild, 'transform', `scale(${(0.55 + 0.45 * clamp(e)).toFixed(3)})`);
     }

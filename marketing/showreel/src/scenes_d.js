@@ -27,7 +27,7 @@ function mdChip(parent, ic, label, t0, ink = '#fff', line = '#3a3a3e') {
   c.run = (t, tOut) => {
     const en = clamp(spr(t - t0, wOf(0.38)), 0, 1.02), x = expoIn(clamp((t - tOut) / 0.2), 4), rv = clamp(en) * (1 - x);
     vis(e, t >= t0 - 0.01 && x < 1);
-    S(e, 'clipPath', `inset(-2px ${((1 - rv) * 100).toFixed(2)}% -2px -2px round 999px)`);
+    S(e, 'clipPath', unfoldClip(rv, '999px'));
     S(e, 'transform', `translateX(${((1 - en) * -18).toFixed(2)}px)`);
     S(e.firstChild, 'transform', `scale(${(0.55 + 0.45 * clamp(en)).toFixed(3)})`);
   };
@@ -331,7 +331,7 @@ const qrLineX = t => QRB.x + QRB.s * expoInOut((t - QR_SWEEP[0]) / QR_SWEEP[1], 
   edgeKey(47.0, 'travel', her, 0.4);
   // bars 26-27: she lets go of the line; it becomes the wipe edge for every look, then opens the white stage
   const mLine = t => { const p = montageX(t); return MD_L ? seg(MD.s5, [p, -60], [p, H + 60])(t) : seg(MD.s5, [-60, p], [W + 60, p])(t); };
-  edgeKey(49.5, 'travel', mLine, 0.32, { blurMax: 3 });
+  edgeKey(49.5, 'travel', mLine, 0.32);
   // bar 28: it folds into the ridge of the logo
   edgeKey(LOGO_T, 'morph', t => ({ pts: [logoPt(39, 57, t), logoPt(49, 67, t), logoPt(63, 45, t)], closed: false }), 0.45, { w: 7 });
   // bars 29-30: it lifts off (the white ridge stays), sweeps the QR in, and ends under "behind"

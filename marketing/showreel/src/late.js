@@ -21,7 +21,49 @@ onLoaded(L => {
 // the line sits under the band while the phone is in frame, above everything otherwise
 const EDGE_UNDER = t => t >= 4.0 && t < 40.12;
 function centroid(pts) { let x = 0, y = 0; for (const p of pts) { x += p[0]; y += p[1]; } return [x / pts.length, y / pts.length]; }
+// How far p is from the line B, or null when its nearest spot lies past an open end of B: a part that is only drawn
+// in or wiped away there overlaps the line itself, so it never shows as a copy.
+function distToLine(p, B, closed) {
+  const n = B.length, segs = closed && n > 2 ? n : n - 1;
+  let m = Infinity, past = false;
+  for (let i = 0; i < segs; i++) {
+    const a = B[i], b = B[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+    const u0 = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0, u = clamp(u0);
+    const d = Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy);
+    if (d < m) { m = d; past = segs === n - 1 && ((i === 0 && u0 < 0) || (i === segs - 1 && u0 > 1)); }
+  }
+  return past ? null : m;
+}
+// How the line moves on screen around t, the camera included (the line is drawn over the camera, so the camera's own
+// blur never reaches it): the shift that best carries it from t - h to t + h, which its blur follows, and how far its
+// points still are from the later line after that shift (all but the farthest 5%): parts that move unlike the rest,
+// which blur cannot cover (window.subframes turns that into extra subframes).
+const LM_H = 1 / 360;
+function lineMove(t) {
+  const A = edgeAt(t - LM_H, cam(t - LM_H)), B = edgeAt(t + LM_H, cam(t + LM_H));
+  if (!(A && B && A.pts.length > 1 && B.pts.length > 1)) return null;
+  const step = Math.max(1, Math.floor(A.pts.length / 48)), P = [];
+  for (let i = 0; i < A.pts.length; i += step) P.push(A.pts[i]);
+  const resOf = (dx, dy) => {
+    const d = P.map(p => distToLine([p[0] + dx, p[1] + dy], B.pts, B.closed)).filter(v => v != null).sort((x, y) => x - y);
+    return d.length ? d[Math.floor(0.95 * (d.length - 1))] : 0;
+  };
+  // a line drawn or erased in place moves nowhere; a line carried along moves with its centre
+  let best = { dx: 0, dy: 0, res: resOf(0, 0) };
+  const ca = centroid(A.pts), cb = centroid(B.pts), dx = cb[0] - ca[0], dy = cb[1] - ca[1];
+  if (best.res > 0.25 && Math.hypot(dx, dy) > 0.25) { const r = resOf(dx, dy); if (r < best.res) best = { dx, dy, res: r }; }
+  return { vx: best.dx / (2 * LM_H), vy: best.dy / (2 * LM_H), res: best.res / (2 * LM_H) };
+}
+// Subframes the film blends for frame f: 3, or more where blur cannot stand in for them: a fast camera zoom (points far
+// from its centre race outwards, each its own way) or a line whose parts move unlike each other. Enough that nothing
+// moves more than 3 px between two subframes.
+window.subframes = f => {
+  const t = f / 60, zr = Math.abs(Math.log(cam(t + LM_H).z) - Math.log(cam(t - LM_H).z)) / (2 * LM_H);
+  const m = lineMove(t), need = Math.max((PORT ? 800 : 700) * zr, m ? m.res : 0) / 180;
+  return Math.max(3, Math.min(24, Math.ceil(need)));
+};
 onLate(t => {
+  if (MO.probe) return; // the line sets no styles; it is drawn once, for the frame itself
   const C = G.C || cam(t);
   const e = edgeAt(t, C);
   const top = !EDGE_UNDER(t);
@@ -32,14 +74,11 @@ onLate(t => {
   if (e.clip) { const [x, y, w, h] = e.clip; on.__cr.setAttribute('x', x.toFixed(1)); on.__cr.setAttribute('y', y.toFixed(1)); on.__cr.setAttribute('width', w.toFixed(1)); on.__cr.setAttribute('height', h.toFixed(1)); on.__gc.setAttribute('clip-path', `url(#${on.__cid})`); }
   else on.__gc.removeAttribute('clip-path');
   on.__p.setAttribute('stroke-width', (e.w * (PORT ? 1.0 : 1.0)).toFixed(2));
-  // blur along the motion of the line when it moves fast
-  const dt = 1 / 240, a = edgeAt(t - dt, G.C), b = edgeAt(t + dt, G.C);
-  let vx = 0, vy = 0;
-  if (a && b && a.pts.length > 1 && b.pts.length > 1) { const ca = centroid(a.pts), cb = centroid(b.pts); vx = (cb[0] - ca[0]) / (2 * dt); vy = (cb[1] - ca[1]) / (2 * dt); }
-  const sp = Math.hypot(vx, vy);
+  // blur along the motion of the line when it moves fast (the same rule as the camera: sigma = speed / 360)
+  const m = lineMove(t), vx = m ? m.vx : 0, vy = m ? m.vy : 0, sp = Math.hypot(vx, vy);
   if (sp > 500) {
     const c = centroid(e.pts), ang = Math.atan2(vy, vx) * 180 / Math.PI;
-    LT.blur.g.setAttribute('stdDeviation', `${Math.min(e.blurMax != null ? e.blurMax : 14, sp / 360).toFixed(2)} 0`);
+    LT.blur.g.setAttribute('stdDeviation', `${Math.min(e.blurMax != null ? e.blurMax : 26, sp / 360).toFixed(2)} 0`);
     on.__g.setAttribute('transform', `rotate(${ang.toFixed(2)} ${c[0].toFixed(1)} ${c[1].toFixed(1)})`);
     on.__gi.setAttribute('transform', `rotate(${(-ang).toFixed(2)} ${c[0].toFixed(1)} ${c[1].toFixed(1)})`);
     on.__g.setAttribute('filter', `url(#${LT.blur.id})`);

@@ -456,7 +456,7 @@ onLoaded(() => {
 // ---------- update ----------
 function vUnfold(e, t0, d = 0.3, from = 'left') {
   const u = expoOut((e - t0) / d, 5);
-  return from === 'left' ? `inset(-2px ${((1 - u) * 100).toFixed(2)}% -2px -2px round 7px)` : `inset(0 0 ${((1 - u) * 100).toFixed(2)}% 0)`;
+  return from === 'left' ? unfoldClip(u, '7px') : `inset(0 0 ${((1 - u) * 100).toFixed(2)}% 0)`;
 }
 function veUpdate(tf) {
   // the editor comes back as it was left, under the export sheet (36-38.4 s), rising from the bottom

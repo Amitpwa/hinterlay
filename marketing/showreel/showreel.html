@@ -159,6 +159,8 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
   L.edgeTop = sv('svg', { id: 'edgeTop', width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: 'position:absolute;left:0;top:0;pointer-events:none' }, root);
   L.cur = el('div', '', root); L.cur.id = 'cur';
   window.LY = L;
+  // the camera moves the world and blurs it itself (applyBlur); the motion pass leaves those three alone
+  for (const e of [L.world, L.camwrap, L.camin]) MO.skip.add(e);
   for (const f of BUILD) f(L);
   buildCam();
   buildTitles(L.band);
@@ -169,7 +171,8 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
   const imgs = [...document.images];
   await Promise.all(imgs.map(i => (i.complete && i.naturalWidth ? Promise.resolve() : i.decode().catch(() => console.warn('img', i.src)))));
   for (const f of AFTERLOAD) f(L);
-  window.seek = t => { for (const f of UPD) f(t); for (const f of LATE) f(t); };
+  // every frame is also run just before and after itself, so anything moving fast is blurred along its motion (MO)
+  window.seek = t => MO.frame(t, tt => { for (const f of UPD) f(tt); for (const f of LATE) f(tt); });
   window.seek(Number(QS.get('t') || 0));
   window.READY = true;
 })();

@@ -54,6 +54,7 @@ onBuild(L => {
   G.camBlur = makeBlur(DEFS);
   // stage wipe that grows out of the phone outline
   G.wipe = el('div', 'abs', L.bg);
+  Object.assign(G.wipe.style, { left: '0px', top: '0px', width: W + 'px', height: H + 'px' });
   // hook words
   HK.l1 = bigLine(L.macro, [['Text', 0.0], ['on', 0.25], ['top', 0.25]], { size: HOOK_SIZE });
   HK.l2 = bigLine(L.macro, [['looks', 0.5], ['flat.', 0.75]], { size: HOOK_SIZE });
@@ -269,7 +270,12 @@ function peUpdate(t) {
   const txt = t < 12.9 ? (t < 5.6 ? typedAt(t) : TYPED) : 'SOFT LIFE';
   PEX.fv.textContent = t < TYPE_T0 && t < 12.9 ? '' : txt;
   // ideas chips unfold one by one when Soft life opens
-  PEX.ideas.forEach((c, i) => { const u = t < 12.9 ? 1 : clamp(spr(t - (13.25 + 0.25 * i), wOf(0.35)), 0, 1.02); S(c.e, 'clipPath', `inset(-2px ${((1 - clamp(u)) * 100).toFixed(1)}% -2px -2px round 999px)`); });
+  PEX.ideas.forEach((c, i) => { const u = t < 12.9 ? 1 : clamp(spr(t - (13.25 + 0.25 * i), wOf(0.35)), 0, 1.02); S(c.e, 'clipPath', unfoldClip(u, '999px')); });
+  // the canvas pills and Do magic sat under the card from Inspire; they unfold one by one once it has landed
+  [...PEX.pills, PEX.magic].forEach((e, i) => {
+    const u = t < 12.75 ? 1 : t < 13.0 ? 0 : clamp(spr(t - (13.0 + 0.05 * i), wOf(0.3)), 0, 1.02);
+    S(e, 'clipPath', u >= 1 ? 'none' : unfoldClip(u, '999px'));
+  });
   // font tiles
   S(PEX.fontRow, 'transform', `translateX(${fontScroll(t).toFixed(2)}px)`);
   PEX.fontTiles.forEach((e, i) => e.classList.toggle('sel2', i === fontI));
@@ -378,7 +384,7 @@ function insBuild(scr) {
 }
 const insScroll = t => -96 * expoInOut((t - 12.22) / 0.3, 4);
 function insUpdate(t) {
-  const on = t >= 11.98 && t < 13.12;
+  const on = t >= 11.98 && t < 13.0; // gone once the card has opened into the editor
   vis(INS.layer, on);
   if (!on) return;
   // revealed from the bottom by the line sweeping up
@@ -418,7 +424,9 @@ onSeek(t => {
     const u = expoInOut((t - t0) / d, 4);
     const p = ph2scr(-PH.bez, -PH.bez, C), q = ph2scr(PH.sw + PH.bez, PH.sh + PH.bez, C);
     const grow = u * Math.hypot(W, H);
-    Object.assign(G.wipe.style, { left: (p[0] - grow) + 'px', top: (p[1] - grow) + 'px', width: (q[0] - p[0] + 2 * grow) + 'px', height: (q[1] - p[1] + 2 * grow) + 'px', borderRadius: (60 * PH.s * C.z + grow) + 'px', background: col });
+    // a full-screen layer cut to the phone outline grown by `grow`: a clip, so its edge goes soft while it sweeps
+    S(G.wipe, 'background', col);
+    S(G.wipe, 'clipPath', `inset(${(p[1] - grow).toFixed(1)}px ${(W - q[0] - grow).toFixed(1)}px ${(H - q[1] - grow).toFixed(1)}px ${(p[0] - grow).toFixed(1)}px round ${(60 * PH.s * C.z + grow).toFixed(1)}px)`);
   };
   if (t >= 3.86 && t < 4.1) { vis(G.wipe, true); wipeAt(3.86, 0.24, '#fff'); }
   else if (t >= 40.12 && t < 40.42) { vis(G.wipe, true); wipeAt(40.12, 0.3, '#000'); }
@@ -437,7 +445,8 @@ onSeek(t => {
     const e = expoInOut((t - 12.75) / 0.25, 5);
     const r0 = insCardRect(t), r1 = [PE.ph.x, PE.ph.y, PE.ph.w, PE.ph.h];
     const r = r0.map((v, i) => lerp(v, r1[i], e));
-    Object.assign(G.fly.style, { left: r[0] + 'px', top: r[1] + 'px', width: r[2] + 'px', height: r[3] + 'px', borderRadius: lerp(18, 0, e) + 'px' });
+    S(G.fly, 'left', r[0].toFixed(2) + 'px'); S(G.fly, 'top', r[1].toFixed(2) + 'px'); S(G.fly, 'width', r[2].toFixed(2) + 'px'); S(G.fly, 'height', r[3].toFixed(2) + 'px');
+    S(G.fly, 'borderRadius', lerp(18, 0, e).toFixed(2) + 'px');
     const cw = Math.max(r[2], r[3] * 0.8), ch = cw / 0.8, k = cw / 322;
     G.flyC.set({ fit: lerp(0.94, 0.98, e) * r[2] / cw }); // the text fits the card it is in, as in the app
     S(G.flyC.root, 'transform', `translate(${((r[2] - cw) / 2).toFixed(2)}px,${((r[3] - ch) / 2).toFixed(2)}px) scale(${k.toFixed(5)})`);
