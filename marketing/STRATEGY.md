@@ -129,3 +129,11 @@ end card. Re-run `python marketing/tools/make_reel.py marketing/daily/<date>/ree
 
 Weekly, the owner pastes into `marketing/metrics.md`: LinkedIn impressions/comments/profile views/followers,
 IG/YT views and follows, Play Console installs by `utm_source`. We double down on the top pillar every 2 weeks.
+
+## 8. Daily automation
+
+A scheduled task in the Claude desktop app, `hinterlay-daily-content-kit` (set up 2026-12-23 on the owner's OK),
+runs every day at about 7:00 local time. It picks the day's topic from the rhythm in §3, renders the reel, writes
+the captions, LinkedIn post and hashtags, then commits and pushes to `ashutosh/daily-marketing-940aab`. It never
+posts anything. It runs only while the app is open and the PC is awake; a missed run happens at the next launch.
+Edit or pause it from the app's Scheduled section (prompt: `%USERPROFILE%\.claude\scheduled-tasks\hinterlay-daily-content-kit\SKILL.md`).
