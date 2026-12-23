@@ -1,0 +1,19 @@
+{
+  "out": "reel.mp4",
+  "credit": "Real screen recording of Hinterlay 2.2 · Photo: Freepik",
+  "scenes": [
+    {"type": "video", "video": "marketing/daily/2026-12-24/footage/edit.mp4", "start": 94.1, "seconds": 2.4,
+     "caption": "Text behind her, in a video. Made on a phone.", "caption_pos": "bottom"},
+    {"type": "video", "video": "marketing/daily/2026-12-24/footage/edit.mp4", "start": 0.5, "seconds": 2.2, "speed": 3, "caption_pos": "bottom",
+     "caption": "1. Add a photo or clip. Tap to add text"},
+    {"type": "video", "video": "marketing/daily/2026-12-24/footage/edit.mp4", "start": 26, "seconds": 3.6, "speed": 3, "caption_pos": "bottom",
+     "caption": "2. Type a word: it goes behind the subject"},
+    {"type": "video", "video": "marketing/daily/2026-12-24/footage/edit.mp4", "start": 63.5, "seconds": 3.6, "speed": 3, "caption_pos": "bottom",
+     "caption": "3. Pick a font, make it 2x bigger"},
+    {"type": "video", "video": "marketing/daily/2026-12-24/footage/edit.mp4", "start": 91.6, "seconds": 4.6,
+     "caption": "4. Slow zoom on the photo. Play.", "caption_pos": "bottom"},
+    {"type": "card", "seconds": 2.8,
+     "lines": ["MOVE", "Text behind the subject, now in video", "Hinterlay · free on Google Play", "Build log #2 · Ashutosh Pandey"],
+     "sizes": [190, 54, 46, 40]}
+  ]
+}

@@ -8,7 +8,8 @@ Scene types (paths are relative to the repo root):
             The word rises in BETWEEN the photo and the cut-out: the same text-behind-subject effect as
             the app (Compositor draws photo -> text -> subject). Slow push-in on both planes together.
   screen  : {"image": app screenshot or video still, "caption": "...", "seconds": 2}
-  video   : {"video": app screen recording (mp4), "caption": "...", "start": 0, "seconds": 4}
+  video   : {"video": app screen recording (mp4), "caption": "...", "start": 0, "seconds": 4,
+             "speed": 1}   start is in source seconds; seconds is the output length; speed 3 = 3x faster
   card    : {"lines": ["big", "small", ...], "seconds": 2.5}   black end/title card
 Top-level: {"out": "reel.mp4", "credit": "Photo: Freepik", "scenes": [...]}
 
@@ -172,7 +173,8 @@ class Video:
         self.s = s
         n = int(round(s["seconds"] * FPS))
         cmd = ["ffmpeg", "-v", "error", "-ss", str(s.get("start", 0)), "-i", path(s["video"]),
-               "-vf", f"fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}",
+               "-vf", f"setpts=PTS/{float(s.get('speed', 1))},fps={FPS},"
+                      f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}",
                "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgba", "-"]
         raw = subprocess.run(cmd, capture_output=True, check=True).stdout
         self.frames = [Image.frombuffer("RGBA", (W, H), raw[k * W * H * 4:(k + 1) * W * H * 4])
