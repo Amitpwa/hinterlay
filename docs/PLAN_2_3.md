@@ -2,7 +2,7 @@
 
 Written 2026-12-23. Nothing here is built yet. The owner picks what goes in before any coding starts.
 
-Starting point: 2.2 (vc15) and the store listing that now advertises the video editor were sent to Play review on 2026-12-21. 2.2 contains the 23 video effects, export settings (720p to 4K), text to speech, detach audio, SRT captions, cover, Library folders and search. The release APK is about 24 MB. Earlier releases kept it small by refusing big native libraries: face mesh (21.6 MB per ABI) and the selfie segmenter were both removed for that reason.
+Starting point: 2.2 (vc15) and the store listing that now advertises the video editor were sent to Play review on 2026-12-21. **Checked in Play Console 2026-12-23 (read only):** Publishing overview says "Last published on December 22, 2026" with nothing waiting for review, and Production shows "Active, latest release 15 (2.2)", 178 countries. So both passed review. Play lists 3 recommendations for 15 (2.2): edge-to-edge may not show for all users, deprecated edge-to-edge APIs (known: from the Ads SDK and activity 1.13), and "improve memory and performance with R8 optimization". No crash, ANR or review data yet. 2.2 contains the 23 video effects, export settings (720p to 4K), text to speech, detach audio, SRT captions, cover, Library folders and search. The release APK is about 24 MB. Earlier releases kept it small by refusing big native libraries: face mesh (21.6 MB per ABI) and the selfie segmenter were both removed for that reason.
 
 How the features were ranked: value to the user (what reel and story makers expect from a video editor, and what the listing already promises: "subtitles", "video effects"), then effort, then APK size. Every feature below adds **0 MB** of native code or models unless it says otherwise.
 
@@ -135,6 +135,10 @@ Not recommended for 2.3 (reasons at the end): split screen / picture-in-picture,
 - If auto captions feel too uncertain (device support), swap it for **3D parallax photo clips**, which works on every phone and is uniquely ours.
 
 Rough total: 5 to 7 working days, including the checks. versionCode 16, versionName 2.3, release notes in the 5 listing languages, privacy policy line for captions if Auto captions is in.
+
+## Owner's choice (2026-12-23)
+
+The owner picked **all four**: Step 0 checks, then Freeze frame, Auto captions, Keyframed effect strength and 3D parallax photo clips. Video effects in the photo editor are not in 2.3. Build order: Step 0, Freeze frame, Keyframed strength, 3D parallax, Auto captions last (largest, device-dependent). Rough total 7 to 9 working days.
 
 ## Release checklist (same as 2.2)
 - Debug builds: move `app/google-services.json` aside during the build, put it back after.
