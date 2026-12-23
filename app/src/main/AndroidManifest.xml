@@ -15,6 +15,11 @@
 
     <!-- Depth clock: before Android 14, removes a still lock-screen image so the live depth clock shows there. -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Depth lock screen (opt-in): draws the depth clock over the lock screen so the phone's own clock is covered. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -120,6 +125,32 @@
                 android:name="android.service.wallpaper"
                 android:resource="@xml/depth_clock_wallpaper" />
         </service>
+
+        <!-- Depth lock screen (opt-in): puts the depth clock over the lock screen when the screen goes off. -->
+        <service
+            android:name=".wallpaper.DepthLockService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Custom lock screen clock: shows the user's depth-clock design over the lock screen each time the screen turns off, chosen and turned on by the user." />
+        </service>
+        <activity
+            android:name=".wallpaper.DepthLockActivity"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:excludeFromRecents="true"
+            android:noHistory="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <receiver android:name=".wallpaper.DepthLockBootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Camera that can appear over the lock screen (opened from the widget or the quick tile). -->
         <activity

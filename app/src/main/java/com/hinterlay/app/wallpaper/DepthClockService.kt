@@ -75,14 +75,17 @@ class DepthClockWallpaperService : WallpaperService() {
                 if (!visible) return
                 val wanted = if (clockWanted()) 1f else 0f
                 if (wanted != clockTarget) updateClockTarget(fade = true)
-                if (!config.onHome && keyguard.isKeyguardLocked) handler.postDelayed(this, 350)
+                if (needsUnlockWatch() && keyguard.isKeyguardLocked) handler.postDelayed(this, 350)
             }
         }
 
         private fun watchUnlock() {
             handler.removeCallbacks(unlockWatch)
-            if (!config.onHome) handler.post(unlockWatch)
+            if (needsUnlockWatch()) handler.post(unlockWatch)
         }
+
+        /** The clock changes at unlock when it leaves at home, or when the depth lock screen hides it while locked. */
+        private fun needsUnlockWatch() = !config.onHome || DepthLock.enabled(applicationContext)
 
         private val events = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -136,7 +139,11 @@ class DepthClockWallpaperService : WallpaperService() {
 
         /** Should the clock show right now? Always on the lock screen; at home only if chosen. */
         private fun clockWanted(): Boolean {
-            if (isPreview || config.onHome) return true
+            if (isPreview) return true
+            // The depth lock screen covers the lock screen with its own clock; the wallpaper's
+            // clock would only show twice next to the phone's clock once it's swiped away.
+            if (DepthLock.enabled(applicationContext) && keyguard.isKeyguardLocked) return false
+            if (config.onHome) return true
             if (Build.VERSION.SDK_INT >= 34) {
                 val flags = wallpaperFlags
                 // Lock screen only: always show the clock.
