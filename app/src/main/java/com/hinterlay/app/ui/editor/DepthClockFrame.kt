@@ -228,10 +228,8 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
                         Chip(selected = onHome, onClick = { onHome = true }, label = { Text("Lock & home") })
                     }
                     Text(
-                        if (onHome && Build.VERSION.SDK_INT >= 34) "In the next screen choose Home and lock screens."
-                        else if (onHome) "The clock shows on both screens."
-                        else if (Build.VERSION.SDK_INT >= 34) "In the next screen choose Lock screen (or both: home then shows the photo without the clock)."
-                        else "On this Android version a live wallpaper also covers the home screen. Home shows the photo without the clock.",
+                        if (onHome) "In the next screen choose the option with the lock screen. The clock shows on both screens."
+                        else "In the next screen choose the option with the lock screen. Home then shows the photo, without the clock.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(

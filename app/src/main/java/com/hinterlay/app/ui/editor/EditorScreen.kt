@@ -213,7 +213,9 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
     var toolsOpen by remember { mutableStateOf(false) }
     // Depth-clock mode: whether the clock panel is open, and a 1-second tick for the live preview.
     var clockOpen by remember { mutableStateOf(false) }
-    var showClockApply by remember { mutableStateOf(false) }
+    // Saveable: setting a wallpaper changes the system colours, which recreates this screen while the
+    // wallpaper picker is open, and the framing step must still be there to hear the result.
+    var showClockApply by rememberSaveable { mutableStateOf(false) }
     var clockNow by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(ui.clock != null) {
         if (ui.clock != null) {

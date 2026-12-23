@@ -110,7 +110,9 @@ class MainActivity : ComponentActivity() {
         val shared: Uri? = if (intent?.action == Intent.ACTION_SEND) {
             IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
         } else null
-        pendingAction.value = intent?.getStringExtra(Notifier.EXTRA_ACTION)
+        // Only on a fresh start: a recreated activity (rotation, or a new wallpaper changing the
+        // system colours) still carries its launch intent, and must not run its action again.
+        if (savedInstanceState == null) pendingAction.value = intent?.getStringExtra(Notifier.EXTRA_ACTION)
         com.hinterlay.app.update.UpdateManager.useTestMode(this, intent?.getStringExtra("hinterlay_test_update"))
         com.hinterlay.app.video.VideoBench.start(this, intent?.getStringExtra("hinterlay_bench_video"))
 

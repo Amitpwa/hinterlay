@@ -64,12 +64,33 @@ class DepthClockWallpaperService : WallpaperService() {
             }
         }
 
+        /**
+         * Unlock detection. USER_PRESENT isn't reliably delivered to a wallpaper process on recent
+         * Android (it's deferred for background apps), so while the lock screen shows and the clock
+         * should leave at home, check the keyguard a few times a second; it stops once unlocked and
+         * starts again with the next screen-on. Not needed at all when the clock stays at home.
+         */
+        private val unlockWatch = object : Runnable {
+            override fun run() {
+                if (!visible) return
+                val wanted = if (clockWanted()) 1f else 0f
+                if (wanted != clockTarget) updateClockTarget(fade = true)
+                if (!config.onHome && keyguard.isKeyguardLocked) handler.postDelayed(this, 350)
+            }
+        }
+
+        private fun watchUnlock() {
+            handler.removeCallbacks(unlockWatch)
+            if (!config.onHome) handler.post(unlockWatch)
+        }
+
         private val events = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
                     // Screen off means the lock screen is next: have the clock ready, no fade-in on wake.
                     Intent.ACTION_SCREEN_OFF -> { clockTarget = 1f; clockAlpha = 1f }
-                    Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> updateClockTarget(fade = true)
+                    Intent.ACTION_USER_PRESENT -> updateClockTarget(fade = true)
+                    Intent.ACTION_SCREEN_ON -> { updateClockTarget(fade = true); watchUnlock() }
                     else -> if (visible && !animating) draw() // time or zone changed
                 }
             }
@@ -118,14 +139,26 @@ class DepthClockWallpaperService : WallpaperService() {
             if (isPreview || config.onHome) return true
             if (Build.VERSION.SDK_INT >= 34) {
                 val flags = wallpaperFlags
-                // Set on only one screen: that's where the user put it, so show the clock there.
-                if (flags == WallpaperManager.FLAG_LOCK || flags == WallpaperManager.FLAG_SYSTEM) return true
+                // Lock screen only: always show the clock.
+                if (flags == WallpaperManager.FLAG_LOCK) return true
+                // Home only, with the lock screen showing its own wallpaper: the user put it on
+                // home on purpose, so show the clock. (A lock screen that just mirrors the home
+                // wallpaper also reports FLAG_SYSTEM, so this needs the lock-wallpaper check.)
+                if (flags == WallpaperManager.FLAG_SYSTEM && lockHasOwnWallpaper()) return true
             }
             return keyguard.isKeyguardLocked
         }
 
+        private fun lockHasOwnWallpaper(): Boolean = runCatching {
+            WallpaperManager.getInstance(applicationContext).getWallpaperId(WallpaperManager.FLAG_LOCK) >= 0
+        }.getOrDefault(false)
+
         private fun updateClockTarget(fade: Boolean) {
             clockTarget = if (clockWanted()) 1f else 0f
+            if (com.hinterlay.app.BuildConfig.DEBUG) android.util.Log.d(
+                "DepthClock", "clock=$clockTarget locked=${keyguard.isKeyguardLocked} visible=$visible " +
+                    "flags=${if (Build.VERSION.SDK_INT >= 34) wallpaperFlags else -1} lockOwn=${lockHasOwnWallpaper()}",
+            )
             if (!fade || !visible) clockAlpha = clockTarget else animate()
         }
 
@@ -160,6 +193,7 @@ class DepthClockWallpaperService : WallpaperService() {
             visible = isVisible
             handler.removeCallbacks(frame)
             handler.removeCallbacks(minute)
+            handler.removeCallbacks(unlockWatch)
             animating = false
             tilt.stop()
             if (!isVisible) return
@@ -168,6 +202,7 @@ class DepthClockWallpaperService : WallpaperService() {
             tilt.start()
             draw()
             scheduleMinute()
+            watchUnlock()
         }
 
         private fun draw() {

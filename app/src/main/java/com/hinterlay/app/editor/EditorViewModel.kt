@@ -237,7 +237,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         phase = Phase.Ready, foreground = foreground, subjectFound = foreground != null,
                         layers = emptyList(), selectedId = null,
                         clock = com.hinterlay.app.wallpaper.phoneScreenSize(getApplication()).let { (sw, sh) ->
-                            com.hinterlay.app.wallpaper.DepthClockConfig(behind = foreground != null, aspect = sw / sh.toFloat())
+                            // Start from the last design the user set (font, colour, effect, layout),
+                            // framed fresh for this photo.
+                            com.hinterlay.app.wallpaper.DepthClockStore.config(getApplication()).copy(
+                                behind = foreground != null, aspect = sw / sh.toFloat(),
+                                frameX = 0.5f, frameY = 0.5f, frameZoom = com.hinterlay.app.wallpaper.DepthFrame.MIN_ZOOM,
+                            )
                         },
                     )
                 }
