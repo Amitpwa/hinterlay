@@ -7,7 +7,7 @@ Attach `reel.mp4` as a native video. Reply to every comment in the first hour.
 ---
 
 Putting text behind a person in a photo is one cut-out.
-In a video, it's 30 cut-outs every second, on a phone.
+In a video, it's a cut-out for every frame, on a phone.
 
 That's the problem I had to solve for Hinterlay's video editor.
 
@@ -39,10 +39,8 @@ What's a "just don't do the work" fix you've shipped?
 
 - Alternative hook: "My video editor got 2x faster by doing less work."
 - Fact check (all in CLAUDE.md):
-  - "30 cut-outs every second": export is 30 fps (`VideoExport`, 1.6 notes) and the photo/video cut-out is
-    ML Kit subject segmentation on the phone. Strictly, export cuts out even frames and blends odd ones in
-    between; "30 a second" is the frame rate the effect has to hold. Soften to "a cut-out for every frame" if
-    you want it exact.
+  - "a cut-out for every frame": the video export needs the subject mask on every frame (30 fps). It cuts out
+    even frames and blends odd ones from their neighbours, so "for every frame" is accurate; avoid "30 cut-outs a second".
   - "51 instead of 122", "about 19 s -> under 10 s": 2026-12-18 notes, "Video import/export rework" (emulator,
     6.8 s project, 205 frames 720p in 8.7-9.8 s vs ~19 s before).
   - The reel: recorded on the emulator today from the debug build of 2.2 (same features as the Play build).
