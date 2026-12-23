@@ -54,9 +54,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.hinterlay.app.editor.EditorViewModel
 import com.hinterlay.app.ui.components.Chip
 import com.hinterlay.app.ui.components.PrimaryButton
+import com.hinterlay.app.ui.components.SwitchRow
 import com.hinterlay.app.wallpaper.DepthClockConfig
 import com.hinterlay.app.wallpaper.DepthClockStore
 import com.hinterlay.app.wallpaper.DepthClockWallpaperService
+import com.hinterlay.app.wallpaper.DepthLock
 import com.hinterlay.app.wallpaper.DepthPlanes
 import com.hinterlay.app.wallpaper.DepthScene
 import com.hinterlay.app.wallpaper.TiltSensor
@@ -109,6 +111,12 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
     var planes by remember { mutableStateOf<DepthPlanes?>(null) }
     var frame by remember { mutableStateOf(config.frame) }
     var onHome by remember { mutableStateOf(config.onHome) }
+    // Depth lock screen: covers the lock screen (and the phone's clock) with this design.
+    var coverLock by remember { mutableStateOf(DepthLock.enabled(context) && DepthLock.canDraw(context)) }
+    val overlayPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        coverLock = DepthLock.canDraw(context)
+        if (!coverLock) Toast.makeText(context, "Allow \"Display over other apps\" for Hinterlay to hide the phone's clock", Toast.LENGTH_LONG).show()
+    }
     var busy by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var tick by remember { mutableIntStateOf(0) }
@@ -160,6 +168,7 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
                 Toast.makeText(context, "Couldn't prepare the depth clock", Toast.LENGTH_SHORT).show()
                 return@launch
             }
+            DepthLock.set(context, coverLock)
             val (lock, home) = whereSet(context)
             if (lock && (home || !onHome)) {
                 // Already our wallpaper: it picks up the new design the next time it shows.
@@ -232,10 +241,16 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
                         else "In the next screen choose the option with the lock screen. Home then shows the photo, without the clock.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        "Your phone still draws its own clock on the lock screen; Android doesn't let apps hide it. " +
-                            "Pick the small clock style in your phone's lock-screen settings and keep yours clear of it.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    SwitchRow(
+                        title = "Hide the phone's clock",
+                        checked = coverLock,
+                        onCheckedChange = { on ->
+                            if (on && !DepthLock.canDraw(context)) {
+                                runCatching { overlayPermission.launch(DepthLock.permissionIntent(context)) }
+                            } else coverLock = on
+                        },
+                        subtitle = if (coverLock) "Your design covers the lock screen, so yours is the only clock. Swipe up on it to unlock."
+                        else "Android draws its own clock over wallpapers. Turn this on to cover the lock screen with your design.",
                     )
                     PrimaryButton(
                         if (busy) "Setting…" else "Set depth clock",
