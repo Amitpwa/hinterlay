@@ -24,6 +24,14 @@ These shipped in 2.2 but the session notes list them as NOT checked. They are ch
 
 Expected size of this step: half a day. Any bug found is fixed before the features below.
 
+### Step 0 results (2026-12-23, emulator, debug build of 91bc899)
+
+- **Export with the 13 newer effects: works.** Draft made by hand (59 s clip trimmed to 13.5 s, text "FX TEST" behind the subject the whole time, one effect per second at strength 0.8: Spotlight, Outline, Slow push-in, Light leak, Bokeh, Old film, Pixelate, Snow, Rain, Confetti, Sparkles, Mirror, Kaleidoscope). 720p 30 fps export: 405 frames in 25.2 s (62 ms/frame, 93 frames on the GPU = the gaps with no effect, 312 cut-outs reused, 0 made), h264 720x1280 + AAC, 13.5 s. A frame from the middle of each effect shows the effect clearly, and the text stays behind the subject under every one, including Spotlight, Outline, Old film and Pixelate. NOT compared frame by frame with the editor preview (the earlier session checked every preview tile).
+- False alarm while checking: a second "Hinterlay" word (2-5 s) and a doubled corner mark in that export came from the test clip itself. `media/1000000148` is `Movies/Hinterlay/hinterlay_video_1797590844708.mp4`, an earlier bench export with that text burned in. Use a camera clip for future checks.
+- **Export time over a long effect: not done yet.** Drafts are ready on the emulator (same 59 s clip with no effect, Film grain 0-59 s, Colour pop 0-59 s). The run was cut off because another session (depth clock) started using the shared emulator.
+- **Cover from a phone photo: not done yet** (same reason).
+- Phone-only checks (2K/4K, pinch zoom, real mic, TTS voices): waiting for the owner.
+
 ---
 
 ## The candidates, ranked
