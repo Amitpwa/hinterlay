@@ -55,11 +55,13 @@ function lineMove(t) {
   return { vx: best.dx / (2 * LM_H), vy: best.dy / (2 * LM_H), res: best.res / (2 * LM_H) };
 }
 // Subframes the film blends for frame f: 3, or more where blur cannot stand in for them: a fast camera zoom (points far
-// from its centre race outwards, each its own way) or a line whose parts move unlike each other. Enough that nothing
-// moves more than 3 px between two subframes.
+// from its centre race outwards, each its own way) or a line whose parts move unlike each other (for these, enough that
+// nothing moves more than 3 px between two subframes), or an svg edge a scene moves by attribute (SUBS in core.js),
+// which has no blur at all (at most 1.5 px).
 window.subframes = f => {
   const t = f / 60, zr = Math.abs(Math.log(cam(t + LM_H).z) - Math.log(cam(t - LM_H).z)) / (2 * LM_H);
-  const m = lineMove(t), need = Math.max((PORT ? 800 : 700) * zr, m ? m.res : 0) / 180;
+  const m = lineMove(t), bare = SUBS.reduce((v, g) => Math.max(v, g(t) || 0), 0);
+  const need = Math.max(Math.max((PORT ? 800 : 700) * zr, m ? m.res : 0) / 180, bare / 90);
   return Math.max(3, Math.min(24, Math.ceil(need)));
 };
 onLate(t => {

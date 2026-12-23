@@ -45,6 +45,8 @@ function hookRect(t) {
   const e = expoInOut((t - 3.0) / 0.65, 5);
   return { x: lerp(r0.x, r1.x, e), y: lerp(r0.y, r1.y, e), w: lerp(r0.w, r1.w, e), h: lerp(r0.h, r1.h, e) };
 }
+const hkFig = t => t < 1.72 ? 0 : expoOut((t - 1.72) / 0.42, 4); // the figure's mask grows from its outline inward
+const hkStudio = t => t < 3.42 ? 0 : expoOut((t - 3.42) / 0.24, 4); // the studio's mask grows in from the frame
 const contourIn = (name, r) => CONTOURS[name].map(([u, v]) => [r.x + u * r.w, r.y + v * r.h]);
 
 onBuild(L => {
@@ -66,20 +68,25 @@ onBuild(L => {
     HK.b1 = bigLine(L.macro, [['Put', 2.25], ['it', 2.25]], { size: 214 });
     HK.b2 = bigLine(L.macro, [['behind.', 2.5, true]], { size: 214 });
   }
-  // the photo that becomes the canvas: svg with masks (figure grows from its outline, studio from the frame)
-  HK.svg = sv('svg', { width: W, height: H, style: 'position:absolute;left:0;top:0' }, L.macro);
+  // the photo that becomes the canvas: svg with masks (figure grows from its outline, studio from the frame). Each svg
+  // sits in a 1080 x 1350 box placed by S(), so the motion pass blurs its flight into the phone like any other part.
+  const box = () => { const b = el('div', 'abs', L.macro); Object.assign(b.style, { left: '0px', top: '0px', width: '1080px', height: '1350px', transformOrigin: '0px 0px' }); return b; };
+  HK.w1 = box();
+  HK.svg = sv('svg', { width: 1080, height: 1350, style: 'position:absolute;left:0;top:0;overflow:visible' }, HK.w1);
   const d = sv('defs', null, HK.svg);
   const m1 = sv('mask', { id: 'hkFig', maskUnits: 'userSpaceOnUse', x: -2000, y: -2000, width: 6000, height: 6000 }, d);
   HK.figPath = sv('path', { fill: 'none', stroke: '#fff', 'stroke-linejoin': 'round' }, m1);
   const m2 = sv('mask', { id: 'hkBg', maskUnits: 'userSpaceOnUse', x: -2000, y: -2000, width: 6000, height: 6000 }, d);
   HK.bgPath = sv('rect', { x: 0, y: 0, width: 1080, height: 1350, fill: 'none', stroke: '#fff' }, m2);
+  HK.figBlur = makeBlur(d, true); HK.bgBlur = makeBlur(d, true); // for the masks' sweeping edges (maskSweep)
   HK.g = sv('g', null, HK.svg);
   HK.bgImg = sv('image', { href: IMG.bg('boss'), x: 0, y: 0, width: 1080, height: 1350, mask: 'url(#hkBg)', preserveAspectRatio: 'none' }, HK.g);
   HK.fgImg = sv('image', { href: IMG.fg('boss'), x: 0, y: 0, width: 1080, height: 1350, mask: 'url(#hkFig)', preserveAspectRatio: 'none' }, HK.g);
   // z-order: words in front of the studio, the figure in front of the words
   L.macro.appendChild(HK.l1.root); L.macro.appendChild(HK.l2.root);
   L.macro.appendChild(HK.b1.root); if (HK.b2) L.macro.appendChild(HK.b2.root);
-  HK.svg2 = sv('svg', { width: W, height: H, style: 'position:absolute;left:0;top:0' }, L.macro);
+  HK.w2 = box();
+  HK.svg2 = sv('svg', { width: 1080, height: 1350, style: 'position:absolute;left:0;top:0;overflow:visible' }, HK.w2);
   HK.g2 = sv('g', null, HK.svg2);
   HK.g2.appendChild(HK.fgImg);
   const cpts = CONTOURS.boss.map(([u, v]) => `${(u * 1080).toFixed(1)},${(v * 1350).toFixed(1)}`).join(' ');
@@ -97,22 +104,23 @@ onSeek(t => {
   vis(LY.macro, true);
   const m = mScale(t);
   for (const l of [HK.l1, HK.l2, HK.b1, HK.b2]) if (l) S(l.root, 'transform', `translate(${((l.x + l.w / 2 - W / 2) * (m - 1)).toFixed(2)}px,${((l.y + l.h / 2 - H / 2) * (m - 1)).toFixed(2)}px) scale(${m.toFixed(5)})`);
-  if (!on) { vis(HK.svg, false); vis(HK.svg2, false); for (const l of [HK.l1, HK.l2, HK.b1, HK.b2]) if (l) vis(l.root, false); return; }
+  if (!on) { vis(HK.w1, false); vis(HK.w2, false); for (const l of [HK.l1, HK.l2, HK.b1, HK.b2]) if (l) vis(l.root, false); return; }
   HK.l1.run(t, 2.0, 1); HK.l2.run(t, 2.0, 1);
   HK.b1.run(t, 3.0, -1); if (HK.b2) HK.b2.run(t, 3.05, -1);
   const r = hookRect(t);
-  const k = r.w / 1080;
-  const tr = `translate(${r.x.toFixed(2)},${r.y.toFixed(2)}) scale(${k.toFixed(5)})`;
-  HK.g.setAttribute('transform', tr); HK.g2.setAttribute('transform', tr);
+  const tr = `translate(${r.x.toFixed(2)}px,${r.y.toFixed(2)}px) scale(${(r.w / 1080).toFixed(5)})`;
+  S(HK.w1, 'transform', tr); S(HK.w2, 'transform', tr);
   // figure grows from its outline inward
-  const fe = t < 1.72 ? 0 : expoOut((t - 1.72) / 0.42, 4);
-  vis(HK.svg2, fe > 0);
+  const fe = hkFig(t);
+  vis(HK.w2, fe > 0);
   HK.figPath.setAttribute('stroke-width', (fe * 1400).toFixed(1));
   HK.figPath.setAttribute('fill', fe >= 1 ? '#fff' : 'none');
+  maskSweep(HK.figPath, HK.figBlur, tt => 1400 * hkFig(tt), t);
   // studio grows in from the frame
-  const be = t < 3.42 ? 0 : expoOut((t - 3.42) / 0.24, 4);
-  vis(HK.svg, be > 0);
+  const be = hkStudio(t);
+  vis(HK.w1, be > 0);
   HK.bgPath.setAttribute('stroke-width', (be * 1400).toFixed(1));
+  maskSweep(HK.bgPath, HK.bgBlur, tt => 1400 * hkStudio(tt), t);
 });
 
 // ---------- the photo editor screen ----------
@@ -334,6 +342,20 @@ function curvePts(t) { // control points in comp px
   const cx = 161, cy = 402 * 0.345, w = CURVE_W * 1.12;
   return pts.map(([u, v]) => [cx - w / 2 + u * w, cy + v * w]);
 }
+// the curved text rides its path (an svg attribute the motion pass cannot see): subframes for it (SUBS)
+subSpeed(t => {
+  if (t < 10.2 || t > 11.6) return 0;
+  const C = cam(t);
+  // points on the path, and the tops of the letters above them (they turn with the path)
+  return ptsSpeed(tt => {
+    const b = bezPts(...curvePts(tt), 16), o = [];
+    for (let i = 0; i < b.length; i++) {
+      const p = b[Math.max(0, i - 1)], q = b[Math.min(b.length - 1, i + 1)], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1;
+      o.push(ph2scr(PE.ph.x + b[i][0], PE.ph.y + b[i][1], C), ph2scr(PE.ph.x + b[i][0] + (26 * dy) / l, PE.ph.y + b[i][1] - (26 * dx) / l, C));
+    }
+    return o;
+  }, t);
+});
 function rideCurve(t) {
   const c = curvePts(t);
   PEX.curvePath.setAttribute('d', `M${c[0]}C${c[1]} ${c[2]} ${c[3]}`);

@@ -86,6 +86,12 @@ function grpMap(p, t) {
   return [W / 2 + LG1.dx * e + (p[0] - W / 2) * s, H / 2 + LG1.dy * e + (p[1] - H / 2) * s];
 }
 const logoPt = (u, v, t) => mdPt(MD.s6, grpMap([LG0.tx + (u / 108) * LG0.T, LG0.ty + (v / 108) * LG0.T], t), t);
+// the logo builds by svg attributes, which the motion pass cannot blur (icon units): the H rises from behind the ridge,
+// the peak fills below it, the tile grows out of the ridge. The film takes subframes for them (SUBS).
+const lgRise = t => 40 * (1 - clamp(spr(t - 54.25, wOf(0.4)), 0, 1.02));
+const lgPeakH = t => 44 * clamp(spr(t - 54.5, wOf(0.35)));
+const lgTileR = t => 92 * clamp(spr(t - 54.75, wOf(0.4)));
+subSpeed(t => t < 54.2 || t > 55.6 ? 0 : ptsSpeed(tt => [logoPt(54, 20 + lgRise(tt), tt), logoPt(54, 44 + lgPeakH(tt), tt), logoPt(51 + lgTileR(tt), 60, tt)], t));
 const H_PATH = 'M31,27h11v17h24v-17h11v46h-11v-19h-24v19h-11z', PEAK = 'M16,86L39,57L49,67L63,45L92,86Z', FACET = 'M63,45L92,86L70,86L58,62Z';
 
 onBuild(() => {
@@ -275,10 +281,10 @@ onSeek(t => {
     const e = moveE(t), s = lerp(1, LG1.s, e);
     S(MD.grp, 'transform', `translate(${(LG1.dx * e).toFixed(2)}px,${(LG1.dy * e).toFixed(2)}px) scale(${s.toFixed(5)})`);
     // the H rises from behind the ridge, the peak fills below it, the tile grows out of the ridge
-    const hy = 40 * (1 - clamp(spr(t - 54.25, wOf(0.4)), 0, 1.02));
+    const hy = lgRise(t);
     MD.hInk.setAttribute('transform', `translate(0,${hy.toFixed(3)})`); MD.hWhite.setAttribute('transform', `translate(0,${hy.toFixed(3)})`);
-    MD.lgPeak.setAttribute('height', (44 * clamp(spr(t - 54.5, wOf(0.35)))).toFixed(3));
-    MD.lgGrow.setAttribute('r', (92 * clamp(spr(t - 54.75, wOf(0.4)))).toFixed(3));
+    MD.lgPeak.setAttribute('height', lgPeakH(t).toFixed(3));
+    MD.lgGrow.setAttribute('r', lgTileR(t).toFixed(3));
     MD.hint.run(t); MD.tag.run(t);
     const qx = qrLineX(t);
     vis(MD.qr, t >= QR_SWEEP[0]);

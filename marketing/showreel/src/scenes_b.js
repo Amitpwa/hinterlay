@@ -50,11 +50,14 @@ const PTL = [
   [26.0, 'set', 0.0, 0.25], [26.3, 'play', 2.0, 0.7],
   [29.0, 'set', 4.0, 0.22], [29.25, 'play', 7.2, 0.7],
 ];
-function ptAt(t) {
+// snap: a near-instant jump (a set of 0.06 s or less) lands at once, on the edge between two film frames. The preview
+// picture and the lines drawn on it use this, so replaying a transition never shows the pictures in between.
+function ptAt(t, snap) {
   let v = PTL[0][2];
   for (let i = 0; i < PTL.length; i++) {
-    const [t0, kind, b, d] = PTL[i];
-    if (t < t0) break;
+    const [t0, kind, b, d] = PTL[i], jump = snap && kind === 'set' && d <= 0.06;
+    if (t < (jump ? t0 - 1 / 120 : t0)) break;
+    if (jump) { v = b; continue; }
     const tau = (i + 1 < PTL.length ? Math.min(t, PTL[i + 1][0]) : t) - t0;
     v = kind === 'set' ? lerp(v, b, clamp(spr(tau, wOf(d)), 0, 1.02)) : lerp(v, b, clamp(tau / d));
   }
@@ -249,7 +252,10 @@ function vFxKind(t, pt) {
   return pt >= VFXBAR[0] && pt < VFXBAR[1] ? 'kaleido' : null;
 }
 function drawPreview(t) {
-  const c = VX.ctx, W = VE.CW, H = VE.CH, pt = ptAt(t);
+  // the preview is the app's own screen: one picture per film frame, as a screen recording shows it, so a jump of the
+  // playhead or a cut between clips never blends two pictures (the film averages several renders within each frame)
+  t = Math.round(t * 60) / 60;
+  const c = VX.ctx, W = VE.CW, H = VE.CH, pt = ptAt(t, true);
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.filter = 'none'; c.globalCompositeOperation = 'source-over';
   c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
   if (pt >= 3 && pt < 3.5 && t >= 19.9 && t < 22.0) {
@@ -586,12 +592,12 @@ onSeek(t => veUpdate(t));
   const mpart = f => () => ({ pts: sub(motionPathPts().map(([u, v]) => P(pvX(u), pvY(v + 0.068))), 0, f, false), closed: false });
   const f2 = (() => { const a = motionPathPts(); return plen(a.slice(0, 25), false) / plen(a, false); })();
   const underline = () => { const y = pvY(0.16 + 0.068); return { pts: [P(pvX(0.19), y), P(pvX(0.81), y)], closed: false }; };
-  const wipeEdge = t => { const p = clamp((ptAt(t) - 3) / 0.5), x = pvX(smooth(p)); return { pts: [P(x, VE.pv.y), P(x, VE.pv.y + VE.pv.h)], closed: false }; };
+  const wipeEdge = t => { const p = clamp((ptAt(t, true) - 3) / 0.5), x = pvX(smooth(p)); return { pts: [P(x, VE.pv.y), P(x, VE.pv.y + VE.pv.h)], closed: false }; };
   const trRing = i => () => ({ pts: ring(trTileX(i), VE.pnY + 8, 72, 48), closed: true });
   const fxRing = i => () => ({ pts: ring(fxTileX(i), VE.pnY + 42, 72, 56), closed: true });
   const chipRing = i => () => { const c = FX_CHIPS[i]; return { pts: ring(c.x, VE.pnY + 6, c.w, 28, 16), closed: true }; };
   const herLine = t => {
-    const pt = ptAt(t), i = vClipAt(pt), xf = vXf(i, pt - VCLIPS[i].t0, 1);
+    const pt = ptAt(t, true), i = vClipAt(pt), xf = vXf(i, pt - VCLIPS[i].t0, 1);
     return { pts: CONTOURS[VCLIPS[i].n].map(([u, v]) => P(pvX(0.5 + xf.dx + (u - 0.5) * xf.s), pvY(0.5 + (v - 0.5) * xf.s))), closed: true };
   };
   const fxBarRing = t => ({ pts: ring(VSX(VFXBAR[0], t) + 1, VE.lane.fx[0], (VFXBAR[1] - VFXBAR[0]) * VE.PPS - 2, VE.lane.fx[1], 10), closed: true });
@@ -601,7 +607,7 @@ onSeek(t => veUpdate(t));
   };
   const musicLine = t => { const y = VE.lane.music[0] + VE.lane.music[1] / 2; return { pts: [P(VSX(0, t) + 4, y), P(VSX(VLEN, t) - 4, y)], closed: false }; };
   const capLine = t => {
-    const pt = ptAt(t); let w = VX.capW ? VX.capW[0] : 160;
+    const pt = ptAt(t, true); let w = VX.capW ? VX.capW[0] : 160;
     if (VX.capW && pt >= CAPS[1][0] - 0.2) w = VX.capW[1];
     const y = pvY(0.885) + 0.034 * VE.pv.w + 3;
     return { pts: [P(216 - w / 2, y), P(216 + w / 2, y)], closed: false };

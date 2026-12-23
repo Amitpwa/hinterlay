@@ -284,6 +284,26 @@ const MO = {
     st.maskPosition = `-${P}px -${P}px`; st.maskSize = `${W + 2 * P}px ${H + 2 * P}px`;
   },
 };
+// Motion that no style shows (an svg path, clip or mask a scene changes by attribute) gets no blur from the motion
+// pass. A scene reports how fast such edges move on screen in px/s, with the camera held still (the camera has its own
+// blur), and the film takes enough subframes that they step at most 1.5 px (window.subframes).
+const SUBS = [];
+const subSpeed = f => SUBS.push(f);
+// fastest of a set of screen points, between the moments just before and after t
+function ptsSpeed(f, t) {
+  const a = f(t - MO_H), b = f(t + MO_H); let m = 0;
+  for (let i = 0; i < a.length; i++) m = Math.max(m, Math.hypot(b[i][0] - a[i][0], b[i][1] - a[i][1]));
+  return m / (2 * MO_H);
+}
+// a mask stroke that widens (width(t)): its inner edge sweeps at half the rate the width grows, and gets the motion
+// pass's blur for that speed (sigma = speed / 360, in the mask's own units)
+function maskSweep(e, mb, width, t) {
+  if (MO.probe) return;
+  const sig = Math.min(MO_SMAX, Math.abs(width(t + MO_H) - width(t - MO_H)) / (2 * MO_H) / 2 / 360);
+  if (sig < 0.35) { e.removeAttribute('filter'); return; }
+  mb.g.setAttribute('stdDeviation', sig.toFixed(2));
+  e.setAttribute('filter', `url(#${mb.id})`);
+}
 // clip-path values as the scenes write them: inset(a [b [c [d]]] [round r]) in px, %, or calc(% + px); circle(r at x y)
 function moLen(v, ref) {
   if (v.startsWith('calc(')) { const m = /^calc\((-?[\d.]+)% ([+-]) (-?[\d.]+)px\)$/.exec(v); return m ? (parseFloat(m[1]) / 100) * ref + (m[2] === '-' ? -1 : 1) * parseFloat(m[3]) : NaN; }

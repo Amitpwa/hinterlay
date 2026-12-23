@@ -75,4 +75,10 @@ between two of them (`window.subframes` in `src/late.js`). On top of that every 
 blurred along its own motion: the motion pass (`MO` in `src/core.js`) renders the moments just
 before and after each frame, measures how far each part moved and blurs it that way, and softens
 clip edges while they sweep; the camera blurs the world along its pan, and the line blurs along its
-own travel. `render.mjs film` averages the renders itself and hands raw frames to ffmpeg.
+own travel. A few parts move by svg attribute, where the motion pass cannot see them: the hook photo
+flies into the phone inside a box placed by `S()` (so the pass blurs it), the growing masks of the
+figure and the studio blur their own sweeping edge (`maskSweep`), and the curved text and the logo
+build report their speed (`subSpeed`), which buys enough renders that their bare edges step at most
+1.5 px. The app's own video preview shows one picture per film frame, as a screen recording does,
+so a jump of its playhead or a cut between clips never blends two pictures.
+`render.mjs film` averages the renders itself and hands raw frames to ffmpeg.
