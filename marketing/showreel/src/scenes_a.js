@@ -8,7 +8,7 @@ const darkAt = t => step(DARK, t, true);
 // ---------- photo editor geometry (dp on the 432 x 960 screen) ----------
 const PE = {
   ph: { x: 55, y: 136, w: 322, h: 402 },
-  pills: [['crop', 'Crop', 17, 82], ['auto_fix_high', 'Smooth', 106, 100], ['library_add', 'Tools', 213, 88], ['view_in_ar', '3D', 308, 66]],
+  pills: [['crop', 'Crop', 17, 82], ['auto_fix_high', 'Smooth', 106, 100], ['photo_filter', 'Tools', 213, 88], ['view_in_ar', '3D', 308, 66]],
   pillY: 148, pillH: 35,
   magic: [151, 492, 130, 42],
   tabX: i => 6 + 84 * i, tabY: 642,
@@ -431,10 +431,10 @@ onSeek(t => {
   S(LY.bg, 'background', dark ? '#000' : '#fff');
   const C = cam(t); G.C = C;
   S(LY.world, 'transform', `translate(${ANCHOR[0]}px,${ANCHOR[1]}px) scale(${C.z.toFixed(5)}) translate(${(-C.c[0]).toFixed(2)}px,${(-C.c[1]).toFixed(2)}px)`);
-  const dt = 1 / 240, a = cam(t - dt), b = cam(t + dt), sa = st2scr(C.c, a), sb = st2scr(C.c, b);
+  const dt = 1 / 240, a = cam(sAt(t, -dt)), b = cam(sAt(t, dt)), sa = st2scr(C.c, a), sb = st2scr(C.c, b); // film seconds apart
   applyBlur(G.camBlur, LY.camwrap, LY.camin, (sb[0] - sa[0]) / (2 * dt), (sb[1] - sa[1]) / (2 * dt), W / 2, H / 2);
   // phone: hidden in the hook, revealed out of the canvas photo, then the white stage grows out of its outline
-  const phoneOn = t >= 3.645 && t < 40.7;
+  const phoneOn = (t >= 3.645 && t < 40.7) || inR(t);
   vis(G.ph.body, phoneOn);
   if (phoneOn && t < 4.2) {
     const e = expoOut((t - 3.645) / 0.42, 5);
@@ -453,11 +453,12 @@ onSeek(t => {
   if (t >= 3.86 && t < 4.1) { vis(G.wipe, true); wipeAt(3.86, 0.24, '#fff'); }
   else if (t >= 40.12 && t < 40.42) { vis(G.wipe, true); wipeAt(40.12, 0.3, '#000'); }
   else vis(G.wipe, false);
-  // band: only while the phone is in the frame
-  const bandOn = (t >= 4.1 && t < 40.12);
+  // band: only while the phone is in the frame. See-through: the stage's grid runs on behind the titles (the window
+  // keeps the phone and the line out of it)
+  const bandOn = (t >= 4.1 && t < 40.12) || inR(t);
   vis(LY.band, true);
-  if (PORT) Object.assign(LY.band.style, { width: W + 'px', height: (bandOn ? REGION.y0 : 0) + 'px', background: dark ? '#000' : '#fff' });
-  else Object.assign(LY.band.style, { width: (bandOn ? REGION.x0 : 0) + 'px', height: H + 'px', background: dark ? '#000' : '#fff' });
+  if (PORT) Object.assign(LY.band.style, { width: W + 'px', height: (bandOn ? REGION.y0 : 0) + 'px', background: 'transparent' });
+  else Object.assign(LY.band.style, { width: (bandOn ? REGION.x0 : 0) + 'px', height: H + 'px', background: 'transparent' });
   peUpdate(t);
   insUpdate(t);
   // card flies from Inspire into the canvas

@@ -125,7 +125,7 @@ onBuild(() => {
   if (MD_L) MD.n178 = bigLine(MD.s3.d, [['178', COUNT[0]], ['countries', 44.25]], { size: P3.s, color: '#fff' });
   else { MD.n178 = bigLine(MD.s3.d, [['178', COUNT[0]]], { size: P3.s, color: '#fff' }); MD.n178b = bigLine(MD.s3.d, [['countries', 44.25]], { size: P3.sb, color: '#fff' }); }
   Object.assign(MD.n178.ws[0].i.style, { fontVariantNumeric: 'tabular-nums', textAlign: 'right' });
-  MD.dev = bigLine(MD.s3.d, [['Built', 45.0], ['by', 45.12], ['one', 45.25], ['developer.', 45.37]], { size: P3.s2, color: '#fff', weight: 600, ls: -0.03 });
+  MD.dev = bigLine(MD.s3.d, [['Free', 45.0], ['on', 45.12], ['Google', 45.25], ['Play.', 45.37]], { size: P3.s2, color: '#fff', weight: 600, ls: -0.03 });
   // bars 24-25: the photo frame, the words behind her, her cut-out in front
   MD.s4 = mdStage(46.0, 50.3);
   MD.yw = MD_L
@@ -185,7 +185,7 @@ onBuild(() => {
   Object.assign(MD.pill.style, { background: '#111', borderRadius: '999px', padding: `0 ${MD_L ? 40 : 46}px`, display: 'flex', alignItems: 'center', overflow: 'hidden', whiteSpace: 'nowrap' });
   MD.pillT = el('span', null, MD.pill, 'Free on Google Play');
   Object.assign(MD.pillT.style, { display: 'inline-block', color: '#fff', fontSize: ENDP.pillF + 'px', fontWeight: '600', letterSpacing: '-0.01em' });
-  MD.by = bigLine(MD.s6.d, [['Made', 58.0], ['by', 58.06], ['one', 58.12], ['developer,', 58.18], ['Ashutosh', 58.25], ['Pandey', 58.31]], { size: ENDP.byS, color: '#5f6068', weight: 500, ls: -0.01 });
+  MD.by = bigLine(MD.s6.d, [['Made', 58.0], ['in', 58.05], ['love', 58.1], ['with', 58.15], ['Hinterlay.', 58.2], ['By', 58.3], ['Ashutosh', 58.36], ['Pandey.', 58.42]], { size: ENDP.byS, color: '#5f6068', weight: 500, ls: -0.01 });
 });
 
 onLoaded(() => {

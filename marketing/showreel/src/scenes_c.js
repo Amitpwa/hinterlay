@@ -92,10 +92,13 @@ function stkBuild(scr) {
   bx(L, 14, 66, 28, 28, 'ink', icon('arrow_back', 26));
   txt(L, 56, 62, 300, 'font-size:22px;font-weight:600;color:#111', 'WhatsApp stickers');
   const card = bx(L, 16, 124, 400, 92, ''); Object.assign(card.style, { border: '1px solid #e2e2e6', borderRadius: '18px', boxSizing: 'border-box' });
-  txt(card, 16, 14, 260, 'font-size:16px;font-weight:600;color:#111', '0 of 3 stickers made');
-  txt(card, 300, 14, 84, 'font-size:14px;color:#5f6068;text-align:right', '0/30');
+  SC.stkCard = card;
+  SC.stkCheck = bx(card, 15, 13, 24, 24, '', icon('check_circle', 22, '#555')); SC.stkCheck.style.display = 'none';
+  SC.stkCount = txt(card, 16, 14, 260, 'font-size:16px;font-weight:600;color:#111', '0 of 3 stickers made');
+  SC.stkFrac = txt(card, 300, 14, 84, 'font-size:14px;color:#5f6068;text-align:right', '0/30');
   const tr = bx(card, 16, 46, 368, 3, ''); Object.assign(tr.style, { background: '#dcdce0', borderRadius: '2px' });
-  txt(card, 16, 60, 368, 'font-size:12px;color:#5f6068', 'WhatsApp only accepts packs with at least 3 stickers.');
+  SC.stkFill = bx(card, 16, 46, 0, 3, ''); Object.assign(SC.stkFill.style, { background: '#111', borderRadius: '2px' });
+  SC.stkNote = txt(card, 16, 60, 368, 'font-size:12px;color:#5f6068', 'WhatsApp only accepts packs with at least 3 stickers.');
   pill(L, 16, 232, 400, 44, 'outline', 'tag_faces', 'Cartoon sticker from a photo');
   SC.scrim = bx(L, 0, 0, 432, 960, ''); SC.scrim.style.background = 'rgba(0,0,0,0.32)';
   const sh = bx(L, 0, SH.top, 432, 960 - SH.top, ''); SC.sheet = sh;
@@ -219,7 +222,7 @@ const DK = { fr: { x: 91, y: 130, w: 250, h: 556 }, CW: 500, CH: 1112, n: 'soft'
 const DK_T = 35.0, DK_HOME_T = 35.5;
 const dkTilt = t => Math.sin((2 * Math.PI * (t - DK_T)) / 1.5);
 function dkBuild(scr) {
-  const L = el('div', 'layer', scr); SC.dk = L; L.style.zIndex = '6';
+  const L = el('div', 'layer', scr); SC.dk = L; L.style.zIndex = '7';
   statusBar(L);
   bx(L, 14, 68, 28, 28, 'ink', icon('close', 26));
   txt(L, 56, 56, 360, 'font-size:22px;font-weight:600;color:#111', 'Frame your clock');
@@ -233,17 +236,34 @@ function dkBuild(scr) {
 }
 // photo window in the frame: cover by height, centred
 const dkK = () => DK.CH / DK.ih, dkX0 = () => (DK.CW - DK.iw * dkK()) / 2;
-function dkDraw(t) {
+// The clock as it was styled in the editor chapter (ClockPanel: Colour yellow, Effect Gradient): Anton, letter
+// spacing 0.08 em, its digits falling from a light tint of the colour to a deeper shade (DepthClock.applyEffect:
+// toward white 40 % at the top of the line box, toward black 30 % at its bottom). grad 0..1 blends from the plain
+// colour to the gradient; col is the plain colour.
+const CK_WHITE = [255, 255, 255], CK_YEL = [255, 213, 79];
+const ckMix = (a, b, u) => a.map((v, i) => Math.round(lerp(v, b[i], u)));
+const ckRGB = a => `rgb(${a[0]},${a[1]},${a[2]})`;
+function clockText(c, x, base, size, col, grad) {
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.font = `${size.toFixed(1)}px ${ff('Anton')}`; c.letterSpacing = (0.08 * size).toFixed(2) + 'px';
+  if (grad > 0.001) {
+    const g = c.createLinearGradient(0, base - 1.0 * size, 0, base + 0.22 * size);
+    g.addColorStop(0, ckRGB(ckMix(col, ckMix(col, CK_WHITE, 0.4), grad)));
+    g.addColorStop(1, ckRGB(ckMix(col, ckMix(col, [0, 0, 0], 0.3), grad)));
+    c.fillStyle = g;
+  } else c.fillStyle = ckRGB(col);
+  c.fillText('9:41', x, base);
+  c.letterSpacing = '0px';
+}
+function dkDraw(t, riseT = DK_T + 0.14) {
   const c = SC.dkcv.getContext('2d'), W = DK.CW, H = DK.CH, k = dkK(), x0 = dkX0(), tl = dkTilt(t);
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
   const ph = (img, dx) => c.drawImage(img, x0 + dx - 8, -6, DK.iw * k + 16, DK.ih * k + 12);
   ph(SC.dkPlate, DK.par.back * tl);
-  // the app's clock (Anton, centred; "Show date" off) rises in behind her
-  const e = sprU(t, DK_T + 0.14, 0.4), size = DK.size * W, base = DK.base * H;
+  // the clock (centred; "Show date" off) rises in behind her
+  const e = sprU(t, riseT, 0.4), size = DK.size * W, base = DK.base * H;
   c.save(); c.beginPath(); c.rect(0, base - 0.85 * size, W, 0.85 * size + 0.01 * H); c.clip();
-  c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  c.font = `${size.toFixed(1)}px ${ff('Anton')}`;
-  c.fillText('9:41', W / 2 + DK.par.clock * tl, base + (1 - e) * 0.9 * size);
+  clockText(c, W / 2 + DK.par.clock * tl, base + (1 - e) * 0.9 * size, size, CK_YEL, 1);
   c.restore();
   ph(SC.dkimg.fg, DK.par.front * tl);
 }

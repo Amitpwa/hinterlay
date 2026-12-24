@@ -136,8 +136,10 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
 <script src="src/core.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/scenes_a.js"></script>
+<script src="src/frame.js"></script>
 <script src="src/scenes_b.js"></script>
 <script src="src/scenes_c.js"></script>
+<script src="src/scenes_r.js"></script>
 <script src="src/scenes_d.js"></script>
 <script src="src/late.js"></script>
 <script src="src/audio.js"></script>
@@ -150,14 +152,17 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
   // layers
   const L = {};
   L.bg = el('div', '', root); L.bg.id = 'bg';
-  L.camwrap = el('div', 'L', root); L.camin = el('div', 'L', L.camwrap);
+  // the window the phone plays in (frame.js): the camera's world, the line under the band and the finger lean together
+  L.frame = el('div', 'L', root); L.frame.id = 'frame';
+  Object.assign(L.frame.style, { width: W + 'px', height: H + 'px', transformOrigin: `${ANCHOR[0]}px ${ANCHOR[1]}px` });
+  L.camwrap = el('div', 'L', L.frame); L.camin = el('div', 'L', L.camwrap);
   Object.assign(L.camwrap.style, { width: W + 'px', height: H + 'px' }); Object.assign(L.camin.style, { width: W + 'px', height: H + 'px' });
   L.world = el('div', '', L.camin); L.world.id = 'world';
+  L.edge = sv('svg', { id: 'edge', width: W, height: H, viewBox: `0 0 ${W} ${H}` }, L.frame);
+  L.cur = el('div', '', L.frame); L.cur.id = 'cur';
   L.macro = el('div', '', root); L.macro.id = 'macro';
-  L.edge = sv('svg', { id: 'edge', width: W, height: H, viewBox: `0 0 ${W} ${H}` }, root);
   L.band = el('div', '', root); L.band.id = 'band';
   L.edgeTop = sv('svg', { id: 'edgeTop', width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: 'position:absolute;left:0;top:0;pointer-events:none' }, root);
-  L.cur = el('div', '', root); L.cur.id = 'cur';
   window.LY = L;
   // the camera moves the world and blurs it itself (applyBlur); the motion pass leaves those three alone
   for (const e of [L.world, L.camwrap, L.camin]) MO.skip.add(e);
@@ -171,8 +176,10 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
   const imgs = [...document.images];
   await Promise.all(imgs.map(i => (i.complete && i.naturalWidth ? Promise.resolve() : i.decode().catch(() => console.warn('img', i.src)))));
   for (const f of AFTERLOAD) f(L);
-  // every frame is also run just before and after itself, so anything moving fast is blurred along its motion (MO)
-  window.seek = t => MO.frame(t, tt => { for (const f of UPD) f(tt); for (const f of LATE) f(tt); });
+  edgeFinalize();
+  // seek takes film seconds; every scene is a function of story time. Every frame is also run just before and after
+  // itself (film time), so anything moving fast is blurred along its motion on screen (MO)
+  window.seek = T => MO.frame(T, TT => { const t = storyAt(TT); for (const f of UPD) f(t); for (const f of LATE) f(t); });
   window.seek(Number(QS.get('t') || 0));
   window.READY = true;
 })();

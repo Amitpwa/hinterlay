@@ -209,7 +209,14 @@ function chipRow(parent, x, y, items, h = 36, gap = 8, kind = 'chip') {
 }
 
 // ---------- band title DOM ----------
+// Titles run on film time: the replaced bars' titles go, every time moves to the film (spring and exit lengths stay
+// in story seconds). Chips come up soon after the words (0.3 s and 0.55 s in), so each stays up long enough to read.
 function buildTitles(band) {
+  for (let i = TITLES.length - 1; i >= 0; i--) if (cutOut(TITLES[i].t0)) TITLES.splice(i, 1);
+  for (const T of TITLES) {
+    T.chips.forEach((c, i) => { c.t = Math.min(c.t, T.t0 + 0.3 + 0.25 * i); });
+    T.F0 = filmOf(T.t0); T.F1 = filmOf(T.t1);
+  }
   for (const T of TITLES) {
     const g = el('div', 'ttl' + (T.small ? ' small' : ''), band);
     T.el = g; T.words = [];
@@ -220,33 +227,34 @@ function buildTitles(band) {
         if (wi) ln.appendChild(document.createTextNode(' '));
         const m = el('span', 'twm', ln);
         const i = el('span', 'twi' + (acc ? ' acc' : ''), m, w);
-        T.words.push({ m, i, t: tw });
+        T.words.push({ m, i, t: tw, F: filmOf(tw) });
       });
     }
-    if (T.sub) { T.subEl = el('div', 'tsub', g, `<span class="twi">${T.sub[0]}</span>`); T.subT = T.sub[1]; }
+    if (T.sub) { T.subEl = el('div', 'tsub', g, `<span class="twi">${T.sub[0]}</span>`); T.subT = T.sub[1]; T.subF = filmOf(T.sub[1]); }
     const cr = el('div', 'tchips', g);
-    T.chipEls = T.chips.map(c => { const e = el('div', 'tchip', cr, `${icon(c.icon, PORT ? 30 : 30)}<span>${c.label}</span>`); return { e, t: c.t }; });
+    T.chipEls = T.chips.map(c => { const e = el('div', 'tchip', cr, `${icon(c.icon, PORT ? 30 : 30)}<span>${c.label}</span>`); return { e, t: c.t, F: filmOf(c.t) }; });
   }
 }
 function updateTitles(t, dark) {
   LY.band.classList.toggle('dark', !!dark);
+  const F = filmOf(t);
   for (const T of TITLES) {
-    const on = t >= T.t0 - 0.01 && t < T.t1 + 0.3;
+    const on = F >= T.F0 - 0.01 / K && F < T.F1 + 0.3 / K;
     vis(T.el, on);
     if (!on) continue;
     S(T.el, 'color', dark ? '#fff' : INK);
     // gentle drift so type is never frozen
-    const life = clamp((t - T.t0) / Math.max(0.5, T.t1 - T.t0));
+    const life = clamp((F - T.F0) / Math.max(0.5 / K, T.F1 - T.F0));
     S(T.el, 'transform', `scale(${(1 + 0.025 * life).toFixed(5)})`);
-    const ex = clamp((t - T.t1) / 0.2); // exit: rise up and out of the mask
+    const ex = clamp(((F - T.F1) * K) / 0.2); // exit: rise up and out of the mask
     for (const w of T.words) {
-      const e = clamp(spr(t - w.t, wOf(0.42)), 0, 1.02);
+      const e = clamp(spr((F - w.F) * K, wOf(0.42)), 0, 1.02);
       const y = (1 - e) * 108 - expoIn(ex, 4) * 108;
       S(w.i, 'transform', `translateY(${y.toFixed(2)}%)`);
     }
-    if (T.subEl) { const e = clamp(spr(t - T.subT, wOf(0.42)), 0, 1.02); S(T.subEl.firstChild, 'transform', `translateY(${((1 - e) * 110 - expoIn(ex, 4) * 110).toFixed(2)}%)`); }
+    if (T.subEl) { const e = clamp(spr((F - T.subF) * K, wOf(0.42)), 0, 1.02); S(T.subEl.firstChild, 'transform', `translateY(${((1 - e) * 110 - expoIn(ex, 4) * 110).toFixed(2)}%)`); }
     for (const c of T.chipEls) {
-      const e = clamp(spr(t - c.t, wOf(0.38)), 0, 1.02), x = expoIn(ex, 4);
+      const e = clamp(spr((F - c.F) * K, wOf(0.38)), 0, 1.02), x = expoIn(ex, 4);
       const reveal = clamp(e) * (1 - x);
       S(c.e, 'clipPath', unfoldClip(reveal, '999px'));
       S(c.e, 'transform', `translateX(${((1 - e) * -18).toFixed(2)}px)`);

@@ -2,7 +2,7 @@
 //   node render.mjs stills l 0.5 1.0 ...   one PNG per time       -> out/stills/
 //   node render.mjs beats p [from] [to]     one PNG per half beat  -> out/beats/<o>/
 //   node render.mjs audio                   soundtrack WAV         -> out/showreel.wav
-//   node render.mjs film l|p [from] [to]    60 fps MP4 (3 or more subframes blended per frame, audio muxed) -> out/
+//   node render.mjs film l|p [from] [to]    60 fps MP4 (whole film: 0 to 103.5 s) (3 or more subframes blended per frame, audio muxed) -> out/
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -73,7 +73,7 @@ if (mode === 'stills' || mode === 'beats') {
   let times = rest.map(Number);
   let dir = path.join(out, 'stills');
   if (mode === 'beats') {
-    const from = Number(rest[0] || 0), to = Number(rest[1] || 60);
+    const from = Number(rest[0] || 0), to = Number(rest[1] || 103.5);
     times = []; for (let t = from; t < to - 1e-6; t += 0.25) times.push(+t.toFixed(3));
     dir = path.join(out, 'beats', o);
   }
@@ -91,7 +91,7 @@ if (mode === 'stills' || mode === 'beats') {
   console.log('wrote out/showreel.wav');
   await browser.close();
 } else if (mode === 'film') {
-  const from = Number(rest[0] || 0), to = Number(rest[1] || 60);
+  const from = Number(rest[0] || 0), to = Number(rest[1] || 103.5);
   const name = rest[2] || `showreel-${W}x${H}`;
   const wav = path.join(out, 'showreel.wav');
   const silent = path.join(out, `${name}.video.mp4`);
