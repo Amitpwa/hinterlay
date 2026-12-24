@@ -8,6 +8,7 @@ import com.google.firebase.analytics.FirebaseAnalytics
 import com.hinterlay.app.BuildConfig
 import com.microsoft.clarity.Clarity
 import com.microsoft.clarity.ClarityConfig
+import com.microsoft.clarity.models.LogLevel
 
 /**
  * User-behaviour analytics in one place: Google Analytics (via Firebase) for events and screens, and
@@ -35,7 +36,9 @@ object Insights {
     private fun startClarity(app: Application) {
         if (clarityStarted || BuildConfig.CLARITY_PROJECT_ID.isBlank()) return
         runCatching {
-            Clarity.initialize(app, ClarityConfig(BuildConfig.CLARITY_PROJECT_ID))
+            // Debug builds log Clarity's start-up (tag "Clarity") to check the project id; release stays silent.
+            val level = if (BuildConfig.DEBUG) LogLevel.Verbose else LogLevel.None
+            Clarity.initialize(app, ClarityConfig(projectId = BuildConfig.CLARITY_PROJECT_ID, logLevel = level))
             clarityStarted = true
             Clarity.pause() // start paused; screen() resumes it on safe screens
         }
