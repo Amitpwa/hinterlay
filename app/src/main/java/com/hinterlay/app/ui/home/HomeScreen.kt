@@ -106,9 +106,12 @@ fun CreateTab(
     val tryLook = { look: Inspiration -> pendingLook = look; openPicker() }
     val cards by ContentRepo.cards.collectAsState()
     val all by ContentRepo.inspirations.collectAsState()
+    // Newest looks first (new ones are added at the top of Inspire, so they show up here on their own), then the
+    // all-time favourites, which always stay.
     val heroItems = remember(all) {
-        listOf("p1", "p14", "p9", "p5", "p13", "p6", "p16").mapNotNull { id -> all.firstOrNull { it.id == id } }
-            .ifEmpty { all.filter { it.preset.photo != null }.take(6) }
+        val photos = all.filter { it.preset.photo != null }
+        val favourites = listOf("p1", "p14", "p9", "p5", "p13", "p6", "p16").mapNotNull { id -> photos.firstOrNull { it.id == id } }
+        (photos.filterNot { it in favourites }.take(HERO_NEWEST) + favourites).distinctBy { it.id }.ifEmpty { photos.take(6) }
     }
     val trending = remember(all) { all.filter { it.preset.photo != null }.filterNot { it in heroItems }.take(8) }
 
@@ -242,3 +245,6 @@ private fun LookCard(look: Inspiration, onClick: () -> Unit) {
         )
     }
 }
+
+/** How many of the newest Inspire looks lead the Home hero before the favourites. */
+private const val HERO_NEWEST = 5
