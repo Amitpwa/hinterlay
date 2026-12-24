@@ -113,6 +113,8 @@ data class TextLayer(
     /** Text size as a fraction of image width. */
     val sizeRel: Float = 0.24f,
     val color: Int = 0xFFFFFFFF.toInt(),
+    /** Second fill colour: the letters fade from [color] at the top to this at the bottom. Null = one colour. */
+    val gradient: Int? = null,
     val opacity: Float = 1f,
     /** Centre position, 0..1 of image width / height. */
     val x: Float = 0.5f,

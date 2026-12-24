@@ -169,9 +169,9 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
                         rowItems(item.tags) { tag -> AssistChip(onClick = {}, label = { Text(tag) }) }
                     }
                 }
-                item.preset.photo?.let { name ->
+                item.preset.photo?.let { TemplateArt.credit(it) }?.let { credit ->
                     Text(
-                        TemplateArt.credit(name),
+                        credit,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

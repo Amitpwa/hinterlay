@@ -12,3 +12,9 @@ dnd    - young-business-woman-sitting-cahir-working-computer.jpg
 chill  - young-business-woman-working-computer-home.jpg
 campus - young-pretty-boyfriend-student-sitting-grass-campus.jpg
 slow   - young-woman-enjoying-life-offline.jpg
+
+Nature and food set (added 2026-12-24, supplied by the owner; source and licence to be confirmed, no credit shown in the app):
+nature  - forest boardwalk          river   - river through pines
+healthy - green dish on a blue plate thali  - biryani and palak on a brass tray
+fry     - hand dipping a fry        ketchup - hand squeezing a ketchup bottle
+Cut-outs (*_fg.webp) made with OpenCV GrabCut from colour/shape seeds (trunks, sky, plate, tray, yellow backdrop).

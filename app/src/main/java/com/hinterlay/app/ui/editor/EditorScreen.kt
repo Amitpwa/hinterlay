@@ -1555,9 +1555,9 @@ private fun ColorPanel(layer: TextLayer, onChange: Edit, palette: List<Int>) {
             Spacer(Modifier.width(6.dp))
             Text("Colours from your photo", style = MaterialTheme.typography.labelLarge)
         }
-        SwatchRow(layer.color, palette) { c -> onChange { it.copy(color = c) } }
+        SwatchRow(layer.color, palette) { c -> onChange { it.copy(color = c, gradient = null) } }
     }
-    SwatchRow(layer.color) { c -> onChange { it.copy(color = c) } }
+    SwatchRow(layer.color) { c -> onChange { it.copy(color = c, gradient = null) } }
     val hsl = remember(layer.color) { FloatArray(3).also { ColorUtils.colorToHSL(layer.color, it) } }
     LabeledSlider("Hue", hsl[0], 0f..360f, "${hsl[0].roundToInt()}°") { h ->
         val lightness = if (hsl[2] in 0.15f..0.85f) hsl[2] else 0.5f
