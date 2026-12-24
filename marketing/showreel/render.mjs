@@ -100,7 +100,7 @@ if (mode === 'stills' || mode === 'beats') {
   // Each frame is the average of N captures spread evenly over its 1/60 s (N = 3, so t = (3f + k - 1) / 180, or more
   // where the page says blur cannot stand in for them: window.subframes). Averaged here, sent to ffmpeg as raw RGB.
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-framerate', '60', '-i', '-',
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', silent], { stdio: ['pipe', 'inherit', 'inherit'] });
+    '-c:v', 'libx264', '-threads', '12', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', silent], { stdio: ['pipe', 'inherit', 'inherit'] });
   const f0 = Math.round(from * 60), f1 = Math.round(to * 60);
   const NS = await page.evaluate(([a, b]) => { const n = []; for (let f = a; f < b; f++) n.push(window.subframes(f)); return n; }, [f0, f1]);
   const jobs = [];
@@ -130,8 +130,9 @@ if (mode === 'stills' || mode === 'beats') {
   await browser.close();
   const final = path.join(out, `${name}.mp4`);
   if (fs.existsSync(wav)) {
-    await new Promise(r => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', silent, '-ss', String(from), '-t', String(to - from), '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-shortest', '-movflags', '+faststart', final], { stdio: 'inherit' }).on('close', r));
-    fs.unlinkSync(silent);
+    const code = await new Promise(r => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', silent, '-ss', String(from), '-t', String(to - from), '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-shortest', '-movflags', '+faststart', final], { stdio: 'inherit' }).on('close', r));
+    // never lose the picture: if adding the sound failed, keep the silent video as the result (films.sh adds the sound again when it joins)
+    if (code === 0) fs.unlinkSync(silent); else { console.log('adding the sound failed, keeping the silent video'); fs.renameSync(silent, final); }
   } else fs.renameSync(silent, final);
   console.log('wrote', final);
 }

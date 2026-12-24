@@ -75,8 +75,9 @@ const LG1 = MD_L ? { s: 0.64, dx: -400, dy: -140.4 } : { s: 0.6, dx: 0, dy: -506
 const QRB = MD_L ? { x: 1190, y: 150, s: 500, capY: 714 } : { x: 260, y: 860, s: 560, capY: 1492 };
 const ENDP = MD_L ? { pillX: 560, pillY: 645, pillH: 92, pillF: 38, byY: 868, byS: 32 } : { pillX: 540, pillY: 690, pillH: 96, pillF: 40, byY: 1640, byS: 34 };
 const LOGO_T = 54.0, MOVE_T = 56.0, QR_SWEEP = [56.1, 0.38];
-// the official Google Play badge, used only once its file is in assets/badge/ (prep.mjs then sets BADGE_SRC);
-// until then the end card shows a plain black pill with the words (no home-made Play logo: Google's badge rules)
+// the official Google Play badge (assets/badge/, unchanged; prep.mjs sets BADGE_SRC when the file is there) takes the
+// pill's place, and "Free." moves into the QR caption; without the file the end card shows a plain black pill with the
+// words (never a home-made Play logo: Google's badge rules)
 const BADGE_SRC = window.BADGE_SRC || null;
 const moveE = t => clamp(spr(t - MOVE_T, wOf(0.5)), 0, 1.02);
 // group transform: logo + wordmark + tagline move together to the end-card column
@@ -183,7 +184,7 @@ onBuild(() => {
   let dq = '';
   QR.rows.forEach((row, y) => { for (let x = 0; x < n; x++) if (row[x] === '1') { let k = x; while (k < n && row[k] === '1') k++; dq += `M${x},${y}h${k - x}v1h${x - k}z`; x = k - 1; } });
   sv('path', { d: dq, fill: '#000' }, MD.qr);
-  MD.scan = bigLine(MD.s6.d, [['Scan', 57.0], ['to', 57.06], ['download', 57.12]], { size: MD_L ? 36 : 40, color: '#55555b', weight: 550, ls: -0.01 });
+  MD.scan = bigLine(MD.s6.d, BADGE_SRC ? [['Free.', 57.0, true], ['Scan', 57.08], ['to', 57.14], ['download', 57.2]] : [['Scan', 57.0], ['to', 57.06], ['download', 57.12]], { size: MD_L ? 36 : 40, color: '#55555b', weight: 550, ls: -0.01 });
   // the pill: the outer box is the one shown and hidden (vis() sets display), the inner one centres the words
   MD.pill = bx(MD.s6.d, 0, 0, null, ENDP.pillH, '');
   Object.assign(MD.pill.style, { borderRadius: '999px', overflow: 'hidden' });
@@ -214,10 +215,11 @@ onLoaded(() => {
   MD.hint.place(cx, LG0.hy); MD.tag.place(cx, LG0.gy);
   MD.scan.place(QRB.x + QRB.s / 2, QRB.capY);
   const pw = MD.pill.offsetWidth; S(MD.pill, 'left', (ENDP.pillX - pw / 2).toFixed(1) + 'px'); S(MD.pill, 'top', ENDP.pillY + 'px'); MD.pillW = pw;
-  if (MD.badge && MD.badge.naturalWidth) { // the badge takes the pill's place, at the pill's height (its own margins included)
-    const bh = ENDP.pillH * 1.3, bw = bh * (MD.badge.naturalWidth / MD.badge.naturalHeight);
+  if (MD.badge && MD.badge.naturalWidth) { // the badge takes the pill's place: its art (564 x 168 inside Google's 646 x 250
+    // file, the rest is the required clear space) is exactly the pill's height, so the line's ring hugs it 10 px all round
+    const bh = ENDP.pillH * 250 / 168, bw = bh * (MD.badge.naturalWidth / MD.badge.naturalHeight);
     Object.assign(MD.badge.style, { left: (ENDP.pillX - bw / 2).toFixed(1) + 'px', top: (ENDP.pillY + ENDP.pillH / 2 - bh / 2).toFixed(1) + 'px', width: bw.toFixed(1) + 'px', height: bh.toFixed(1) + 'px' });
-    MD.pillW = bw * 0.87; MD.useBadge = true;
+    MD.pillW = bw * 564 / 646; MD.useBadge = true;
   }
   MD.by.place(MD_L ? ENDP.pillX : cx, ENDP.byY);
   // "behind" in the tagline, in group coordinates (for the closing underline)
