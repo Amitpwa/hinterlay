@@ -2,7 +2,7 @@
 //   node render.mjs stills l 0.5 1.0 ...   one PNG per time       -> out/stills/
 //   node render.mjs beats p [from] [to]     one PNG per half beat  -> out/beats/<o>/
 //   node render.mjs audio                   soundtrack WAV         -> out/showreel.wav
-//   node render.mjs film l|p [from] [to]    60 fps MP4 (3 or more subframes blended per frame, audio muxed) -> out/
+//   node render.mjs film l|p [from] [to]    60 fps MP4 (whole film: 0 to the page's DUR_FILM, 116.25 s) (3 or more subframes blended per frame, audio muxed) -> out/
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -73,7 +73,7 @@ if (mode === 'stills' || mode === 'beats') {
   let times = rest.map(Number);
   let dir = path.join(out, 'stills');
   if (mode === 'beats') {
-    const from = Number(rest[0] || 0), to = Number(rest[1] || 60);
+    const from = Number(rest[0] || 0), to = Number(rest[1] || (await page.evaluate(() => window.DUR_FILM)));
     times = []; for (let t = from; t < to - 1e-6; t += 0.25) times.push(+t.toFixed(3));
     dir = path.join(out, 'beats', o);
   }
@@ -91,15 +91,16 @@ if (mode === 'stills' || mode === 'beats') {
   console.log('wrote out/showreel.wav');
   await browser.close();
 } else if (mode === 'film') {
-  const from = Number(rest[0] || 0), to = Number(rest[1] || 60);
+  const from = Number(rest[0] || 0);
   const name = rest[2] || `showreel-${W}x${H}`;
   const wav = path.join(out, 'showreel.wav');
   const silent = path.join(out, `${name}.video.mp4`);
   const { browser, page, cdp } = await open(o);
+  const to = Number(rest[1] || (await page.evaluate(() => window.DUR_FILM)));
   // Each frame is the average of N captures spread evenly over its 1/60 s (N = 3, so t = (3f + k - 1) / 180, or more
   // where the page says blur cannot stand in for them: window.subframes). Averaged here, sent to ffmpeg as raw RGB.
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-framerate', '60', '-i', '-',
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', silent], { stdio: ['pipe', 'inherit', 'inherit'] });
+    '-c:v', 'libx264', '-threads', '12', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', silent], { stdio: ['pipe', 'inherit', 'inherit'] });
   const f0 = Math.round(from * 60), f1 = Math.round(to * 60);
   const NS = await page.evaluate(([a, b]) => { const n = []; for (let f = a; f < b; f++) n.push(window.subframes(f)); return n; }, [f0, f1]);
   const jobs = [];
@@ -129,8 +130,9 @@ if (mode === 'stills' || mode === 'beats') {
   await browser.close();
   const final = path.join(out, `${name}.mp4`);
   if (fs.existsSync(wav)) {
-    await new Promise(r => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', silent, '-ss', String(from), '-t', String(to - from), '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-shortest', '-movflags', '+faststart', final], { stdio: 'inherit' }).on('close', r));
-    fs.unlinkSync(silent);
+    const code = await new Promise(r => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', silent, '-ss', String(from), '-t', String(to - from), '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-shortest', '-movflags', '+faststart', final], { stdio: 'inherit' }).on('close', r));
+    // never lose the picture: if adding the sound failed, keep the silent video as the result (films.sh adds the sound again when it joins)
+    if (code === 0) fs.unlinkSync(silent); else { console.log('adding the sound failed, keeping the silent video'); fs.renameSync(silent, final); }
   } else fs.renameSync(silent, final);
   console.log('wrote', final);
 }
