@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hinterlay film 30 s</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=block" rel="stylesheet">
+<style>
+@font-face{font-family:Anton;src:url(../../app/src/main/assets/fonts/anton.ttf)}
+@font-face{font-family:Bebas;src:url(../../app/src/main/assets/fonts/bebas_neue.ttf)}
+@font-face{font-family:Monoton;src:url(../../app/src/main/assets/fonts/monoton.ttf)}
+@font-face{font-family:Pacifico;src:url(../../app/src/main/assets/fonts/pacifico.ttf)}
+html,body{margin:0;background:#fff;overflow:hidden}
+canvas{display:block;max-width:100vw;max-height:100vh}
+</style>
+</head>
+<body>
+<canvas id="out"></canvas>
+<script>
+// Hinterlay 30 s film.  film.html?fmt=land (1920x1080) or ?fmt=port (1080x1920, reels/stories).
+// Every frame is a pure function of t: window.seek(t). Sound cues for the score are in window.CUES (same clock).
+const PORT = new URLSearchParams(location.search).get('fmt') === 'port';
+const W = PORT ? 1080 : 1920, H = PORT ? 1920 : 1080, DUR = 30;
+const INK = '#111111', SOFT = '#5f6068', LINE = '#e6e7ea', TINT = '#f5f6f8', GREY = '#8b8b92';
+const SANS = 'Geist', SERIF = 'Instrument Serif';
+// scene starts (seconds), on a 120 BPM grid (0.5 s beats, 2 s bars)
+const S = { type: 0, looks: 3, device: 7, video: 10.5, fx: 15, sticker: 18.5, tilt: 22, scale: 24.5, hello: 26.5 };
+
+// ---------- maths ----------
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const P = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const E = {
+  outExpo: k => k >= 1 ? 1 : 1 - Math.pow(2, -10 * k),
+  inOutExpo: k => k <= 0 ? 0 : k >= 1 ? 1 : k < .5 ? Math.pow(2, 20 * k - 10) / 2 : (2 - Math.pow(2, -20 * k + 10)) / 2,
+  outCubic: k => 1 - Math.pow(1 - k, 3),
+  inCubic: k => k * k * k,
+  inOutCubic: k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2,
+};
+const spring = (t, t0, f = 2.4, d = 7) => { const k = t - t0; return k <= 0 ? 0 : 1 - Math.exp(-d * k) * Math.cos(f * 2 * Math.PI * k); };
+const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const rr = (c, x, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.roundRect(x, y, w, h, r); };
+const R = (x, y, w, h, r = 30) => ({ x, y, w, h, r });
+const lerpRect = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), w: lerp(a.w, b.w, k), h: lerp(a.h, b.h, k), r: lerp(a.r, b.r, k) });
+const font = (size, fam = SANS, w = 500, it = false) => `${it ? 'italic ' : ''}${w} ${size}px "${fam}"`;
+const serif = s => font(s, SERIF, 400, true);
+
+// ---------- layout per format ----------
+const L = PORT ? {
+  type: { size: 118, y1: 860, y2: 1015 },
+  full: R(0, 0, W, H, 0),
+  center: R(250, 580, 580, 725, 30), left: R(40, 720, 300, 375, 26), right: R(740, 720, 300, 375, 26), sideRot: .07,
+  looksHead: [{ t: 'The magazine-cover look,', x: 540, y: 390, s: 60, f: font }, { t: 'in a few taps.', x: 540, y: 470, s: 68, f: serif }],
+  scan: R(240, 330, 600, 750, 30),
+  dev: { x: 540, y1: 1250, y2: 1370, s1: 96, s2: 108, sub: 1435, chips: 1480, align: 'center' },
+  phone: R(352, 340, 376, 804, 44), panel: R(90, 1210, 900, 500, 28),
+  vidHead: { x: 540, y: 285, align: 'center', s: 84 },
+  fxCard: R(200, 330, 680, 850, 32), fxText: { x: 540, y1: 1330, y2: 1470, align: 'center' },
+  stickHead: { x: 540, y1: 380, y2: 470, align: 'center' }, grid: { x: 66, y: 590, cell: 300, gap: 24 },
+  tilt: R(330, 300, 420, 898, 46), tiltText: { x: 540, y1: 1350, y2: 1460, sub: 1530, align: 'center' },
+  globe: { x: 540, y: 820, r: 330 }, c178: { x: 120, y: 1420 }, c5: { x: 640, y: 1420 },
+  hello: { logo: { x: 540, y: 350, s: 150 }, align: 'center', x: 540, y1: 640, y2: 740, y3: 840, s: 92,
+    qr: R(290, 930, 500, 590, 34), credit: { x: 540, y: 1640 } },
+} : {
+  type: { size: 150, y1: 500, y2: 670 },
+  full: R(0, 0, W, H, 0),
+  center: R(700, 215, 520, 650, 30), left: R(160, 262, 446, 556, 28), right: R(1314, 262, 446, 556, 28), sideRot: 0,
+  looksHead: [{ t: 'The magazine-cover look,', x: 750, y: 140, s: 58, f: font }, { t: 'in a few taps.', x: 1290, y: 140, s: 64, f: serif }],
+  scan: R(250, 190, 560, 700, 30),
+  dev: { x: 960, y1: 470, y2: 600, s1: 104, s2: 116, sub: 668, chips: 720, align: 'left' },
+  phone: R(340, 118, 396, 846, 46), panel: R(900, 290, 900, 600, 28),
+  vidHead: { x: 900, y: 210, align: 'left', s: 96 },
+  fxCard: R(250, 190, 560, 700, 30), fxText: { x: 960, y1: 470, y2: 640, align: 'left' },
+  stickHead: { x: 160, y1: 470, y2: 580, align: 'left' }, grid: { x: 940, y: 130, cell: 260, gap: 20 },
+  tilt: R(340, 118, 396, 846, 46), tiltText: { x: 960, y1: 470, y2: 590, sub: 660, align: 'left' },
+  globe: { x: 960, y: 560, r: 300 }, c178: { x: 200, y: 600 }, c5: { x: 1420, y: 600 },
+  hello: { logo: { x: 270, y: 300, s: 140 }, align: 'left', x: 200, y1: 560, y2: 660, y3: 760, s: 92,
+    qr: R(1240, 230, 480, 570, 34), credit: { x: 200, y: 960 } },
+};
+
+// ---------- sound cues (read by make_score.py; same clock as the picture) ----------
+const CUES = [];
+const cue = (t, kind, gain = 1) => CUES.push({ t: +t.toFixed(3), kind, gain });
+
+// ---------- assets ----------
+const T = '../../app/src/main/assets/templates/';
+const NAMES = ['soft', 'campus', 'flip', 'ride', 'slow', 'boss', 'wfh', 'chill', 'lol'];
+const PH = {};
+const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const tint = (src, col, w = 1080, h = 1350) => { const c = canvas(w, h), x = c.getContext('2d'); x.drawImage(src, 0, 0, w, h); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, w, h); return c; };
+function outlineOf(src, w, h, rad, n = 16) {
+  const white = tint(src, '#fff', w, h), out = canvas(w, h), oc = out.getContext('2d');
+  for (let a = 0; a < n; a++) oc.drawImage(white, Math.cos(a / n * 2 * Math.PI) * rad, Math.sin(a / n * 2 * Math.PI) * rad);
+  return out;
+}
+let LOGO, QR;
+
+async function load() {
+  for (const k of NAMES) PH[k] = { bg: await img(T + k + '.webp'), fg: await img(T + k + '_fg.webp'), fy: k === 'soft' ? .08 : .3 };
+  LOGO = await img('../landing/img/logo.svg');
+  QR = await img('img/play-qr.png');
+  await Promise.all([font(40), serif(40), '40px Anton', '40px Bebas', '40px Monoton', '40px Pacifico'].map(f => document.fonts.load(f)));
+  await document.fonts.ready;
+  const s = PH.soft;
+  // halftone plate for the scan
+  const small = canvas(90, 112), sc = small.getContext('2d'); sc.drawImage(s.bg, 0, 0, 90, 112);
+  const px = sc.getImageData(0, 0, 90, 112).data, half = canvas(1080, 1350), hc = half.getContext('2d');
+  hc.fillStyle = TINT; hc.fillRect(0, 0, 1080, 1350); hc.fillStyle = 'rgba(17,17,17,.82)';
+  for (let y = 0; y < 1350; y += 12) for (let x = 0; x < 1080; x += 12) {
+    const i = (Math.floor(y / 1350 * 112) * 90 + Math.floor(x / 1080 * 90)) * 4, lum = (px[i] * .3 + px[i + 1] * .59 + px[i + 2] * .11) / 255, r = (1 - lum) * 6.2;
+    if (r > .4) { hc.beginPath(); hc.arc(x + 6, y + 6, r, 0, 7); hc.fill(); }
+  }
+  s.half = half;
+  for (const k of ['soft', 'ride']) PH[k].outline = outlineOf(PH[k].fg, 1080, 1350, 9);
+  const sh = canvas(1080, 1350), shc = sh.getContext('2d'); shc.filter = 'blur(28px)'; shc.drawImage(tint(s.fg, '#0b0d14'), 0, 0); s.shadow = sh;
+  // blurred back plane for the tilt wallpaper
+  const bb = canvas(1080, 1350), bc = bb.getContext('2d'); bc.filter = 'blur(10px)'; bc.drawImage(PH.slow.bg, -40, -50, 1160, 1450); PH.slow.blur = bb;
+  // stickers: trimmed cut-out + white border
+  for (const k of NAMES) {
+    const w = 540, h = 675, fg = canvas(w, h), fc = fg.getContext('2d'); fc.drawImage(PH[k].fg, 0, 0, w, h);
+    const a = fc.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = 0, y1 = 0;
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (a[(y * w + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const pad = 16, cw = x1 - x0 + pad * 2, ch = y1 - y0 + pad * 2, st = canvas(cw, ch), stc = st.getContext('2d');
+    const o = outlineOf(fg, w, h, 9);
+    stc.drawImage(o, -x0 + pad, -y0 + pad); stc.drawImage(fg, -x0 + pad, -y0 + pad);
+    PH[k].sticker = st;
+  }
+}
+
+// ---------- drawing helpers ----------
+function coverTx(rect, ph, zoom = 1, fy) {
+  const s = Math.max(rect.w / 1080, rect.h / 1350) * zoom, iw = 1080 * s, ih = 1350 * s;
+  return { s, x: rect.x + (rect.w - iw) * .5, y: rect.y + (rect.h - ih) * (fy ?? ph.fy) };
+}
+function photoCard(c, rect, ph, o = {}) {
+  const tx = coverTx(rect, ph, o.zoom || 1, o.fy);
+  c.save();
+  if (o.rot) { c.translate(rect.x + rect.w / 2, rect.y + rect.h / 2); c.rotate(o.rot); c.translate(-rect.x - rect.w / 2, -rect.y - rect.h / 2); }
+  if (o.shadow !== false && rect.r > 1) { c.save(); c.shadowColor = 'rgba(26,33,51,.16)'; c.shadowBlur = 60; c.shadowOffsetY = 24; rr(c, rect.x, rect.y, rect.w, rect.h, rect.r); c.fillStyle = '#fff'; c.fill(); c.restore(); }
+  rr(c, rect.x, rect.y, rect.w, rect.h, rect.r); c.clip();
+  c.translate(tx.x, tx.y); c.scale(tx.s, tx.s);
+  if (o.bgFilter) c.filter = o.bgFilter;
+  c.drawImage(ph.bg, 0, 0, 1080, 1350); c.filter = 'none';
+  if (o.scanY != null && ph.half) { c.save(); c.beginPath(); c.rect(0, 0, 1080, o.scanY); c.clip(); c.drawImage(ph.half, 0, 0); c.restore(); }
+  if (o.dim) { c.fillStyle = `rgba(10,10,14,${o.dim})`; c.fillRect(0, 0, 1080, 1350); }
+  if (o.words) o.words(c, tx);
+  const lift = o.lift || 0;
+  if (lift > 0 && ph.shadow) { c.globalAlpha = .35 * lift; c.drawImage(ph.shadow, 10 * lift, 30 * lift); c.globalAlpha = 1; }
+  c.save();
+  if (lift) { c.translate(540, 1350); c.scale(1 + .035 * lift, 1 + .035 * lift); c.translate(-540, -1350 - 26 * lift); }
+  if (o.outline && ph.outline) { c.globalAlpha = o.outline; c.drawImage(ph.outline, 0, 0); c.globalAlpha = 1; }
+  c.drawImage(ph.fg, 0, 0, 1080, 1350);
+  c.restore();
+  if (o.front) o.front(c, tx);
+  c.restore();
+}
+function fit(c, text, f, maxW, size) { c.font = f(size); const w = c.measureText(text).width; return w > maxW ? size * maxW / w : size; }
+function riseText(c, text, x, y, size, f, k, align = 'left', col = INK) {
+  if (k <= 0) return;
+  c.save(); c.font = f; c.textAlign = align; c.textBaseline = 'alphabetic';
+  const w = c.measureText(text).width, x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  c.beginPath(); c.rect(x0 - size, y - size * 1.05, w + size * 2, size * 1.35); c.clip();
+  c.fillStyle = col; c.fillText(text, x, y + (1 - E.outExpo(k)) * size * 1.1);
+  c.restore();
+}
+function chipW(text) { const c = OC; c.font = font(22); return c.measureText(text).width + 64; }
+function chip(c, text, x, y, k, dark = false) {
+  if (k <= 0) return;
+  c.save(); c.font = font(22); const w = chipW(text), h = 46;
+  c.translate(x + w / 2, y + h / 2); const s = .6 + .4 * k; c.scale(s, s); c.globalAlpha *= clamp(k * 1.5);
+  rr(c, -w / 2, -h / 2, w, h, 23); c.fillStyle = dark ? INK : '#fff'; c.fill();
+  if (!dark) { c.strokeStyle = LINE; c.lineWidth = 1.5; c.stroke(); }
+  c.fillStyle = dark ? '#fff' : INK; c.beginPath(); c.arc(-w / 2 + 26, 0, 5, 0, 7); c.fill();
+  c.fillStyle = dark ? '#fff' : '#333'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText(text, -w / 2 + 42, 1);
+  c.restore();
+}
+function chipRow(c, items, x, y, t0, t, align) { // items: [text, dark]
+  const ws = items.map(([s]) => chipW(s)), total = ws.reduce((a, b) => a + b, 0) + 14 * (items.length - 1);
+  let cx = align === 'center' ? x - total / 2 : x;
+  items.forEach(([s, d], i) => { chip(c, s, cx, y, spring(t, t0 + i * .1, 2, 7.5), d); cx += ws[i] + 14; });
+}
+function textOnArc(c, text, cx, cy, f, bend, col) {
+  c.save(); c.font = f; c.fillStyle = col; c.textBaseline = 'middle'; c.textAlign = 'center';
+  const total = c.measureText(text).width;
+  if (bend < .01) { c.fillText(text, cx, cy); c.restore(); return; }
+  const ang = bend * Math.PI * .9, Rr = total / ang; let a = -ang / 2;
+  for (const ch of text) { const cw = c.measureText(ch).width, mid = a + cw / Rr / 2;
+    c.save(); c.translate(cx + Math.sin(mid) * Rr, cy + Rr - Math.cos(mid) * Rr); c.rotate(mid); c.fillText(ch, 0, 0); c.restore(); a += cw / Rr; }
+  c.restore();
+}
+function extruded(c, text, x, y, f, depth) {
+  c.save(); c.font = f; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let i = Math.round(depth); i > 0; i--) { const g = 40 + i * 4; c.fillStyle = `rgb(${g},${g},${g + 4})`; c.fillText(text, x + i * .9, y + i * 1.1); }
+  c.fillStyle = '#fff'; c.fillText(text, x, y); c.restore();
+}
+function odometer(c, value, x, y, size, k, stagger = .12, f = font) {
+  const s = String(value); c.save(); c.font = f(size); c.textBaseline = 'alphabetic';
+  const dw = c.measureText('0').width;
+  c.beginPath(); c.rect(x - 10, y - size * .8, dw * s.length + 20, size * .9); c.clip(); c.fillStyle = INK;
+  [...s].forEach((d, i) => {
+    const kk = E.outExpo(clamp((k - i * stagger) / (1 - stagger * (s.length - 1) || 1))), pos = (+d + 10) * kk;
+    for (let n = Math.floor(pos) - 1; n <= Math.floor(pos) + 1; n++) c.fillText(String(((n % 10) + 10) % 10), x + i * dw, y + (pos - n) * size * 1.05);
+  });
+  c.restore();
+  return dw * s.length;
+}
+function catmull(pts, u) {
+  const n = pts.length - 1, f = clamp(u) * n, i = Math.min(n - 1, Math.floor(f)), k = f - i;
+  const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)];
+  const q = (a, b, cc, d) => .5 * (2 * b + (-a + cc) * k + (2 * a - 5 * b + 4 * cc - d) * k * k + (-a + 3 * b - 3 * cc + d) * k * k * k);
+  return { x: q(p0.x, p1.x, p2.x, p3.x), y: q(p0.y, p1.y, p2.y, p3.y), s: q(p0.s, p1.s, p2.s, p3.s) };
+}
+function heart(c, x, y, s) { c.beginPath(); c.moveTo(x, y + s * .3); c.bezierCurveTo(x, y, x - s * .5, y, x - s * .5, y + s * .3); c.bezierCurveTo(x - s * .5, y + s * .6, x, y + s * .8, x, y + s); c.bezierCurveTo(x, y + s * .8, x + s * .5, y + s * .6, x + s * .5, y + s * .3); c.bezierCurveTo(x + s * .5, y, x, y, x, y + s * .3); c.fill(); }
+function softShadow(c, rect, a = .16) { c.save(); c.shadowColor = `rgba(26,33,51,${a})`; c.shadowBlur = 50; c.shadowOffsetY = 22; rr(c, rect.x, rect.y, rect.w, rect.h, rect.r); c.fillStyle = '#fff'; c.fill(); c.restore(); }
+function bezel(c, rect, k) { if (k <= 0) return; c.save(); c.globalAlpha *= k; c.shadowColor = 'rgba(26,33,51,.18)'; c.shadowBlur = 50; c.shadowOffsetY = 22;
+  rr(c, rect.x - 14 * k, rect.y - 14 * k, rect.w + 28 * k, rect.h + 28 * k, rect.r + 12 * k); c.fillStyle = '#0d0d0f'; c.fill(); c.restore(); }
+
+// ---------- scene 1: type ----------
+let TL; // type layout, measured once fonts are in
+function typeLayout(c) {
+  const { size, y1, y2 } = L.type, cx = W / 2;
+  c.font = font(size); const wY = c.measureText('Your ').width, wW = c.measureText('words,').width, wA = c.measureText(' anything.').width;
+  c.font = serif(size * 1.13); const wB = c.measureText('behind').width;
+  const x1 = cx - (wY + wW) / 2, x2 = cx - (wB + wA) / 2;
+  TL = { your: x1, words: x1 + wY, behind: x2, anything: x2 + wB, bcx: x2 + wB / 2, y1, y2, size };
+}
+function sceneType(c, t) {
+  const hl = E.outExpo(P(t, 0, .35)) * (1 - E.inCubic(P(t, .3, .5)));
+  if (hl > 0) { c.fillStyle = INK; c.fillRect(W / 2 - 340 * hl, H / 2 - 1, 680 * hl, 2); }
+  const out = E.inCubic(P(t, 1.5, 1.85)), f = font(TL.size);
+  c.save(); c.globalAlpha = 1 - out; c.translate(0, out * 50);
+  riseText(c, 'Your', TL.your, TL.y1, TL.size, f, P(t, .15, .75));
+  riseText(c, 'words,', TL.words, TL.y1, TL.size, f, P(t, .23, .83));
+  riseText(c, ' anything.', TL.anything, TL.y2, TL.size, f, P(t, .62, 1.22));
+  c.restore();
+}
+cue(0, 'tick', .6); cue(.15, 'type'); cue(.23, 'type', .7); cue(.45, 'type', .8); cue(.62, 'type', .7);
+cue(1.4, 'pop'); cue(1.55, 'whoosh'); cue(1.95, 'impact', .8);
+function behindWord(c, t, rect, inside) {
+  const k = E.inOutExpo(P(t, 1.6, 2.5)), tx = coverTx(rect, PH.soft);
+  c.font = serif(360); const vis = rect.w / tx.s, s360 = Math.min(360, 360 * vis * .9 / c.measureText('behind').width);
+  const A = { x: TL.bcx, y: TL.y2 - TL.size * .36, s: TL.size * 1.13 }, B = { x: tx.x + 540 * tx.s, y: tx.y + 300 * tx.s, s: s360 * tx.s };
+  const x = lerp(A.x, B.x, k), y = lerp(A.y, B.y, k), s = lerp(A.s, B.s, k);
+  c.save(); c.font = serif(s); c.textBaseline = 'middle';
+  const tw = c.measureText('behind').width; let lx = x - tw / 2;
+  c.fillStyle = inside ? '#fff' : INK;
+  [...'behind'].forEach((ch, i) => {
+    const kk = E.outExpo(P(t, .45 + i * .035, .98 + i * .035)), cw = c.measureText(ch).width;
+    c.save(); c.beginPath(); c.rect(lx - 20, y - s * .75, cw + 40, s * 1.3); c.clip(); c.fillText(ch, lx, y + (1 - kk) * s * 1.1); c.restore();
+    lx += cw;
+  });
+  c.restore();
+}
+
+// ---------- the travelling card (scenes 1-4) ----------
+const SMALL = R(W / 2 - 150, H / 2 - 187, 300, 375, 26);
+function cardRect(t) {
+  if (t < 1.6) { const k = spring(t, 1.4, 1.6, 6.5); return { x: W / 2 - 150 * k, y: H / 2 - 187 * k, w: 300 * k, h: 375 * k, r: 26 }; }
+  if (t < S.looks) return lerpRect(SMALL, L.full, E.inOutExpo(P(t, 1.6, 2.5)));
+  if (t < S.device) return lerpRect(L.full, L.center, E.inOutExpo(P(t, S.looks, S.looks + .6)));
+  if (t < S.video) return lerpRect(L.center, L.scan, E.inOutExpo(P(t, S.device, S.device + .6)));
+  return lerpRect(L.scan, L.phone, E.inOutExpo(P(t, S.video, S.video + .6)));
+}
+cue(S.looks, 'whoosh'); cue(S.device, 'whoosh', .8); cue(S.video, 'whoosh', .8);
+const ROLL = [
+  [0, 'behind', s => serif(s), 360],
+  [S.looks + .6, 'ICONIC', s => `${s}px Anton`, 330],
+  [S.looks + 1.2, 'MAIN CHARACTER', s => `${s}px Bebas`, 300],
+  [S.looks + 1.8, 'SOFT LIFE', s => `${s}px Monoton`, 260],
+  [S.looks + 2.4, 'Weekend', s => `${s}px Pacifico`, 300],
+];
+ROLL.slice(1).forEach(r => cue(r[0], 'tick'));
+function rollWord(c, t, cx, cy, maxW) {
+  let i = 0; while (i + 1 < ROLL.length && t >= ROLL[i + 1][0]) i++;
+  const cur = ROLL[i], k = E.outExpo(P(t, cur[0], cur[0] + .42));
+  const draw = (w, dy, a) => { const size = fit(c, w[1], w[2], maxW, w[3]); c.font = w[2](size);
+    c.globalAlpha = a; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(w[1], cx, cy + dy); c.globalAlpha = 1; };
+  if (i > 0 && k < 1) draw(ROLL[i - 1], -k * 420, 1 - k);
+  draw(cur, i > 0 ? (1 - k) * 420 : 0, i > 0 ? k : 1);
+}
+
+// ---------- scene 2: looks ----------
+function sceneLooks(c, t) {
+  const u = t - S.looks, inL = E.outExpo(P(u, .3, .95)), inR = E.outExpo(P(u, .4, 1.05)), out = E.inCubic(P(u, 3.55, 4.0));
+  const off = PORT ? 700 : 900;
+  const Lr = { ...L.left, x: L.left.x - (1 - inL) * off - out * off }, Rr = { ...L.right, x: L.right.x + (1 - inR) * off + out * off };
+  if (inL > 0) photoCard(c, Lr, PH.campus, { zoom: 1.02, rot: -L.sideRot * inL, words: cc => {
+    const bend = E.inOutCubic(P(u, .8, 1.6)) * (1 - E.inOutCubic(P(u, 2.6, 3.2)) * .5);
+    textOnArc(cc, 'WEEKEND', 540, 330, '250px Bebas', bend, '#fff'); } });
+  if (inR > 0) photoCard(c, Rr, PH.flip, { zoom: 1.02, rot: L.sideRot * inR, words: cc => extruded(cc, 'ICON', 540, 370, '330px Anton', 22 * E.outCubic(P(u, .9, 1.6))) });
+  const la = E.outExpo(P(u, 1.0, 1.5)) * (1 - out);
+  c.save(); c.globalAlpha = la; c.font = font(24); c.fillStyle = SOFT; c.textAlign = 'center';
+  c.fillText('Curved text', Lr.x + Lr.w / 2, Lr.y + Lr.h + 52); c.fillText('3D letters', Rr.x + Rr.w / 2, Rr.y + Rr.h + 52);
+  c.fillText('30 fonts', L.center.x + L.center.w / 2, L.center.y + L.center.h + 52); c.restore();
+  c.save(); c.globalAlpha = 1 - out;
+  L.looksHead.forEach((h, i) => riseText(c, h.t, h.x, h.y, h.s, h.f(h.s), P(u, .1 + i * .15, .65 + i * .15), 'center'));
+  c.restore();
+}
+cue(S.looks + .3, 'swoosh', .6); cue(S.looks + .9, 'pop', .5);
+
+// ---------- scene 3: on-device ----------
+function sceneDevice(c, t) {
+  const u = t - S.device, out = E.inCubic(P(u, 3.1, 3.5)), d = L.dev;
+  c.save(); c.globalAlpha = 1 - out; c.translate(0, -out * 40);
+  riseText(c, 'Nothing leaves', d.x, d.y1, d.s1, font(d.s1), P(u, .3, .9), d.align);
+  riseText(c, 'your phone.', d.x, d.y2, d.s2, serif(d.s2), P(u, .45, 1.05), d.align);
+  c.font = font(26, SANS, 400); c.fillStyle = SOFT; c.textAlign = d.align; c.globalAlpha = (1 - out) * E.outExpo(P(u, .8, 1.3));
+  c.fillText('The cut-out runs on the device. Your photos are never uploaded.', d.x, d.sub);
+  c.globalAlpha = 1 - out;
+  chipRow(c, [['On-device AI'], ['0 uploads', true], ['No sign-up']], d.x, d.chips, S.device + 1.2, t, d.align);
+  c.restore();
+}
+function scanState(t) {
+  const u = t - S.device;
+  return { scanY: u > .6 && u < 3.3 ? lerp(-40, 1390, E.inOutCubic(P(u, .7, 1.7))) : null, lift: E.outExpo(P(u, 1.65, 2.2)) * (1 - E.inCubic(P(u, 3.0, 3.4))) };
+}
+cue(S.device + .7, 'scan'); cue(S.device + 1.65, 'lift'); cue(S.device + 1.2, 'pop', .4); cue(S.device + 1.3, 'pop', .4); cue(S.device + 1.4, 'pop', .4);
+
+// ---------- scene 4: video ----------
+const KEYS = [{ x: 430, y: 980, s: .5 }, { x: 540, y: 320, s: .82 }, { x: 650, y: 640, s: .62 }];
+const KT = [S.video + .7, S.video + 1.4, S.video + 2.1];
+KT.forEach(k => cue(k, 'key'));
+const moveKey = t => catmull(KEYS, E.inOutCubic(clamp((t - KT[0]) / (KT[2] - KT[0]))));
+function sceneVideo(c, t) {
+  const u = t - S.video, out = E.inCubic(P(u, 4.1, 4.5)), vh = L.vidHead;
+  c.save(); c.globalAlpha = 1 - out;
+  c.font = font(vh.s); const w1 = c.measureText('Now it ').width; c.font = serif(vh.s * 1.1); const w2 = c.measureText('moves.').width;
+  const hx = vh.align === 'center' ? vh.x - (w1 + w2) / 2 : vh.x;
+  riseText(c, 'Now it', hx, vh.y, vh.s, font(vh.s), P(u, .25, .8));
+  riseText(c, 'moves.', hx + w1, vh.y, vh.s * 1.1, serif(vh.s * 1.1), P(u, .35, .9));
+  const pin = E.outExpo(P(u, .15, .75)), pr = L.panel, px = pr.x + (PORT ? 0 : (1 - pin) * 1100), py = pr.y + (PORT ? (1 - pin) * 900 : 0), pw = pr.w, ph = pr.h;
+  softShadow(c, { x: px, y: py, w: pw, h: ph, r: 28 }, .12);
+  rr(c, px, py, pw, ph, 28); c.strokeStyle = LINE; c.lineWidth = 1.5; c.stroke();
+  const lanes = ['Music', 'Text', 'Stickers', 'Video', 'Voice', 'Effects'];
+  const lx = px + 150, lw = pw - 190, lane0 = py + 70, lh = (ph - 90) / 6, T0 = KT[0], T1 = S.video + 3.7, head = lx + lw * P(t, T0, T1);
+  c.font = font(16, SANS, 400); c.fillStyle = GREY; c.textAlign = 'center';
+  for (let i = 0; i <= 8; i++) { const x = lx + lw * i / 8; c.fillRect(x, py + 30, 1.5, i % 2 ? 6 : 10); if (i % 2 === 0) c.fillText(`0:0${i / 2}`, x, py + 58); }
+  lanes.forEach((name, i) => {
+    const y = lane0 + i * lh, a = E.outExpo(P(u, .45 + i * .06, 1.0 + i * .06)), bh = lh - 26;
+    c.globalAlpha = (1 - out) * a; c.font = font(20); c.fillStyle = SOFT; c.textAlign = 'left'; c.fillText(name, px + 36, y + lh / 2 + 7);
+    c.fillStyle = LINE; c.fillRect(px + 30, y + lh - 1, pw - 60, 1);
+    const grow = E.outExpo(P(u, .5 + i * .07, 1.2 + i * .07)), my = y + lh / 2;
+    const bar = (x0, x1, col, label, txt = '#fff') => { const bw = (x1 - x0) * lw * grow; if (bw < 2) return; rr(c, lx + x0 * lw, y + 13, bw, bh, 12); c.fillStyle = col; c.fill();
+      if (label && bw > 90) { c.fillStyle = txt; c.font = font(18); c.fillText(label, lx + x0 * lw + 16, my + 6); } };
+    if (i === 0) { bar(0, 1, TINT); for (let b = 0; b < 70 * grow; b++) { const hh = 6 + (bh - 18) * Math.abs(Math.sin(b * .7) * Math.sin(b * .13 + 1)); c.fillStyle = '#c9cad0'; c.fillRect(lx + b * lw / 70 + 4, my - hh / 2, 4, hh); } }
+    if (i === 1) { bar(.02, .98, INK, 'MOVE'); KT.forEach((kt, j) => { const kx = lx + lw * (.02 + .96 * (kt - T0) / (T1 - T0)), pop = t > kt ? 1 + .6 * Math.exp(-8 * (t - kt)) : 1;
+        c.save(); c.translate(kx, my); c.rotate(Math.PI / 4); c.scale(pop, pop); c.fillStyle = t > kt ? '#fff' : '#777'; c.fillRect(-6, -6, 12, 12); c.restore(); }); }
+    if (i === 2) bar(.5, .82, '#d8d9de', 'Sticker', INK);
+    if (i === 3) { bar(0, 1, '#2a2b30'); if (grow > .3) for (let f = 0; f < 9; f++) { c.save(); rr(c, lx + f * lw / 9 + 3, y + 16, lw / 9 - 6, bh - 6, 6); c.clip();
+        c.drawImage(PH.soft.bg, 200, 150 + f * 40, 680, 500, lx + f * lw / 9, y + 8, lw / 9, bh + 10); c.restore(); } }
+    if (i === 4) { bar(.1, .7, TINT); for (let b = 0; b < 46 * grow; b++) { const live = Math.abs(Math.sin(b * 1.7 + t * 9) * Math.sin(b * .3)), hh = 4 + (bh - 14) * live; c.fillStyle = INK; c.fillRect(lx + .1 * lw + 10 + b * lw * .6 / 46, my - hh / 2, 3, hh); } }
+    if (i === 5) { bar(.42, .6, INK, 'Spotlight'); bar(.62, 1, '#3a3b42', 'Hearts'); }
+  });
+  c.globalAlpha = 1 - out;
+  if (t > T0 - .1) { c.fillStyle = INK; c.fillRect(head - 1.5, py + 24, 3, ph - 50); c.beginPath(); c.arc(head, py + 24, 9, 0, 7); c.fill(); }
+  c.restore();
+}
+cue(S.video + .15, 'swoosh', .6); cue(S.video + 2.5, 'spot'); cue(S.video + 3.1, 'sparkle');
+function phoneFront(c, t) {
+  const u = t - S.video, vis = E.outExpo(P(u, .5, .8)) * (1 - E.inCubic(P(u, 2.4, 2.7)));
+  if (vis > 0) {
+    c.save(); c.globalAlpha = vis; c.setLineDash([16, 14]); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 5;
+    c.beginPath(); for (let k = 0; k <= 1.001; k += .02) { const p = catmull(KEYS, k); k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); } c.stroke(); c.setLineDash([]);
+    KEYS.forEach((k, j) => { const pop = t > KT[j] ? 1 + .5 * Math.exp(-8 * (t - KT[j])) : 1; c.save(); c.translate(k.x, k.y); c.rotate(Math.PI / 4); c.scale(pop, pop);
+      c.fillStyle = t > KT[j] ? '#fff' : 'rgba(255,255,255,.5)'; c.fillRect(-16, -16, 32, 32); c.restore(); });
+    c.restore();
+  }
+  const h0 = S.video + 3.1;
+  c.save(); for (let i = 0; i < 26; i++) { const st = hash(i) * .5, life = P(t, h0 + st, h0 + st + .9); if (life <= 0 || life >= 1) continue;
+    const x = 100 + hash(i + 7) * 880 + Math.sin(life * 6 + i) * 40, y = 1300 - life * 900 * (.7 + hash(i + 3) * .5), s = 26 + hash(i + 11) * 40;
+    c.globalAlpha = Math.sin(life * Math.PI); c.fillStyle = '#fff'; heart(c, x, y, s); } c.restore();
+}
+
+// ---------- scene 5: live effects ----------
+const FXS = ['Colour pop', 'Blur behind', 'Spotlight', 'Outline', 'VHS', 'Glitch', 'Pixelate', 'Mirror', 'Old film'];
+const FX0 = S.fx + .45, FXD = .33;
+FXS.forEach((_, i) => cue(FX0 + i * FXD, 'fxtick', i % 2 ? .7 : 1));
+let FXB, FXT;
+function fxCardRect(t) { const u = t - S.fx, k = spring(t, S.fx, 1.8, 7), o = E.inCubic(P(u, 3.15, 3.5)); const r = L.fxCard, s = (.82 + .18 * clamp(k)) * (1 - .1 * o);
+  return { x: r.x + r.w * (1 - s) / 2, y: r.y + r.h * (1 - s) / 2 + o * 40, w: r.w * s, h: r.h * s, r: r.r, a: clamp(k * 2) * (1 - o) }; }
+function sceneFx(c, t) {
+  const u = t - S.fx, rect = fxCardRect(t), idx = Math.min(FXS.length - 1, Math.max(0, Math.floor((t - FX0) / FXD))), kind = t < FX0 ? 'none' : FXS[idx];
+  const w = Math.round(L.fxCard.w), h = Math.round(L.fxCard.h);
+  if (!FXB) { FXB = canvas(w, h); FXT = canvas(w, h); }
+  const b = FXB.getContext('2d'), base = { x: 0, y: 0, w, h, r: 0 }, ph = PH.ride;
+  b.clearRect(0, 0, w, h);
+  const words = cc => { cc.font = '330px Anton'; cc.fillStyle = '#fff'; cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText('MOVE', 540, 255); };
+  const o = { shadow: false, words, zoom: 1 + .04 * P(u, 0, 3.5) };
+  if (kind === 'Colour pop') o.bgFilter = 'grayscale(1) contrast(1.05)';
+  if (kind === 'Blur behind') o.bgFilter = 'blur(6px)';
+  if (kind === 'Spotlight') o.dim = .55;
+  if (kind === 'Outline') o.outline = 1;
+  photoCard(b, base, ph, o);
+  if (kind === 'Spotlight') { const g = b.createRadialGradient(w / 2, h * .42, h * .15, w / 2, h * .42, h * .7); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); b.fillStyle = g; b.fillRect(0, 0, w, h); }
+  const ft = FXT.getContext('2d'), seed = Math.floor(t * 12);
+  if (['VHS', 'Glitch', 'Pixelate', 'Mirror', 'Old film'].includes(kind)) {
+    ft.clearRect(0, 0, w, h); ft.drawImage(FXB, 0, 0); b.clearRect(0, 0, w, h);
+    if (kind === 'VHS') {
+      b.filter = 'saturate(1.5) contrast(1.15)'; b.drawImage(FXT, 0, 0); b.filter = 'none';
+      b.globalCompositeOperation = 'screen'; b.globalAlpha = .35; b.drawImage(tintC(FXT, '#ff2a2a'), 7, 0); b.drawImage(tintC(FXT, '#2affff'), -7, 0);
+      b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
+      b.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < h; y += 4) b.fillRect(0, y, w, 1.5);
+      const by = (hash(seed) * h) | 0; b.drawImage(FXT, 0, by, w, 26, 14, by, w, 26);
+    } else if (kind === 'Glitch') {
+      b.drawImage(FXT, 0, 0);
+      for (let i = 0; i < 9; i++) { const y = hash(seed * 9 + i) * h, hh = 8 + hash(seed + i * 3) * 60, dx = (hash(seed + i * 7) - .5) * 90; b.drawImage(FXT, 0, y, w, hh, dx, y, w, hh); }
+    } else if (kind === 'Pixelate') {
+      const sm = canvas(Math.ceil(w / 22), Math.ceil(h / 22)); sm.getContext('2d').drawImage(FXT, 0, 0, sm.width, sm.height);
+      b.imageSmoothingEnabled = false; b.drawImage(sm, 0, 0, w, h); b.imageSmoothingEnabled = true;
+    } else if (kind === 'Mirror') {
+      b.drawImage(FXT, 0, 0, w / 2 + 1, h, 0, 0, w / 2 + 1, h); b.save(); b.translate(w, 0); b.scale(-1, 1); b.drawImage(FXT, 0, 0, w / 2 + 1, h, 0, 0, w / 2 + 1, h); b.restore();
+    } else if (kind === 'Old film') {
+      b.filter = 'sepia(.85) contrast(1.15) brightness(.95)'; b.drawImage(FXT, 0, (hash(seed) - .5) * 8); b.filter = 'none';
+      b.fillStyle = 'rgba(30,20,10,.5)'; for (let i = 0; i < 40; i++) { b.beginPath(); b.arc(hash(seed + i) * w, hash(seed * 3 + i) * h, hash(i + seed) * 2.2, 0, 7); b.fill(); }
+      b.fillRect(hash(seed * 5) * w, 0, 1.5, h);
+      const g = b.createRadialGradient(w / 2, h / 2, h * .3, w / 2, h / 2, h * .75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(20,12,4,.5)'); b.fillStyle = g; b.fillRect(0, 0, w, h);
+    }
+  }
+  // blit into the frame
+  c.save(); c.globalAlpha = rect.a; softShadow(c, rect);
+  rr(c, rect.x, rect.y, rect.w, rect.h, rect.r); c.clip(); c.drawImage(FXB, rect.x, rect.y, rect.w, rect.h); c.restore();
+  // copy
+  const ft2 = L.fxText, out = E.inCubic(P(u, 3.1, 3.45));
+  c.save(); c.globalAlpha = 1 - out;
+  c.font = font(120); const dw = c.measureText('23').width; c.font = serif(96); const lw = c.measureText(' video effects').width;
+  const x0 = ft2.align === 'center' ? ft2.x - (dw + lw) / 2 : ft2.x;
+  odometer(c, 23, x0, ft2.y1, 120, P(u, .15, .9));
+  riseText(c, ' video effects', x0 + dw, ft2.y1, 96, serif(96), P(u, .25, .85));
+  if (t >= FX0) { // the current effect's name, rolling
+    const k = E.outExpo(P(t, FX0 + idx * FXD, FX0 + idx * FXD + .22));
+    c.save(); c.font = font(54); c.textAlign = ft2.align; c.textBaseline = 'alphabetic';
+    c.beginPath(); c.rect(0, ft2.y2 - 60, W, 80); c.clip();
+    if (idx > 0) { c.globalAlpha = (1 - out) * (1 - k); c.fillStyle = GREY; c.fillText(FXS[idx - 1], ft2.x, ft2.y2 - k * 60); }
+    c.globalAlpha = (1 - out) * k; c.fillStyle = INK; c.fillText(FXS[idx], ft2.x, ft2.y2 + (1 - k) * 60); c.restore();
+    // progress dots
+    for (let i = 0; i < FXS.length; i++) { const dx = ft2.align === 'center' ? ft2.x - (FXS.length - 1) * 14 + i * 28 : ft2.x + 6 + i * 28;
+      c.globalAlpha = (1 - out); c.fillStyle = i <= idx ? INK : LINE; c.beginPath(); c.arc(dx, ft2.y2 + 54, i === idx ? 7 : 5, 0, 7); c.fill(); }
+  }
+  c.restore();
+}
+const tintCache = new Map();
+function tintC(src, col) { const key = col; let t = tintCache.get(key); if (!t || t.width !== src.width) { t = canvas(src.width, src.height); tintCache.set(key, t); }
+  const x = t.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, t.width, t.height); x.drawImage(src, 0, 0);
+  x.globalCompositeOperation = 'multiply'; x.fillStyle = col; x.fillRect(0, 0, t.width, t.height); return t; }
+cue(S.fx, 'pop');
+
+// ---------- scene 6: stickers ----------
+const STICK = ['boss', 'flip', 'ride', 'soft', 'campus', 'wfh', 'chill', 'lol', 'slow'];
+STICK.forEach((_, i) => cue(S.sticker + .35 + i * .085, 'sticker', .55 + .45 * hash(i)));
+function sceneSticker(c, t) {
+  const u = t - S.sticker, sh = L.stickHead, out = P(u, 3.1, 3.5);
+  c.save(); c.globalAlpha = 1 - E.inCubic(out);
+  riseText(c, 'Any photo,', sh.x, sh.y1, PORT ? 84 : 104, font(PORT ? 84 : 104), P(u, .1, .7), sh.align);
+  riseText(c, 'a sticker.', sh.x, sh.y2, PORT ? 92 : 116, serif(PORT ? 92 : 116), P(u, .2, .8), sh.align);
+  const cy = PORT ? 1610 : sh.y2 + 70;
+  chipRow(c, [['WhatsApp packs', true], ['Cartoon'], ['Comic'], ['Pop art']], sh.x, PORT ? 1590 : cy, S.sticker + 1.4, t, sh.align);
+  c.restore();
+  const g = L.grid;
+  STICK.forEach((k, i) => {
+    const st = PH[k].sticker, col = i % 3, row = Math.floor(i / 3), t0 = S.sticker + .35 + i * .085;
+    const kk = spring(t, t0, 1.7, 6.2); if (kk <= 0) return;
+    const cx = g.x + col * (g.cell + g.gap) + g.cell / 2, cy2 = g.y + row * (g.cell + g.gap) + g.cell / 2;
+    const sc = Math.min(g.cell * .92 / st.width, g.cell * .92 / st.height);
+    const rot = (hash(i * 5) - .5) * .3 * (1 - clamp(kk)) + (hash(i * 9) - .5) * .12 + Math.sin(t * 2 + i) * .02;
+    const fly = E.inCubic(out) * (H * .9);
+    c.save(); c.globalAlpha = clamp(kk * 2) * (1 - E.inCubic(out));
+    c.translate(cx, cy2 + (1 - clamp(kk)) * 260 - fly * (1 + hash(i) * .4)); c.rotate(rot); c.scale(sc * (.7 + .3 * kk), sc * (.7 + .3 * kk));
+    c.shadowColor = 'rgba(26,33,51,.2)'; c.shadowBlur = 24; c.shadowOffsetY = 10;
+    c.drawImage(st, -st.width / 2, -st.height / 2); c.restore();
+  });
+}
+cue(S.sticker + 3.1, 'whooshup', .7);
+
+// ---------- scene 7: tilt wallpaper ----------
+function sceneTilt(c, t) {
+  const u = t - S.tilt, k = spring(t, S.tilt, 1.6, 6.5), out = E.inCubic(P(u, 2.15, 2.5)), r = L.tilt, a = Math.sin(u * 2.6) * E.outCubic(P(u, .3, .9));
+  const tt = L.tiltText;
+  c.save(); c.globalAlpha = 1 - out;
+  riseText(c, '3D tilt', tt.x, tt.y1, PORT ? 92 : 104, font(PORT ? 92 : 104), P(u, .15, .75), tt.align);
+  riseText(c, 'wallpaper.', tt.x, tt.y2, PORT ? 100 : 116, serif(PORT ? 100 : 116), P(u, .25, .85), tt.align);
+  c.font = font(26, SANS, 400); c.fillStyle = SOFT; c.textAlign = tt.align; c.globalAlpha = (1 - out) * E.outExpo(P(u, .6, 1.1));
+  c.fillText('The subject floats over your home screen as you tilt.', tt.x, tt.sub);
+  c.restore();
+  if (k <= 0) return;
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, s = (.85 + .15 * clamp(k)) * (1 - .1 * out);
+  c.save(); c.globalAlpha = clamp(k * 2) * (1 - out);
+  c.translate(cx, cy); c.transform(1 - Math.abs(a) * .05, a * .05, 0, 1, 0, 0); c.scale(s, s); c.translate(-cx, -cy);
+  bezel(c, r, 1);
+  rr(c, r.x, r.y, r.w, r.h, r.r); c.clip();
+  const ph = PH.slow, tx = coverTx(r, ph, 1.12, .55);
+  const plane = (img, dx) => { c.drawImage(img, tx.x + dx, tx.y, 1080 * tx.s, 1350 * tx.s); };
+  plane(ph.blur, -a * 34);
+  c.save(); c.translate(tx.x - a * 10, tx.y); c.scale(tx.s, tx.s); const sz = fit(c, 'SLOW', s => `${s}px Anton`, 500, 380); c.font = `${sz}px Anton`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SLOW', 515, 560); c.restore();
+  plane(ph.fg, a * 22);
+  // status bar + clock, so it reads as a home screen
+  c.fillStyle = '#fff'; c.font = font(15); c.textAlign = 'left'; c.fillText('9:41', r.x + 26, r.y + 34);
+  c.font = font(64, SANS, 400); c.textAlign = 'center'; c.fillText('Sunday', cx, r.y + 140);
+  c.restore();
+}
+cue(S.tilt, 'pop', .8); cue(S.tilt + .6, 'tilt'); cue(S.tilt + 1.8, 'tilt', .7);
+
+// ---------- scene 8: scale ----------
+const GN = 760;
+const GLOBE = Array.from({ length: GN }, (_, i) => { const y = 1 - (i + .5) / GN * 2, r = Math.sqrt(1 - y * y), th = i * Math.PI * (3 - Math.sqrt(5));
+  return { x: Math.cos(th) * r, y, z: Math.sin(th) * r, hot: hash(i) < 178 / GN }; });
+function sceneScale(c, t) {
+  const u = t - S.scale, gl = L.globe, inK = E.outExpo(P(u, 0, .8)), outK = E.inOutExpo(P(u, 1.85, 2.3));
+  const rot = t * .55, tilt = .38;
+  const lg = L.hello.logo;
+  for (const p of GLOBE.map((q, i) => {
+    const x = q.x * Math.cos(rot) + q.z * Math.sin(rot), z0 = -q.x * Math.sin(rot) + q.z * Math.cos(rot);
+    const y = q.y * Math.cos(tilt) - z0 * Math.sin(tilt), z = q.y * Math.sin(tilt) + z0 * Math.cos(tilt);
+    return { x: gl.x + x * gl.r, y: gl.y + y * gl.r, z, q, i };
+  }).sort((a, b) => a.z - b.z)) {
+    const ap = clamp(inK * 1.3 - hash(p.i) * .3); if (ap <= 0) continue;
+    const sx = hash(p.i * 3) * W, sy = hash(p.i * 7) * H; // scattered start
+    const tx2 = lg.x - lg.s / 2 + hash(p.i + 2) * lg.s, ty2 = lg.y - lg.s / 2 + hash(p.i + 5) * lg.s;
+    const x = lerp(lerp(sx, p.x, ap), tx2, outK), y = lerp(lerp(sy, p.y, ap), ty2, outK);
+    const front = (p.z + 1) / 2, hot = p.q.hot, pulse = hot ? 1 + .35 * Math.sin(t * 6 + p.i) : 1;
+    c.globalAlpha = (hot ? .35 + .65 * front : .08 + .25 * front) * ap * (1 - E.inCubic(P(u, 2.2, 2.45)));
+    c.fillStyle = INK; c.beginPath(); c.arc(x, y, (hot ? 4.2 * pulse : 2.6) * (.6 + .4 * front), 0, 7); c.fill();
+  }
+  c.globalAlpha = 1;
+  const ck = P(u, .15, .9), cout = E.inCubic(P(u, 1.75, 2.1)), big = PORT ? 150 : 170;
+  c.save(); c.globalAlpha = 1 - cout; c.translate(-cout * 120, 0);
+  odometer(c, 178, L.c178.x, L.c178.y, big, ck);
+  riseText(c, 'countries on Google Play', L.c178.x + 6, L.c178.y + 60, 28, font(28, SANS, 400), P(u, .3, .8), 'left', SOFT);
+  c.restore();
+  c.save(); c.globalAlpha = 1 - cout; c.translate(cout * 120, 0);
+  const dw = odometer(c, 5, L.c5.x, L.c5.y, big, P(u, .25, .8));
+  riseText(c, ' languages', L.c5.x + dw, L.c5.y, big * .4, serif(big * .4), P(u, .35, .85));
+  riseText(c, '1 developer. Every pixel.', L.c5.x + 6, L.c5.y + 60, 28, font(28, SANS, 400), P(u, .45, .95), 'left', SOFT);
+  c.restore();
+}
+cue(S.scale, 'swell'); cue(S.scale + .15, 'roll'); cue(S.scale + 1.85, 'riser');
+
+// ---------- end: hello + QR ----------
+function sceneHello(c, t) {
+  const hl = L.hello, lk = spring(t, S.hello + .1, 1.6, 6.5);
+  if (lk > 0) { const s = lerp(.86, 1, clamp(lk)), sz = hl.logo.s;
+    c.save(); c.translate(hl.logo.x, hl.logo.y); c.scale(s, s); c.globalAlpha = clamp(lk * 2);
+    c.save(); c.shadowColor = 'rgba(26,33,51,.18)'; c.shadowBlur = 40; c.shadowOffsetY = 16; rr(c, -sz / 2, -sz / 2, sz, sz, sz * .23); c.fillStyle = '#111'; c.fill(); c.restore();
+    c.drawImage(LOGO, -sz / 2, -sz / 2, sz, sz); c.restore(); }
+  const line = (words, y, f, col, start, step) => {
+    c.save(); c.font = f; c.textBaseline = 'alphabetic'; const sp = c.measureText(' ').width, ws = words.map(w => c.measureText(w).width);
+    let x = hl.align === 'center' ? hl.x - (ws.reduce((a, b) => a + b, 0) + sp * (words.length - 1)) / 2 : hl.x;
+    words.forEach((w, i) => { const k = E.outCubic(P(t, start + i * step, start + i * step + .34));
+      if (k > 0) { c.save(); c.globalAlpha = k; c.filter = `blur(${(1 - k) * 12}px)`; c.fillStyle = col; c.fillText(w, x, y + (1 - k) * 16); c.restore(); }
+      x += ws[i] + sp; });
+    c.restore();
+  };
+  line(['Your', 'words,'], hl.y1, font(hl.s), INK, S.hello + .25, .07);
+  line(['behind', 'anything.'], hl.y2, font(hl.s), INK, S.hello + .4, .07);
+  line(['Made', 'right', 'on', 'your', 'phone.'], hl.y3, serif(hl.s * 1.05), GREY, S.hello + .6, .06);
+  // QR card
+  const q = hl.qr, qk = spring(t, S.hello + .75, 1.8, 7);
+  if (qk > 0) {
+    c.save(); const cx = q.x + q.w / 2, cy = q.y + q.h / 2, s = lerp(.85, 1, clamp(qk)); c.translate(cx, cy); c.scale(s, s); c.translate(-cx, -cy);
+    c.globalAlpha = clamp(qk * 2); softShadow(c, q, .14); rr(c, q.x, q.y, q.w, q.h, q.r); c.strokeStyle = LINE; c.lineWidth = 1.5; c.stroke();
+    const qs = q.w - 120, qx = q.x + 60, qy = q.y + 60;
+    // modules wipe in diagonally, fully drawn (scannable) by S.hello + 1.45
+    const wipe = E.inOutCubic(P(t, S.hello + .85, S.hello + 1.45));
+    c.save(); c.beginPath(); c.moveTo(qx, qy); const d = wipe * 2 * qs; c.lineTo(qx + d, qy); c.lineTo(qx, qy + d); c.closePath(); c.clip();
+    c.imageSmoothingEnabled = false; c.drawImage(QR, qx, qy, qs, qs); c.restore();
+    // small logo in the middle (QR level Q tolerates it)
+    const lz = qs * .2; c.fillStyle = '#fff'; rr(c, qx + qs / 2 - lz / 2 - 8, qy + qs / 2 - lz / 2 - 8, lz + 16, lz + 16, 16); c.fill();
+    c.globalAlpha *= E.outCubic(P(t, S.hello + 1.3, S.hello + 1.6)); c.drawImage(LOGO, qx + qs / 2 - lz / 2, qy + qs / 2 - lz / 2, lz, lz); c.globalAlpha = clamp(qk * 2);
+    c.font = font(24); c.fillStyle = INK; c.textAlign = 'center'; c.fillText('Scan to get it on Google Play', cx, q.y + q.h - 44);
+    c.restore();
+  }
+  const fk = E.outExpo(P(t, S.hello + 1.5, S.hello + 2.0));
+  if (fk > 0) { c.save(); c.globalAlpha = fk; c.font = font(22, SANS, 400); c.fillStyle = GREY; c.textAlign = hl.align;
+    c.fillText('Hinterlay  ·  free on Google Play  ·  Photos: Freepik', hl.credit.x, hl.credit.y + (1 - fk) * 10); c.restore(); }
+}
+cue(S.hello + .1, 'impact'); cue(S.hello + .75, 'pop', .8); cue(S.hello + .85, 'qr'); cue(S.hello + 1.45, 'chime');
+
+function backdrop(c, t) {
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  c.save(); c.strokeStyle = 'rgba(17,17,17,.045)'; c.lineWidth = 1; const g = 80, ox = (t * 14) % g;
+  c.beginPath(); for (let x = -g + ox; x < W + g; x += g) { c.moveTo(x, 0); c.lineTo(x, H); } for (let y = 0; y < H; y += g) { c.moveTo(0, y + .5); c.lineTo(W, y + .5); } c.stroke(); c.restore();
+}
+
+// ---------- one frame ----------
+function frame(c, t) {
+  c.save(); backdrop(c, t);
+  const z = 1 + .012 * Math.sin(t * .7); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-W / 2, -H / 2);
+  if (t < S.looks) sceneType(c, t);
+  if (t <= 1.3) behindWord(c, t, SMALL, false);
+  if (t > S.looks && t < S.device + .1) sceneLooks(c, t); // side cards sit under the travelling card
+  if (t > 1.3 && t < S.fx) {
+    const rect = cardRect(t), ph = PH.soft, sc = t > S.device ? scanState(t) : { scanY: null, lift: 0 }, u = t - S.video;
+    if (t < S.looks) behindWord(c, t, rect, false);
+    const outA = 1 - E.inCubic(P(u, 4.1, 4.5));
+    if (t > S.video) bezel(c, rect, E.outExpo(P(u, .1, .6)) * outA);
+    c.save(); c.globalAlpha = outA;
+    if (u > 4.1) { const s = 1 - .08 * E.inCubic(P(u, 4.1, 4.5)); c.translate(W / 2, H / 2); c.scale(s, s); c.translate(-W / 2, -H / 2); }
+    const pz = t > S.video ? 1 + .08 * P(t, S.video + .5, S.fx) : 1 + .05 * P(t, 1.6, S.device);
+    const spot = E.inOutCubic(P(u, 2.4, 2.7)) * (1 - E.inOutCubic(P(u, 2.9, 3.15)));
+    photoCard(c, rect, ph, { zoom: pz, scanY: sc.scanY, lift: sc.lift, outline: sc.scanY != null ? 1 - E.inCubic(P(t, S.video - .2, S.video + .1)) : 0, dim: spot * .55,
+      shadow: t > S.looks - .4 && t < S.video,
+      words: (cc, tx) => {
+        const vis = Math.min(980, rect.w / tx.s * .9);
+        if (t < S.looks) { cc.save(); cc.setTransform(1, 0, 0, 1, 0, 0); cc.translate(W / 2, H / 2); cc.scale(z, z); cc.translate(-W / 2, -H / 2); behindWord(cc, t, rect, true); cc.restore(); return; }
+        if (t < KT[0] - .05) { rollWord(cc, t, 540, 300, vis); return; }
+        const p = moveKey(t); cc.font = `${300 * p.s}px Anton`; cc.fillStyle = '#fff'; cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText('MOVE', p.x, p.y);
+      },
+      front: cc => {
+        if (sc.scanY != null && sc.scanY > -30 && sc.scanY < 1380) { const g = cc.createLinearGradient(0, sc.scanY - 90, 0, sc.scanY); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.45)');
+          cc.fillStyle = g; cc.fillRect(0, sc.scanY - 90, 1080, 90); cc.fillStyle = '#fff'; cc.fillRect(0, sc.scanY - 3, 1080, 6); }
+        if (t > S.video + .4) phoneFront(cc, t);
+      } });
+    c.restore();
+  }
+  if (t > S.device && t < S.video + .1) sceneDevice(c, t);
+  if (t > S.video && t < S.fx + .1) sceneVideo(c, t);
+  if (t > S.fx - .05 && t < S.sticker + .1) sceneFx(c, t);
+  if (t > S.sticker && t < S.tilt + .1) sceneSticker(c, t);
+  if (t > S.tilt - .05 && t < S.scale + .1) sceneTilt(c, t);
+  if (t > S.scale - .05 && t < S.hello + .3) sceneScale(c, t);
+  if (t > S.hello) sceneHello(c, t);
+  c.restore();
+}
+
+// ---------- seek with motion blur ----------
+const out = document.getElementById('out'); out.width = W; out.height = H;
+const oc = out.getContext('2d'), work = canvas(W, H), wc = work.getContext('2d'), OC = canvas(8, 8).getContext('2d');
+window.seek = (t, sub = 5) => {
+  oc.clearRect(0, 0, W, H);
+  for (let i = 0; i < sub; i++) {
+    const st = Math.min(DUR - 1e-3, Math.max(0, t + (sub > 1 ? (i / (sub - 1) - .5) * (.5 / 60) : 0)));
+    wc.setTransform(1, 0, 0, 1, 0, 0); wc.globalAlpha = 1; frame(wc, st);
+    oc.globalAlpha = 1 / (i + 1); oc.drawImage(work, 0, 0);
+  }
+  oc.globalAlpha = 1;
+};
+window.META = { W, H, DUR, fps: 60 };
+window.CUES = CUES.sort((a, b) => a.t - b.t);
+window.ready = load().then(() => { typeLayout(wc); seek(0, 1); return true; });
+</script>
+</body>
+</html>
