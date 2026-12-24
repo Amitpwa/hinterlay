@@ -56,10 +56,17 @@ back from the page before saving.
 | `tip_large` (Big thank you) | the same 11 + Australia A$29.99 + UK £15.99 (13) | yes |
 | `lifetime_ad_free` | the same 11 + US $49.99 + Australia A$79.99 + UK £39.99 (14) | yes |
 
+Later the same day (owner: "Yes, euro €49.99"): `lifetime_ad_free` set to **€49.99** in the 24
+countries that use the euro: Austria, Belgium, Bulgaria, Croatia, Cyprus, Estonia, Finland, France,
+Germany, Greece, Ireland, Italy, Latvia, Lithuania, Luxembourg, Malta, Monaco, Netherlands, Portugal,
+San Marino, Slovakia, Slovenia, Spain, Vatican City. All 24 read back as EUR 49.99, then saved ("Your
+changes have been saved"). Countries Play bills in EUR that do not use the euro were left alone:
+Iceland €114.99 and the West/Central African rows (Benin, Burkina Faso, Central African Republic,
+Gabon, Guinea-Bissau, Mali, Niger, Togo) at €89.99.
+
 Left as they were (deliberately):
-- **Euro area**: not changed for any product (about 20 separate rows each). Lunch is €5.49, Big thank
-  you €21.99 (Play's tax-inclusive conversion, close to the table). **Lifetime is still €109.99**, so it
-  is now about twice the US price: change it if euro buyers show up, or ask Claude to do the ~20 rows.
+- **Euro-area tips**: not changed. Coffee €1.09, Lunch €5.49, Big thank you €21.99 (Play's
+  tax-inclusive conversion, close to the table).
 - **Every other country** (Canada, Japan, Colombia, ...): unchanged, so lifetime there is still about
   $100 equivalent. A bulk "Set prices > Bulk edit pricing" to USD 50 would fix that in one go, but it
   re-prices every country, which is more than was approved; it was tried, not saved, and discarded.
