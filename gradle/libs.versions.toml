@@ -60,7 +60,7 @@ coil-network = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", versi
 mlkit-image-labeling = { group = "com.google.android.gms", name = "play-services-mlkit-image-labeling", version.ref = "mlkitLabeling" }
 androidx-palette = { group = "androidx.palette", name = "palette-ktx", version.ref = "palette" }
 
-clarity = { group = "com.microsoft.clarity", name = "clarity", version.ref = "clarity" }
+clarity = { group = "com.microsoft.clarity", name = "clarity-compose", version.ref = "clarity" }
 camerax-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
 camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
