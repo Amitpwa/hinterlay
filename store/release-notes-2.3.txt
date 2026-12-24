@@ -1,0 +1,40 @@
+<en-US>
+• 26 new trending fonts, and every font previews your own words
+• Depth clock: a live lock-screen clock behind you, with tilt depth. Drag and pinch the clock, zoom and frame your photo
+• Optional: hide the phone's own lock-screen clock so only yours shows
+• New nature and food looks in Inspire, also on Home first
+• See a look full screen, or edit that picture itself
+• About & credits in More
+</en-US>
+<es-419>
+• 26 fuentes nuevas de moda, y cada fuente muestra tus propias palabras
+• Reloj con profundidad: un reloj en vivo detrás de ti en la pantalla de bloqueo. Arrastra y pellizca el reloj, haz zoom y encuadra tu foto
+• Opcional: oculta el reloj del teléfono para que solo se vea el tuyo
+• Nuevos estilos de naturaleza y comida en Inspiración, también primero en Inicio
+• Mira un estilo a pantalla completa o edita esa misma foto
+• Acerca de y créditos en Más
+</es-419>
+<hi-IN>
+• 26 नए ट्रेंडिंग फ़ॉन्ट, हर फ़ॉन्ट में आपके अपने शब्द दिखते हैं
+• डेप्थ क्लॉक: लॉक स्क्रीन पर आपके पीछे लाइव घड़ी, फ़ोन झुकाने पर गहराई। घड़ी को खींचें और पिंच करें, फ़ोटो को ज़ूम करके फ़्रेम करें
+• चाहें तो फ़ोन की अपनी लॉक-स्क्रीन घड़ी छिपाएँ, सिर्फ़ आपकी दिखेगी
+• इंस्पायर में प्रकृति और खाने के नए लुक, होम पर भी सबसे पहले
+• लुक को फ़ुल स्क्रीन देखें या उसी फ़ोटो को एडिट करें
+• More में About और क्रेडिट
+</hi-IN>
+<id>
+• 26 font baru yang sedang tren, dan setiap font menampilkan kata-katamu sendiri
+• Jam kedalaman: jam langsung di layar kunci di belakangmu, dengan efek miring. Geser dan cubit jamnya, perbesar dan bingkai fotomu
+• Opsional: sembunyikan jam bawaan layar kunci agar hanya jammu yang tampil
+• Gaya alam dan makanan baru di Inspirasi, juga tampil pertama di Beranda
+• Lihat gaya layar penuh, atau edit foto itu sendiri
+• Tentang & kredit di Lainnya
+</id>
+<pt-BR>
+• 26 novas fontes em alta, e cada fonte mostra as suas próprias palavras
+• Relógio com profundidade: um relógio ao vivo atrás de você na tela de bloqueio. Arraste e pince o relógio, aproxime e enquadre sua foto
+• Opcional: esconda o relógio do celular para que só o seu apareça
+• Novos estilos de natureza e comida em Inspiração, também primeiro no Início
+• Veja um estilo em tela cheia ou edite a própria foto
+• Sobre e créditos em Mais
+</pt-BR>
