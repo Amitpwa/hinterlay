@@ -14,6 +14,76 @@ How to read the AdMob columns:
 
 ---
 
+## 2026-12-24
+
+Checked about 10:40 IST. Version live: 2.2 (versionCode 15), 100% rollout.
+
+### AdMob, last 7 days (Dec 17-23, AdMob Network report, all countries)
+
+| Ad unit | Earnings | eCPM | Requests | Match rate | Matched | Show rate | Impressions | Clicks |
+|---|---|---|---|---|---|---|---|---|
+| Interstitial | $0.03 | $1.23 | 85 | 100% | 85 | 29.4% | 25 | 3 |
+| Native | $0.02 | $0.39 | 157 | 84.7% | 133 | 33.1% | 44 | 2 |
+| Banner | $0.00 | $0.05 | 58 | 31.0% | 18 | 100% | 18 | 0 |
+| **Total** | **$0.05** | **$0.56** | **300** | **78.7%** | **236** | **36.9%** | **87** | **5** |
+
+No rewarded unit in the report.
+
+Yesterday (Dec 23) by ad unit (earnings worked out from eCPM x impressions, because AdMob rounds to
+whole cents; AdMob Home shows yesterday as $0.01):
+
+| Ad unit | Earnings (approx.) | eCPM | Requests | Match rate | Matched | Show rate | Impressions | Clicks |
+|---|---|---|---|---|---|---|---|---|
+| Interstitial | $0.004 | $0.94 | 14 | 100% | 14 | 28.6% | 4 | 2 |
+| Native | $0.003 | $0.36 | 21 | 100% | 21 | 38.1% | 8 | 0 |
+| Banner | $0.001 | $0.12 | 32 | 15.6% | 5 | 100% | 5 | 0 |
+| **Total** | **$0.007** | **about $0.43** | **67** | **59.7%** | **40** | **42.5%** | **17** | **2** |
+
+Dec 17-22 are the same as in the per-day table of the previous entry. Dec 22 still shows 4 requests and
+0 impressions.
+
+By country (7 days): India has 257 of 300 requests and 81 of 87 impressions (interstitial 76 requests /
+22 shown at $1.27; native 123 / 41 at $0.39; banner 58 / 18 at $0.05, all banner requests are from India).
+Others: Myanmar 3 impressions, South Africa 2, Palestine 1, Iran 0. Native got 0% match in Russia and
+"Unknown Region" (12 requests each).
+
+AdMob Home: today so far $0.00, this month so far $0.13, last month $0.00; the $10 earning minimum is
+not reached. Against the previous 7 days: earnings -34%, requests +51%, impressions +142%, eCPM -73%.
+Account approved, ad serving enabled.
+
+### Play Console, last 28 days vs previous 28
+
+- Device acquisitions 37 (+118%), first opens 26 (+86%), monthly active devices 24 (+71%).
+- Latest release: installs 11 and install base 47.8% on the dashboard (the production page says 23
+  installs for the track). Average rating 5.00. Crash / ANR rate: no data.
+- Revenue "-", ARPPU "-", buyers "-": **no purchases**, so Order management was not opened.
+
+### What this says
+
+- **Ads do show in the days after the 2.2 release**: yesterday had 17 impressions after 0 on Dec 22. The
+  worry in the previous entry (a fault in 2.2) now looks unlikely; Dec 22 was most likely just a day with
+  almost no users. The reports were not split by app version, so this is not proof.
+- 2.2 is reaching people: its installs went from 1 to 11, and its install base from 4.55% to 47.8%.
+- The 7-day total did not move ($0.05, 87 impressions): Dec 16 (17 impressions, about $0.013) left the
+  window and Dec 23 (17 impressions, about $0.007) came in.
+- Match rate fell from 82.5% to 78.7% because of the banner: 32 requests yesterday, only 5 filled.
+  Interstitial and native were filled 100% yesterday.
+- Show rate is flat (37.7% to 36.9%). The unused ads are interstitials and natives; every filled banner
+  is counted as shown.
+- **2 clicks on 4 interstitial impressions yesterday** is very high (3 on 25 over the week). With numbers
+  this small it can be chance or accidental taps, and the reports don't say who tapped. If any were on
+  the owner's or a tester's phone, that is a policy risk: those phones should be AdMob test devices.
+- With 24 active devices a month, the size of the audience still limits earnings more than ad settings.
+
+### Changes since last entry
+
+- Play: no new release; 2.2 is still the latest.
+- Code: no app commits on this branch. The same eight ad-related files still have uncommitted edits here,
+  not in any release. Work on other branches since then is marketing material, an ad-free capture build
+  for the videos and a depth lock screen prototype; none of it is released.
+
+---
+
 ## 2026-12-23 (second check, about 10:15 IST)
 
 The first entry below was written at 08:30 the same day, so the 7-day and Play numbers have not moved.
