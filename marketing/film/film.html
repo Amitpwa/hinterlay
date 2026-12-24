@@ -1,0 +1,414 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@500;600&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;width:1440px;height:1152px;overflow:hidden;background:#f6f7f9}
+canvas{position:absolute;left:0;top:0;width:1440px;height:1152px}
+#ov{position:absolute;inset:0;pointer-events:none;font-family:Geist,sans-serif;color:#111;text-align:center}
+#badge{position:absolute;left:50%;top:44px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  background:#fff;border-radius:999px;padding:8px 18px 8px 9px;font-size:21px;font-weight:600;opacity:0;
+  box-shadow:0 6px 22px rgba(26,33,51,.08)}
+#badge img{width:30px;height:30px;border-radius:8px}
+.line{position:absolute;left:0;right:0;white-space:nowrap}
+#l1{top:96px;font-size:74px;font-weight:500;letter-spacing:-2px;line-height:1}
+#l2{top:170px;font-size:82px;font-family:"Instrument Serif",serif;font-style:italic;color:#8b8b92;line-height:1}
+.w{display:inline-block;opacity:0;margin:0 .12em}
+</style></head>
+<body>
+<canvas id="c" width="1440" height="1152"></canvas>
+<div id="ov">
+  <div id="badge"><img src="../landing/img/logo.svg" alt="">Hinterlay</div>
+  <div id="l1" class="line"></div>
+  <div id="l2" class="line"></div>
+</div>
+<script>
+// ---------------------------------------------------------------- config
+const CFG = {
+  W: 1440, H: 1152, F: 1880, TILT: 56,
+  line1: 'Your words, behind anything.',
+  line2: 'Made right on your phone.',
+  floorMid: [0xf9, 0xfb, 0xfb], floorCorner: [0xf2, 0xf3, 0xf6],
+  shadow: [0x1a / 255, 0x21 / 255, 0x33 / 255],
+};
+const HAZE = [0xf6 / 255, 0xf7 / 255, 0xf8 / 255];
+const DEG = Math.PI / 180;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+const easeOut = (a, b, x) => { const t = clamp((x - a) / (b - a)); return 1 - (1 - t) * (1 - t); };
+const easeInOutQ = u => u < .5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u);
+
+let L, PAGE_H, A;          // layers.json, page height, anchors
+// ---------------------------------------------------------------- camera
+// Speed down the page as a share of cruise (one curve, integrated: no position keys).
+function speed(t) {
+  let s = 0.5 * sstep(0, 0.6, t);                       // ease in from rest to half speed
+  s = mix(s, 1.0, sstep(1.25, 1.6, t));                 // double to cruise
+  s = mix(s, 0.12, sstep(7.3, 8.3, t));                 // ease off at the footer
+  return s;
+}
+const DT = 1 / 1200; let POS = [];                       // integrated table, page px per cruise-second
+function buildPos() { POS = [0]; for (let k = 1; k <= 15 * 1200; k++) POS.push(POS[k - 1] + speed((k - .5) * DT) * DT); }
+const posAt = t => { const k = t / DT, i = Math.floor(clamp(k, 0, POS.length - 2)); return mix(POS[i], POS[i + 1], k - i); };
+let TY0, CRUISE, D_OVER, D_FINAL;
+function initCamera() {
+  TY0 = A.hero.top + 300;                                // top half of the hero
+  CRUISE = (A.footerTitle.mid - TY0) / posAt(8.0);       // footer title at frame centre at 8.0 s
+  D_OVER = CFG.F * PAGE_H / (CFG.H - 84);                // whole page as one strip, 42 px margins
+  D_FINAL = CFG.F * 1440 / 1018;                         // hero lands 1018 px wide
+}
+const dFlight = t => 1360 + 340 * easeOut(0, 8.2, t);   // eases out, never back in
+// Trapezoid-speed progress 0..1 for the rise (accelerate, hold, decelerate).
+function riseP(t) {
+  const a = 7.75, b = 8.35, c = 8.95, e = 9.25;
+  const area = (b - a) / 2 + (c - b) + (e - c) / 2;
+  let s;
+  if (t <= a) s = 0;
+  else if (t < b) s = (t - a) ** 2 / (2 * (b - a));
+  else if (t < c) s = (b - a) / 2 + (t - b);
+  else if (t < e) { const x = t - c, w = e - c; s = (b - a) / 2 + (c - b) + x - x * x / (2 * w); }
+  else s = area;
+  return s / area;
+}
+function camera(t) {
+  let d, th = CFG.TILT * DEG * (1 - sstep(8.15, 8.95, t)), ty;
+  const tyGlide = TY0 + CRUISE * posAt(t);
+  if (t < 9.25) {
+    const d0 = dFlight(Math.min(t, 7.75));
+    d = t < 7.75 ? dFlight(t) : Math.exp(mix(Math.log(d0), Math.log(D_OVER), riseP(t)));
+    // Pin the page's bottom edge 42 px above the frame bottom (closed form, see notes).
+    const s = Math.sin(th), c = Math.cos(th), Y = CFG.H - 42 - CFG.H / 2;
+    const tyPin = PAGE_H - Y * d / (CFG.F * c + Y * s);
+    ty = mix(tyGlide, tyPin, sstep(8.3, 8.65, t));
+  } else if (t < 9.47) {
+    d = D_OVER * (1 - 0.035 * (t - 9.25) / 0.22);
+    ty = PAGE_H - (CFG.H / 2 - 42) * D_OVER / CFG.F;     // same strip, creeping closer
+  } else {
+    const dStart = D_OVER * (1 - 0.035), tyStart = PAGE_H - (CFG.H / 2 - 42) * D_OVER / CFG.F;
+    const top0 = CFG.H / 2 - CFG.F * tyStart / dStart;   // page top on screen when the dive starts
+    if (t < 9.97) {
+      const u = (t - 9.47) / 0.5;
+      d = Math.exp(mix(Math.log(dStart), Math.log(D_FINAL), easeInOutQ(u)));
+      const top = mix(mix(top0, 0, sstep(0, .35, u)), 283, sstep(.55, 1, u));
+      ty = (CFG.H / 2 - top) * d / CFG.F;
+    } else {
+      d = D_FINAL * (1 - 0.02 * sstep(10.6, 14.5, t));
+      ty = (CFG.H / 2 - 283) * D_FINAL / CFG.F;
+    }
+    th = 0;
+  }
+  const s = Math.sin(th), c = Math.cos(th);
+  const T = [720, ty, 0];
+  const C = [720, ty + d * s, d * c];
+  return { t, d, th, ty, C, r: [1, 0, 0], u: [0, -c, s], f: [0, -s, -c], focus: d };
+}
+function project(cam, P) {
+  const v = [P[0] - cam.C[0], P[1] - cam.C[1], P[2] - cam.C[2]];
+  const xs = v[0], ys = v[1] * cam.u[1] + v[2] * cam.u[2], zs = v[1] * cam.f[1] + v[2] * cam.f[2];
+  return [CFG.W / 2 + CFG.F * xs / zs, CFG.H / 2 - CFG.F * ys / zs, zs];
+}
+function unproject(cam, X, Y, zs) {
+  const xs = (X - CFG.W / 2) * zs / CFG.F, ys = (CFG.H / 2 - Y) * zs / CFG.F;
+  return [cam.C[0] + xs, cam.C[1] + cam.u[1] * ys + cam.f[1] * zs, cam.C[2] + cam.u[2] * ys + cam.f[2] * zs];
+}
+
+// ---------------------------------------------------------------- pieces
+// Returns {z, a (stand-up angle), dx, alpha} for layer i at time t.
+function pieceState(Lr, cam, t) {
+  const i = Lr.i, yc = Lr.y + Lr.h / 2;
+  const near = sstep(cam.ty + 700, cam.ty + 120, yc);    // rises as it comes up from the lens to the centre
+  let z = 22 + 14 * near, a = 12 * near * DEG, dx = 0;
+  if (Lr.kind === 'button') { z = 8 + 20 * sstep(0.1, 1.0, t); a = 10 * DEG * sstep(0.1, 1.0, t); }
+  if (i >= 1 && i <= 3) { const p = sstep(0.1, 1.35, t); z = mix(6, [60, 70, 80][i - 1], p); a = 30 * DEG * p; }
+  if (Lr.kind === 'phone' && i === 4) { z = 36; a = 6 * DEG * sstep(0.2, 1.4, t); }
+  if (i >= 5 && i <= 8) { const p = sstep(1.35, 2.7, t); z = mix(20, [100, 118, 130, 108][i - 5], p); a = 46 * DEG * p; }
+  if (i === 9 || i === 10) {                              // two chips fly out past the frame edges at ~2.5 s
+    const p = sstep(1.35, 2.6, t); z = mix(12, 200, p); a = 54 * DEG * p; dx = (i === 9 ? -1 : 1) * 760 * p * p;
+  }
+  if (Lr.kind === 'testimonial') { const p = sstep(5.45, 6.3, t); z = mix(22, 112, p); a = 30 * DEG * p; }
+  return { z, a, dx };
+}
+// ---------------------------------------------------------------- logo tiles
+// World position + size + facing for each tile (5th tile only joins the end card).
+function tiles(cam, t) {
+  const out = [];
+  const btn = L.layers.find(l => l.kind === 'button');
+  const hang = [[170, 170, 230], [360, 300, 170], [1110, 300, 170], [1290, 170, 230]];
+  const endScreen = [[211, 283, 0, 118], [1229, 283, 0, 118], [1352, 640, 0, 92], [110, 1130, 1, 300], [1330, 1120, 1, 330]];
+  for (let k = 0; k < 5; k++) {
+    let P, size, face = 0, alpha = 1;
+    if (k < 4) {
+      const start = [btn.x + btn.w + 30 + k * 42, btn.y + btn.h / 2, 2];
+      const p = sstep(0.1, 1.35, t);
+      P = [mix(start[0], hang[k][0], p), mix(start[1], hang[k][1], p) + 300 * sstep(1.2, 2.4, t), mix(start[2], hang[k][2], p)];
+      size = mix(32, [170, 140, 150, 200][k], p); face = p * 0.8;
+      if (k === 0 && t > 4.6) {                            // drifts past the left edge, close and soft
+        const u = sstep(4.6, 6.2, t);
+        P = unproject(cam, mix(330, -320, u), mix(1460, 420, u), 430); size = 66; face = 1;
+      }
+    } else { P = null; size = 0; alpha = 0; }
+    if (t > 9.5) {                                         // fly in to the end-card spots (camera-anchored)
+      const e = endScreen[k], u = sstep(9.55, 10.05, t);
+      const drift = sstep(10.6, 14.5, t);
+      const zs = e[2] ? 380 : cam.d - 40;
+      const X = e[0] + drift * (k % 2 ? 6 : -6), Y = e[1] + drift * (k < 2 ? -4 : 5);
+      const from = [X + (X < 720 ? -900 : 900), Y - 500];
+      P = unproject(cam, mix(from[0], X, u), mix(from[1], Y, u), zs);
+      size = e[3] * zs / CFG.F; face = 1; alpha = 1;
+    }
+    if (P) out.push({ P, size, face, alpha });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- GL
+const gl = document.getElementById('c').getContext('webgl2', { antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
+gl.getExtension('EXT_color_buffer_float');
+const ANISO = gl.getExtension('EXT_texture_filter_anisotropic');
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function prog(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let k = 0; k < n; k++) { const nm = gl.getActiveUniform(p, k).name; u[nm.replace('[0]', '')] = gl.getUniformLocation(p, nm); }
+  return { p, u }; }
+
+const SCENE_VS = `#version 300 es
+in vec3 aPos; in vec2 aUv; uniform vec3 uC, uU, uF; uniform float uFocal; uniform vec2 uHalf;
+out vec2 vUv; out float vZ; out vec3 vW;
+void main(){ vec3 v = aPos - uC; float xs = v.x, ys = dot(v,uU), zs = dot(v,uF);
+  vUv = aUv; vZ = zs; vW = aPos; gl_Position = vec4(xs*uFocal/uHalf.x, ys*uFocal/uHalf.y, 0.0, zs); }`;
+const SCENE_FS = `#version 300 es
+precision highp float;
+in vec2 vUv; in float vZ; in vec3 vW;
+uniform int uMode; uniform sampler2D uTex; uniform float uAlpha, uLod, uFade, uFadeY;
+uniform vec3 uShadow, uHaze, uMid, uCorner; uniform vec4 uRect; uniform float uRadius, uBlur, uRectAlpha; uniform vec2 uRectOff;
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+float rrect(vec2 p, vec4 r, float rad){ vec2 c = (r.xy+r.zw)*.5, h = (r.zw-r.xy)*.5 - rad; vec2 q = abs(p-c) - h;
+  return length(max(q,0.)) + min(max(q.x,q.y),0.) - rad; }
+void main(){
+  vec4 col; bool writeDepth = true;
+  if (uMode == 0) {                       // studio floor: screen-space radial gradient
+    vec2 s = gl_FragCoord.xy / vec2(1440.,1152.) - .5; float k = clamp(length(s*vec2(1.25,1.))*1.45, 0., 1.);
+    col = vec4(mix(uMid, uCorner, k*k), 1.);
+  } else if (uMode == 1) {                // the page: rounded corners, mask morph, fade to haze
+    float dist = rrect(vW.xy, uRect, uRadius); float aa = max(fwidth(dist), .5);
+    float m = 1. - smoothstep(-aa, aa, dist);
+    vec4 tc = texture(uTex, vUv);
+    vec3 c = tc.rgb; if (vW.y > uFadeY) c = mix(c, uHaze, uFade);
+    col = vec4(c, 1.) * m * uAlpha;
+  } else if (uMode == 2) {                // a lifted piece (premultiplied)
+    vec4 tc = texture(uTex, vUv);
+    tc.rgb = mix(tc.rgb, uHaze*tc.a, uFade);
+    col = tc * uAlpha;
+  } else if (uMode == 3) {                // a piece's shadow: same picture, flat, blurred via mip level
+    float a = textureLod(uTex, vUv, uLod).a * .26 * uAlpha;
+    col = vec4(uShadow*a, a); writeDepth = false;
+  } else {                                // soft rounded-rect shadow (page / card)
+    float dist = rrect(vW.xy - uRectOff, uRect, uRadius);
+    float a = (1. - smoothstep(-uBlur*.6, uBlur, dist)) * uRectAlpha;
+    col = vec4(uShadow*a, a); writeDepth = false;
+  }
+  o0 = col; o1 = writeDepth ? vec4(vZ*col.a, 0., 0., col.a) : vec4(0.);
+}`;
+const FS_VS = `#version 300 es
+in vec2 aPos; out vec2 vUv; void main(){ vUv = aPos*.5+.5; gl_Position = vec4(aPos,0.,1.); }`;
+const DOF_FS = `#version 300 es
+precision highp float; in vec2 vUv; uniform sampler2D uCol, uDep; uniform float uFocus, uWeight; out vec4 o;
+float coc(float z){ return z < uFocus ? min(120., 75.*(uFocus-z)/z) : min(120., 6.*(z-uFocus)/z); }
+void main(){
+  float zc = texture(uDep, vUv).r; float rc = coc(zc);
+  float zn = textureLod(uDep, vUv, 5.).r;              // nearby foreground spreads over sharp pixels
+  float R = max(rc, zn < uFocus ? coc(zn)*.85 : 0.);
+  if (R < .6) { o = vec4(texture(uCol, vUv).rgb, 1.) * uWeight; return; }
+  vec2 px = 1./vec2(1440.,1152.); float lod = clamp(log2(R*.42), 0., 7.);
+  vec3 acc = vec3(0.); float wsum = 0.;
+  for (int k = 0; k < 40; k++) {
+    float r = sqrt((float(k)+.5)/40.) * R, a = float(k)*2.39996323;
+    vec2 uv = vUv + vec2(cos(a), sin(a))*r*px;
+    float zt = textureLod(uDep, uv, 0.).r; float rt = coc(zt);
+    float w = (zt < zc + 1.) ? clamp(rt - r + 1., 0., 1.) : 1.;   // farther, sharper taps don't bleed forward
+    w = max(w, .02);
+    acc += textureLod(uCol, uv, lod).rgb * w; wsum += w;
+  }
+  o = vec4(acc/wsum, 1.) * uWeight;
+}`;
+const FLOOR_FS = `#version 300 es
+precision highp float; in vec2 vUv; uniform vec3 uC, uU, uF, uMid, uCorner; uniform float uFocal;
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+void main(){
+  vec2 s = vUv - .5; float k = clamp(length(s*vec2(1.25,1.))*1.45, 0., 1.);
+  o0 = vec4(mix(uMid, uCorner, k*k), 1.);
+  vec2 n = (vUv*2.-1.)*vec2(720.,576.)/uFocal;          // ray in view space (x, y, 1)
+  vec3 dir = vec3(1.,0.,0.)*n.x + uU*n.y + uF;            // world direction, view-z component = 1
+  float zs = dir.z < -1e-4 ? -uC.z/dir.z : 1e5;           // hits the floor plane z = 0
+  o1 = vec4(min(zs, 1e5), 0., 0., 1.);
+}`;
+const COPY_FS = `#version 300 es
+precision highp float; in vec2 vUv; uniform sampler2D uTex; out vec4 o; void main(){ o = vec4(texture(uTex, vUv).rgb, 1.); }`;
+
+let PS, PD, PC, PF, quadBuf, fsBuf, fbo, colTex, depTex, accFbo, accTex, texPage, texLogo, pieceTex = [];
+function makeTex(w, h, ifmt, fmt, type, mip) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texStorage2D(gl.TEXTURE_2D, mip ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, ifmt, w, h);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+async function imgTex(src) {
+  const im = new Image(); im.src = src; await im.decode();
+  let source = im;
+  if (src.endsWith('.svg')) { const cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.getContext('2d').drawImage(im, 0, 0, 512, 512); source = cv; }
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  if (ANISO) gl.texParameterf(gl.TEXTURE_2D, ANISO.TEXTURE_MAX_ANISOTROPY_EXT, 16);
+  return { t, w: source.width, h: source.height };
+}
+async function init() {
+  L = await (await fetch('capture/layers.json')).json(); PAGE_H = L.height; A = L.anchors;
+  buildPos(); initCamera();
+  PS = prog(SCENE_VS, SCENE_FS); PD = prog(FS_VS, DOF_FS); PC = prog(FS_VS, COPY_FS); PF = prog(FS_VS, FLOOR_FS);
+  quadBuf = gl.createBuffer(); fsBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, fsBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  colTex = makeTex(1440, 1152, gl.RGBA8, 0, 0, true); depTex = makeTex(1440, 1152, gl.RGBA16F, 0, 0, true);
+  fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colTex, 0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, depTex, 0);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+  accTex = makeTex(1440, 1152, gl.RGBA16F, 0, 0, false); accFbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, accFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, accTex, 0);
+  texPage = await imgTex('capture/page.png'); texLogo = await imgTex('../landing/img/logo.svg');
+  for (const l of L.layers) pieceTex[l.i] = await imgTex('capture/' + l.file);
+  await document.fonts.ready;
+  for (const [id, text] of [['l1', CFG.line1], ['l2', CFG.line2]])
+    document.getElementById(id).innerHTML = text.split(' ').map(w => `<span class="w">${w}</span>`).join(' ');
+  window.READY = true;
+}
+// quad: 4 corners (world) with uvs, drawn as a strip
+function drawQuad(P0, P1, P2, P3, uv = [0, 0, 1, 0, 0, 1, 1, 1]) {
+  const d = new Float32Array([...P0, uv[0], uv[1], ...P1, uv[2], uv[3], ...P2, uv[4], uv[5], ...P3, uv[6], uv[7]]);
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STREAM_DRAW);
+  const ap = gl.getAttribLocation(PS.p, 'aPos'), au = gl.getAttribLocation(PS.p, 'aUv');
+  gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 3, gl.FLOAT, false, 20, 0);
+  gl.enableVertexAttribArray(au); gl.vertexAttribPointer(au, 2, gl.FLOAT, false, 20, 12);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+// a rectangle lying on the plane z (x0,y0)-(x1,y1)
+const flat = (x0, y0, x1, y1, z) => [[x0, y0, z], [x1, y0, z], [x0, y1, z], [x1, y1, z]];
+// a rectangle standing up by angle a about its horizontal middle, top edge rising toward the lens
+function stand(x0, y0, x1, y1, z, a) {
+  const yc = (y0 + y1) / 2, hh = (y1 - y0) / 2, cy = Math.cos(a) * hh, cz = Math.sin(a) * hh;
+  return [[x0, yc - cy, z + cz], [x1, yc - cy, z + cz], [x0, yc + cy, z - cz], [x1, yc + cy, z - cz]];
+}
+// facing the camera (for tiles in the air): blend between flat and camera-facing
+function tileQuad(cam, P, s, face) {
+  const h = s / 2; const upPage = [0, -1, 0], upCam = cam.u;
+  let up = [0, mix(upPage[1], upCam[1], face), mix(upPage[2], upCam[2], face)];
+  const n = Math.hypot(up[1], up[2]); up = [0, up[1] / n, up[2] / n];
+  const c = (sx, sy) => [P[0] + sx * h, P[1] + up[1] * sy * h, P[2] + up[2] * sy * h];
+  return [c(-1, 1), c(1, 1), c(-1, -1), c(1, -1)];
+}
+
+function renderScene(t) {
+  const cam = camera(t);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, 1440, 1152);
+  gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
+  gl.disable(gl.BLEND); gl.useProgram(PF.p);
+  gl.uniform3fv(PF.u.uC, cam.C); gl.uniform3fv(PF.u.uU, cam.u); gl.uniform3fv(PF.u.uF, cam.f); gl.uniform1f(PF.u.uFocal, CFG.F);
+  gl.uniform3fv(PF.u.uMid, CFG.floorMid.map(v => v / 255)); gl.uniform3fv(PF.u.uCorner, CFG.floorCorner.map(v => v / 255));
+  fsDraw(PF.p);
+  gl.useProgram(PS.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const U = PS.u;
+  gl.uniform3fv(U.uC, cam.C); gl.uniform3fv(U.uU, cam.u); gl.uniform3fv(U.uF, cam.f);
+  gl.uniform1f(U.uFocal, CFG.F); gl.uniform2f(U.uHalf, 720, 576);
+  gl.uniform3fv(U.uShadow, CFG.shadow); gl.uniform3fv(U.uHaze, HAZE);
+  gl.uniform3fv(U.uMid, CFG.floorMid.map(v => v / 255)); gl.uniform3fv(U.uCorner, CFG.floorCorner.map(v => v / 255));
+  gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uFade, 0); gl.uniform1f(U.uFadeY, 1e9);
+  // dive mask: page -> hero card
+  const heroB = A.hero.bottom;
+  const dv = sstep(9.47, 9.97, t), fade = sstep(9.5, 9.82, t), cut = sstep(9.82, 9.9, t);
+  const rect = [0, 0, 1440, mix(PAGE_H, heroB, cut)], rad = mix(24, 38 * 1440 / 1018, dv);
+  // page shadow (soft and wide), then the page
+  gl.uniform1i(U.uMode, 4); gl.uniform4fv(U.uRect, rect); gl.uniform1f(U.uRadius, rad);
+  gl.uniform1f(U.uBlur, mix(90, 70, dv)); gl.uniform1f(U.uRectAlpha, 0.10); gl.uniform2f(U.uRectOff, 0, 22);
+  drawQuad(...flat(-400, -400, 1840, PAGE_H + 400, 0));
+  gl.uniform1i(U.uMode, 1); gl.uniform1f(U.uFade, fade); gl.uniform1f(U.uFadeY, heroB);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texPage.t); gl.uniform1i(U.uTex, 0);
+  drawQuad(...flat(0, 0, 1440, PAGE_H, 0));
+  // pieces, lowest first
+  const items = L.layers.map(l => ({ l, s: pieceState(l, cam, t) })).sort((a, b) => a.s.z - b.s.z);
+  for (const { l, s } of items) {
+    const below = l.y > heroB - 10;
+    const alpha = below ? 1 - cut : 1, pfade = below ? fade : 0;
+    if (alpha <= 0) continue;
+    const x0 = l.x - l.pad + s.dx, y0 = l.y - l.pad, x1 = l.x + l.w + l.pad + s.dx, y1 = l.y + l.h + l.pad;
+    gl.bindTexture(gl.TEXTURE_2D, pieceTex[l.i].t);
+    // shadow on the page: offset (0.10z, 4+0.36z), blur 7+0.5z, 26%
+    const ox = 0.10 * s.z, oy = 4 + 0.36 * s.z, blur = 7 + 0.5 * s.z;
+    const sh = Math.cos(s.a);
+    const ym = (y0 + y1) / 2, hh = (y1 - y0) / 2 * sh;
+    gl.uniform1i(U.uMode, 3); gl.uniform1f(U.uLod, Math.log2(Math.max(1, blur * 2 * 0.8))); gl.uniform1f(U.uAlpha, alpha * (1 - pfade));
+    drawQuad(...flat(x0 + ox, ym - hh + oy, x1 + ox, ym + hh + oy, 0.5));
+    gl.uniform1i(U.uMode, 2); gl.uniform1f(U.uAlpha, alpha); gl.uniform1f(U.uFade, pfade);
+    drawQuad(...stand(x0, y0, x1, y1, s.z, s.a));
+  }
+  gl.uniform1f(U.uFade, 0);
+  // end card shadow (after the cut the hero is a card)
+  // logo tiles, farthest first so near ones cover them
+  const ts = tiles(cam, t).map(o => ({ o, z: project(cam, o.P)[2] })).sort((a, b) => b.z - a.z);
+  gl.bindTexture(gl.TEXTURE_2D, texLogo.t);
+  for (const { o } of ts) {
+    if (o.P[2] < 300 && t < 2.5) {               // shadow on the page while low
+      gl.uniform1i(U.uMode, 3); gl.uniform1f(U.uAlpha, o.alpha); gl.uniform1f(U.uLod, Math.log2(Math.max(1, (7 + .5 * o.P[2]) * .8 * 512 / o.size)));
+      const h = o.size / 2, ox = .1 * o.P[2], oy = 4 + .36 * o.P[2];
+      drawQuad(...flat(o.P[0] - h + ox, o.P[1] - h + oy, o.P[0] + h + ox, o.P[1] + h + oy, .5));
+    }
+    gl.uniform1i(U.uMode, 2); gl.uniform1f(U.uAlpha, o.alpha); drawQuad(...tileQuad(cam, o.P, o.size, o.face));
+  }
+  gl.bindTexture(gl.TEXTURE_2D, colTex); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.bindTexture(gl.TEXTURE_2D, depTex); gl.generateMipmap(gl.TEXTURE_2D);
+  return cam;
+}
+function dof(cam, weight) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, accFbo); gl.viewport(0, 0, 1440, 1152);
+  gl.useProgram(PD.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, colTex); gl.uniform1i(PD.u.uCol, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, depTex); gl.uniform1i(PD.u.uDep, 1);
+  gl.uniform1f(PD.u.uFocus, cam.focus); gl.uniform1f(PD.u.uWeight, weight);
+  fsDraw(PD.p); gl.activeTexture(gl.TEXTURE0);
+}
+function fsDraw(p) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, fsBuf); const ap = gl.getAttribLocation(p, 'aPos');
+  gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+// ---------------------------------------------------------------- overlay (title card)
+function overlay(t) {
+  const b = document.getElementById('badge'); b.style.opacity = sstep(10.02, 10.3, t);
+  b.style.transform = `translateX(-50%) translateY(${(1 - sstep(10.02, 10.3, t)) * 8}px)`;
+  const words = (id, t0, step) => [...document.getElementById(id).children].forEach((w, k) => {
+    const p = clamp((t - t0 - k * step) / 0.34), e = 1 - (1 - p) ** 3;
+    w.style.opacity = e; w.style.transform = `translateY(${(1 - e) * 16}px)`; w.style.filter = `blur(${(1 - e) * 12}px)`;
+  });
+  words('l1', 10.12, 0.06); words('l2', 10.36, 0.05);
+}
+// ---------------------------------------------------------------- seek
+window.seek = (t, sub = 1) => {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, accFbo); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
+  for (let k = 0; k < sub; k++) {
+    const tt = sub > 1 ? t + (k / (sub - 1) - 0.5) * 0.7 / 60 : t;
+    const cam = renderScene(Math.max(0, tt)); dof(cam, 1 / sub);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, 1440, 1152); gl.disable(gl.BLEND);
+  gl.useProgram(PC.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, accTex); gl.uniform1i(PC.u.uTex, 0);
+  fsDraw(PC.p); overlay(t);
+  const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // wait for the GPU
+  return camera(t);
+};
+window.camInfo = t => { const c = camera(t); return { ty: c.ty, d: c.d, th: c.th / DEG }; };
+init().catch(e => { window.ERR = String(e.stack || e); });
+</script></body></html>

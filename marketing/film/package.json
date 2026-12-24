@@ -1,0 +1,8 @@
+{
+  "name": "hinterlay-film",
+  "private": true,
+  "description": "3D landing-page fly-over film (capture + WebGL2 render via Playwright)",
+  "dependencies": {
+    "playwright-core": "1.58"
+  }
+}
