@@ -1,4 +1,4 @@
-# Local prices by purchasing power (proposal, 2026-12-24)
+# Local prices by purchasing power (proposed and applied 2026-12-24)
 
 ## What is already true
 
@@ -43,9 +43,29 @@ also brought down in the US, because no one has bought it at $100.
 Every other country: use Play's own conversion of the new US prices ("Update local prices" fills them
 in), then lower the lower-income ones the same way if they start to show buyers in the revenue log.
 
-## How it gets applied (owner, in Play Console; Claude only reads Play settings)
+## Applied 2026-12-24 (entered by Claude in Play Console, owner's go-ahead)
 
-Monetize with Play > One-time products > product > purchase option `buy` > Set prices > edit the country
-rows (or change the US price and let Play convert the rest, then override the countries above). No app
-update is needed: the app shows the new prices as soon as Play serves them. Watch the daily revenue
-log for buyers per country afterwards.
+Monetize with Play > One-time products > product > purchase option `buy` > edit the country rows >
+Save changes. Each of the four saves showed "Your changes have been saved", and every row was read
+back from the page before saving.
+
+| Product | Countries changed | Matches table |
+|---|---|---|
+| `tip_small` (Coffee) | India, Indonesia, Thailand, Philippines, Vietnam, Brazil, Mexico, Pakistan, Bangladesh, Myanmar, South Africa (11) | yes |
+| `tip_medium` (Lunch) | the same 11 + Australia A$7.99 + UK £3.99 (13) | yes |
+| `tip_large` (Big thank you) | the same 11 + Australia A$29.99 + UK £15.99 (13) | yes |
+| `lifetime_ad_free` | the same 11 + US $49.99 + Australia A$79.99 + UK £39.99 (14) | yes |
+
+Left as they were (deliberately):
+- **Euro area**: not changed for any product (about 20 separate rows each). Lunch is €5.49, Big thank
+  you €21.99 (Play's tax-inclusive conversion, close to the table). **Lifetime is still €109.99**, so it
+  is now about twice the US price: change it if euro buyers show up, or ask Claude to do the ~20 rows.
+- **Every other country** (Canada, Japan, Colombia, ...): unchanged, so lifetime there is still about
+  $100 equivalent. A bulk "Set prices > Bulk edit pricing" to USD 50 would fix that in one go, but it
+  re-prices every country, which is more than was approved; it was tried, not saved, and discarded.
+- The tip descriptions that say "It unlocks nothing" are not fixed yet.
+
+The app needs no update: it shows Play's local price (`formattedPrice`). The "$100" fallback text in
+`MarkToggle.kt` and `SupportScreen.kt` (shown only before Play answers) is now "$49.99" in the code and
+ships with the next release. Play can take a few hours to serve new prices. Watch the daily revenue log
+for buyers per country.

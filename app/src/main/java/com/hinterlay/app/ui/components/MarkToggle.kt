@@ -72,7 +72,7 @@ fun RemoveMarkDialog(onDismiss: () -> Unit, onRewarded: (() -> Unit)? = null) {
                 TonalButton("Coffee · ${price(BillingManager.TIP_SMALL, "$1")}", { buy(BillingManager.TIP_SMALL) }, Modifier.fillMaxWidth())
                 TonalButton("Lunch · ${price(BillingManager.TIP_MEDIUM, "$5")}", { buy(BillingManager.TIP_MEDIUM) }, Modifier.fillMaxWidth())
                 TonalButton("Big thank you · ${price(BillingManager.TIP_LARGE, "$20")}", { buy(BillingManager.TIP_LARGE) }, Modifier.fillMaxWidth())
-                PrimaryButton("No mark, no ads, for life · ${price(BillingManager.LIFETIME, "$100")}", { buy(BillingManager.LIFETIME) }, Modifier.fillMaxWidth())
+                PrimaryButton("No mark, no ads, for life · ${price(BillingManager.LIFETIME, "$49.99")}", { buy(BillingManager.LIFETIME) }, Modifier.fillMaxWidth())
                 if (onRewarded != null) RewardedMarkButton(onRewarded)
             }
         },

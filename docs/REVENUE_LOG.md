@@ -14,6 +14,17 @@ How to read the AdMob columns:
 
 ---
 
+## Change 2026-12-24: local purchasing-power prices live in Play Console
+
+The one exception to read-only, on the owner's go-ahead. All four products were re-priced in 11
+lower-income countries (India ₹29 / ₹119 / ₹449 / ₹999, Indonesia, Thailand, Philippines, Vietnam,
+Brazil, Mexico, Pakistan, Bangladesh, Myanmar, South Africa); Lunch, Big thank you and Lifetime
+were also re-priced in Australia and the UK; Lifetime in the US went from $99.99 to $49.99. Details
+and what was left unchanged (euro area, other countries): `docs/PRICING_PPP.md`. From here on, the daily
+check should note any Play purchases per country and product.
+
+---
+
 ## 2026-12-24
 
 Checked about 10:40 IST. Version live: 2.2 (versionCode 15), 100% rollout.
