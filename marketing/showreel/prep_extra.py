@@ -12,6 +12,10 @@ film lays their words on the ground instead.
 Writes assets/extra/<name>.jpg and <name>_fg.png, both 4:5 like the editor's photo window: a crop of the photo, or for
 the 2027 phones (a wide picture on flat blue) the flat blue carried on upwards. The _fg.png is the photo's own pixels
 under the app's alpha, put back where the trimmed cut-out came from (masked template match, exact on every pixel).
+
+The 2027 phones picture arrives finished: a printed "2027" already sits behind the phones. The film makes that word with
+the app instead (it rises behind the phones), so the printed one is painted out of the background first; otherwise both
+show, one over the other. The background there is smooth, so a fitted colour surface fills it.
 """
 import os
 import sys
@@ -29,6 +33,45 @@ PHOTOS = {
     'xriver': (110, False),      # 494 x 740, no subject found
     'xpath': (116, False),       # 493 x 740, no subject found
 }
+
+# photos whose own printed words sit behind the subject: painted out, so the film's word is the only one
+CLEAN = {'x2027'}
+
+
+def paint_out_words(bg, alpha):
+    """Paints a photo's printed words out of a smooth background. bg: H x W x 3 uint8, alpha: the app's cut-out (0-1).
+    Each pixel's place on the colour line from background to words (t) finds the words with their soft edges; those
+    pixels, and a 3 px ring for JPEG ringing, get a quadratic colour surface fitted to the background around them."""
+    img = bg.astype(np.float32)
+    H, W, _ = img.shape
+    free = alpha < 0.01
+    med = np.median(img[free], axis=0)
+    c0 = np.median(img[free & (np.linalg.norm(img - med, axis=2) < 40)], axis=0)  # the background
+    c1 = np.median(img[free & (np.linalg.norm(img - c0, axis=2) > 80)], axis=0)   # the words
+    d = c1 - c0
+    t = np.clip(((img - c0) @ d) / (d @ d), 0, 1)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(((t > 0.5) & free).astype(np.uint8), connectivity=8)
+    words = np.isin(lab, [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > 2000])  # letters, not specks or rims
+    near = cv2.dilate(words.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
+    fill = cv2.dilate(((t > 0.04) & near).astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
+    ys, xs = np.nonzero(words)
+    x0, x1, y0, y1 = max(0, xs.min() - 48), min(W, xs.max() + 49), max(0, ys.min() - 48), min(H, ys.max() + 49)
+    yy, xx = np.mgrid[0:H, 0:W]
+    keep = cv2.dilate((fill | (alpha > 0.001)).astype(np.uint8), np.ones((7, 7), np.uint8)) == 0
+    train = keep & (yy >= y0) & (yy < y1) & (xx >= x0) & (xx < x1)
+    def basis(x, y):
+        x, y = x / W, y / H
+        return np.stack([np.ones_like(x), x, y, x * x, x * y, y * y], 1)
+    out = img.copy()
+    for ch in range(3):
+        coef, *_ = np.linalg.lstsq(basis(xx[train], yy[train]), img[..., ch][train], rcond=None)
+        out[..., ch][fill] = basis(xx[fill], yy[fill]) @ coef
+    left = np.clip(((out - c0) @ d) / (d @ d), 0, 1)[fill & (alpha < 0.01)]
+    assert left.max() < 0.08, ('words still show', left.max())
+    print(f'  painted out the printed words: background {c0.round()}, words {c1.round()}, '
+          f'box x {xs.min()}-{xs.max()} y {ys.min()}-{ys.max()}, {fill.sum()} px filled')
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
 
 here = os.path.dirname(os.path.abspath(__file__))
 src_dir = sys.argv[1]
@@ -62,6 +105,7 @@ for name, (top, has_cut) in PHOTOS.items():
         assert top + H <= h, (name, 'crop runs off the photo')
         bg = src[top:top + H]
         if fg is not None: fg = fg[top:top + H]
+    if name in CLEAN: bg = paint_out_words(bg, fg[..., 3] / 255.0)
     Image.fromarray(bg).save(os.path.join(out, name + '.jpg'), quality=95)
     if fg is not None: Image.fromarray(fg, 'RGBA').save(os.path.join(out, name + '_fg.png'), optimize=True)
     print(name, f'{w} x {H}', 'with the app cut-out' if fg is not None else 'no cut-out')

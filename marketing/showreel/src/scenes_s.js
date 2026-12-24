@@ -151,7 +151,9 @@ function ssDark(p) {
 const FLOOR_APP = [0.28, 0.1, -0.28, 0.1, 0, 0, 0, 0]; // EditorScreen.kt, Quick angles > Floor
 // cx: the middle of the words; gy: the middle of the letters, or bottom: where the letters end (photo-window dp)
 const SS_M = [
-  { photo: 'x2027', t: 128.1, text: '2027', font: 'Archivo Black', color: '#38B6FF', fit: 0.86, cx: 219, bottom: 428, cat: 0 },
+  // the photo came with this word printed behind the phones; prep_extra.py paints it out and the app's word takes its
+  // place: same colour, same left and right edges and top (Archivo Black is a little wider, so it ends 10 px higher)
+  { photo: 'x2027', t: 128.1, text: '2027', font: 'Archivo Black', color: '#38B6FF', fit: 0.968, cx: 212.3, bottom: 377.1, cat: 0 },
   { photo: 'xburger', t: 129.5, text: 'TASTY', font: 'Shrikhand', color: '#FFF1D8', fit: 0.9, cx: 216, gy: 178, cat: 1 },
   // vertical and bent round the tray (Style > Rotation and Shape > Curved text in the app): the circle is the tray's rim
   // fitted to the app's cut-out (centre, radius in window dp); the letters' feet tuck under it; span: degrees of rim
@@ -161,6 +163,7 @@ const SS_M = [
   { photo: 'xpath', t: 131.5, text: 'WANDER', font: 'Archivo Black', color: '#FFFFFF', fit: 0.74, cx: 196, gy: 468, cat: 2, persp: FLOOR_APP },
 ];
 const SS_MC = [['devices', 'Products'], ['lunch_dining', 'Food'], ['forest', 'Places']]; // the chip under the title, one per kind
+const SS_FADE = 16; // px of soft edge under the rising 2027
 const SS_RISE = 128.42; // the 2027 digits rise from behind the phones, one after another, as the phone arrives
 function ssMontage() {
   const ph = buildPhone(SS.track), m = { ph, slides: [] };
@@ -173,7 +176,10 @@ function ssMontage() {
     img(IMG.bg(o.photo));
     // rising words sit in a box that ends just under where they finish (behind the phones), so they come up out of it
     const box = o.bottom != null ? bx(g, 0, 0, 432, 540, '') : g;
-    if (box !== g) box.style.overflow = 'hidden';
+    if (box !== g) { // left of the first phone nothing hides the line they rise out of, so it is soft (SS_FADE px)
+      const fade = `linear-gradient(to bottom, #000 calc(100% - ${SS_FADE}px), transparent)`;
+      Object.assign(box.style, { overflow: 'hidden', maskImage: fade, webkitMaskImage: fade });
+    }
     let w;
     if (o.curve) { // the words on a path, like the app's drawTextOnPath
       const NS = 'http://www.w3.org/2000/svg', mk = (tag, par) => par.appendChild(document.createElementNS(NS, tag));
@@ -270,7 +276,7 @@ onLoaded(() => {
     const oh = d.offsetHeight, gb = glyphBox(o.text, fs, ff(o.font), oh);
     const x = o.cx - ow / 2, y = o.bottom != null ? o.bottom - gb.bottom : o.gy - (gb.top + gb.bottom) / 2;
     S(d, 'transform', `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${o.persp ? ' ' + quadCss(ow, oh, o.persp).css : ''}`);
-    if (o.bottom != null) { S(s.box, 'height', (o.bottom + 4).toFixed(1) + 'px'); SS.riseH = gb.bottom - gb.top + 12; }
+    if (o.bottom != null) { S(s.box, 'height', (o.bottom + 4 + SS_FADE).toFixed(1) + 'px'); SS.riseH = gb.bottom - gb.top + 8 + SS_FADE; }
   }
   SS.t.forEach(({ L, cs }) => {
     if (PORT) {
