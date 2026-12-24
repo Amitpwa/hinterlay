@@ -63,7 +63,7 @@ Left as they were (deliberately):
 - **Every other country** (Canada, Japan, Colombia, ...): unchanged, so lifetime there is still about
   $100 equivalent. A bulk "Set prices > Bulk edit pricing" to USD 50 would fix that in one go, but it
   re-prices every country, which is more than was approved; it was tried, not saved, and discarded.
-- The tip descriptions that say "It unlocks nothing" are not fixed yet.
+- Fixed 2026-12-24: all three tip descriptions (en-US, the only language) now read "A small/medium/large thank-you tip to support Hinterlay's development. Any tip also lets you turn off the "Made with Hinterlay" mark on your exports on this phone." Saved and read back in Play Console. Lifetime's description ("removes all ads ... on every device signed in to your Google account") was already accurate and left as is.
 
 The app needs no update: it shows Play's local price (`formattedPrice`). The "$100" fallback text in
 `MarkToggle.kt` and `SupportScreen.kt` (shown only before Play answers) is now "$49.99" in the code and
