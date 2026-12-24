@@ -192,9 +192,6 @@ object TemplateArt {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
 
-    /** Credit line for each bundled photo (free stock; the licence asks for attribution). */
-    fun credit(photo: String): String = "Image by Freepik"
-
     /**
      * A bundled photo and its subject cut-out at [w] x [h]. The cut-out comes from assets (made once with ML Kit), or from a
      * saved copy, or is found on the phone now and saved. Null cut-out = no clear subject.
@@ -234,10 +231,10 @@ object TemplateArt {
         val key = "${preset.hashCode()}:$w:$h"
         cache.get(key)?.let { return it }
         val (bg, fg) = if (preset.photo != null) photoScene(context, preset.photo, w, h) else scene(preset.art, w, h)
-        val layer = fit(preset.toLayer(1L, fg != null), w)
+        val layers = preset.toLayers(1L, fg != null).map { fit(it, w) }
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        Compositor.render(canvas, bg, fg, listOf(layer), null, preset.adjust)
+        Compositor.render(canvas, bg, fg, layers, null, preset.adjust)
         bg.recycle(); fg?.recycle()
         val fx = preset.fx
         val finished = if (fx.copy(frame = null) != FxParams() || fx.frame != null) {
@@ -261,7 +258,7 @@ object TemplateArt {
             Canvas(it).drawBitmap(src, 0f, 0f, toned); src.recycle()
         }
         val text = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        Compositor.drawLayer(Canvas(text), fit(preset.toLayer(1L, fg != null), w), w, h)
+        preset.toLayers(1L, fg != null).forEach { Compositor.drawLayer(Canvas(text), fit(it, w), w, h) }
         return Planes(tone(bg), text, fg?.let { tone(it) })
     }
 

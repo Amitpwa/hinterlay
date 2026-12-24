@@ -250,14 +250,15 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 markClean()
                 return@launch
             }
-            val first = if (preset != null) preset.toLayer(nextId++, foreground != null)
-            else TextLayer(id = nextId++, text = DEFAULT_TEXT, behindSubject = foreground != null)
+            val added = if (preset != null) preset.toLayers(nextId, foreground != null).also { nextId += it.size }
+            else listOf(TextLayer(id = nextId++, text = DEFAULT_TEXT, behindSubject = foreground != null))
+            val first = added.first()
             _state.update {
                 it.copy(
                     phase = Phase.Ready,
                     foreground = foreground,
                     subjectFound = foreground != null,
-                    layers = listOf(fitToWidth(first, source.width)),
+                    layers = added.map { fitToWidth(it, source.width) },
                     selectedId = first.id,
                     // A template can bring a look and a few photo tools along with the text.
                     adjust = preset?.adjust ?: it.adjust,

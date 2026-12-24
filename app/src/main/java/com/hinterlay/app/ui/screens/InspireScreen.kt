@@ -169,12 +169,6 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
                         rowItems(item.tags) { tag -> AssistChip(onClick = {}, label = { Text(tag) }) }
                     }
                 }
-                item.preset.photo?.let { name ->
-                    Text(
-                        TemplateArt.credit(name),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 PrimaryButton(
                     "Use this idea on my photo",
                     icon = Icons.Outlined.AddPhotoAlternate,

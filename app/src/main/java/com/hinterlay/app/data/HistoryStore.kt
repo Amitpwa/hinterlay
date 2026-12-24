@@ -217,7 +217,7 @@ object HistoryStore {
             arr.put(
                 JSONObject()
                     .put("text", l.text).put("font", l.font.name).put("weight", l.weight.name)
-                    .put("italic", l.italic).put("textCase", l.textCase.name).put("perspective", l.perspective?.let { p -> JSONArray(p.map { it.toDouble() }) } ?: JSONObject.NULL).put("curve", l.curve?.let { p -> JSONArray(p.map { it.toDouble() }) } ?: JSONObject.NULL).put("blend", l.blend.name).put("sizeRel", l.sizeRel.toDouble()).put("color", l.color)
+                    .put("italic", l.italic).put("textCase", l.textCase.name).put("perspective", l.perspective?.let { p -> JSONArray(p.map { it.toDouble() }) } ?: JSONObject.NULL).put("curve", l.curve?.let { p -> JSONArray(p.map { it.toDouble() }) } ?: JSONObject.NULL).put("blend", l.blend.name).put("sizeRel", l.sizeRel.toDouble()).put("color", l.color).put("gradient", l.gradient ?: JSONObject.NULL)
                     .put("opacity", l.opacity.toDouble()).put("x", l.x.toDouble()).put("y", l.y.toDouble())
                     .put("rotation", l.rotation.toDouble()).put("letterSpacing", l.letterSpacing.toDouble())
                     .put("align", l.align.name).put("strokeWidth", l.strokeWidth.toDouble())
@@ -241,6 +241,7 @@ object HistoryStore {
         textCase = o.enum("textCase", com.hinterlay.app.editor.TextCase.AS_TYPED),
         sizeRel = o.optDouble("sizeRel", 0.24).toFloat(),
         color = o.optInt("color", 0xFFFFFFFF.toInt()),
+        gradient = if (o.isNull("gradient")) null else o.optInt("gradient"),
         opacity = o.optDouble("opacity", 1.0).toFloat(),
         x = o.optDouble("x", 0.5).toFloat(),
         y = o.optDouble("y", 0.33).toFloat(),
