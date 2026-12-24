@@ -1262,6 +1262,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Update the depth-clock styling (no-op when not in clock mode). */
+    /** Moves the depth clock by ([dx], [dy]) image pixels and scales it by [zoom] (a finger drag / pinch on the clock). */
+    fun moveClock(dx: Float, dy: Float, zoom: Float) {
+        val (w, h) = photoSize() ?: return
+        setClock { c -> c.moved(w, h, dx, dy, zoom) }
+    }
+
     fun setClock(transform: (com.hinterlay.app.wallpaper.DepthClockConfig) -> com.hinterlay.app.wallpaper.DepthClockConfig) {
         _state.update { s -> s.clock?.let { s.copy(clock = transform(it)) } ?: s }
     }

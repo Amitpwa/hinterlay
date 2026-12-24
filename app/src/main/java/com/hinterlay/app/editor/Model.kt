@@ -1,45 +1,80 @@
 package com.hinterlay.app.editor
 
+/** Groups for the font picker. */
+enum class FontCategory(val label: String) { BOLD("Bold"), MODERN("Modern"), SERIF("Serif"), SCRIPT("Script"), FUN("Fun"), RETRO("Retro") }
+
 /**
  * System font families (no download) plus Google Fonts bundled in assets/fonts.
  * Bundled fonts have a single weight, so the weight/italic chips don't change them.
  */
-enum class FontChoice(val label: String, val family: String, val asset: String? = null, val hidden: Boolean = false) {
+enum class FontChoice(
+    val label: String, val family: String, val asset: String? = null, val hidden: Boolean = false,
+    val category: FontCategory = FontCategory.MODERN,
+    /** Shown under "Trending" in the picker. */
+    val trending: Boolean = false,
+) {
     // Only families that look clearly different on every device. "cursive", "casual" and
     // "smallcaps" often fall back to the default font, so they read as broken buttons.
-    SANS("Sans", "sans-serif"),
+    SANS("Sans", "sans-serif", category = FontCategory.MODERN),
     // Hidden from the picker (they looked too much like Sans) but kept so older saved creations still open.
-    SERIF("Serif", "serif", hidden = true),
-    CONDENSED("Condensed", "sans-serif-condensed", hidden = true),
-    MONO("Mono", "monospace"),
-    BEBAS("Bebas Neue", "", "bebas_neue.ttf"),
-    ANTON("Anton", "", "anton.ttf"),
-    BANGERS("Bangers", "", "bangers.ttf"),
-    LILITA("Lilita One", "", "lilita_one.ttf"),
-    LUCKIEST("Luckiest Guy", "", "luckiest_guy.ttf"),
-    CHEWY("Chewy", "", "chewy.ttf"),
-    BUNGEE("Bungee", "", "bungee.ttf"),
-    BOWLBY("Bowlby One", "", "bowlby_one.ttf"),
-    RIGHTEOUS("Righteous", "", "righteous.ttf"),
-    ABRIL("Abril Fatface", "", "abril_fatface.ttf"),
-    SHRIKHAND("Shrikhand", "", "shrikhand.ttf"),
-    LOBSTER("Lobster", "", "lobster.ttf"),
-    PACIFICO("Pacifico", "", "pacifico.ttf"),
-    MARKER("Permanent Marker", "", "permanent_marker.ttf"),
-    PIXEL("Press Start 2P", "", "press_start_2p.ttf"),
-    ARCHIVO("Archivo Black", "", "archivo_black.ttf"),
-    ALFA("Alfa Slab One", "", "alfa_slab_one.ttf"),
-    SIGMAR("Sigmar One", "", "sigmar_one.ttf"),
-    PASSION("Passion One", "", "passion_one.ttf"),
-    YESEVA("Yeseva One", "", "yeseva_one.ttf"),
-    KAUSHAN("Kaushan Script", "", "kaushan_script.ttf"),
-    CAVEAT("Caveat", "", "caveat.ttf"),
-    RYE("Rye", "", "rye.ttf"),
-    BLACKOPS("Black Ops One", "", "black_ops_one.ttf"),
-    FASCINATE("Fascinate", "", "fascinate.ttf"),
-    MONOTON("Monoton", "", "monoton.ttf"),
-    BUNGEE_SHADE("Bungee Shade", "", "bungee_shade.ttf"),
-    RUBIK_MONO("Rubik Mono One", "", "rubik_mono_one.ttf");
+    SERIF("Serif", "serif", hidden = true, category = FontCategory.SERIF),
+    CONDENSED("Condensed", "sans-serif-condensed", hidden = true, category = FontCategory.MODERN),
+    MONO("Mono", "monospace", category = FontCategory.RETRO),
+    BEBAS("Bebas Neue", "", "bebas_neue.ttf", category = FontCategory.BOLD),
+    ANTON("Anton", "", "anton.ttf", category = FontCategory.BOLD),
+    BANGERS("Bangers", "", "bangers.ttf", category = FontCategory.FUN),
+    LILITA("Lilita One", "", "lilita_one.ttf", category = FontCategory.FUN),
+    LUCKIEST("Luckiest Guy", "", "luckiest_guy.ttf", category = FontCategory.FUN),
+    CHEWY("Chewy", "", "chewy.ttf", category = FontCategory.FUN),
+    BUNGEE("Bungee", "", "bungee.ttf", category = FontCategory.BOLD),
+    BOWLBY("Bowlby One", "", "bowlby_one.ttf", category = FontCategory.BOLD),
+    RIGHTEOUS("Righteous", "", "righteous.ttf", category = FontCategory.RETRO),
+    ABRIL("Abril Fatface", "", "abril_fatface.ttf", category = FontCategory.SERIF),
+    SHRIKHAND("Shrikhand", "", "shrikhand.ttf", category = FontCategory.SCRIPT),
+    LOBSTER("Lobster", "", "lobster.ttf", category = FontCategory.SCRIPT),
+    PACIFICO("Pacifico", "", "pacifico.ttf", category = FontCategory.SCRIPT),
+    MARKER("Permanent Marker", "", "permanent_marker.ttf", category = FontCategory.SCRIPT),
+    PIXEL("Press Start 2P", "", "press_start_2p.ttf", category = FontCategory.RETRO),
+    ARCHIVO("Archivo Black", "", "archivo_black.ttf", category = FontCategory.BOLD),
+    ALFA("Alfa Slab One", "", "alfa_slab_one.ttf", category = FontCategory.SERIF),
+    SIGMAR("Sigmar One", "", "sigmar_one.ttf", category = FontCategory.FUN),
+    PASSION("Passion One", "", "passion_one.ttf", category = FontCategory.BOLD),
+    YESEVA("Yeseva One", "", "yeseva_one.ttf", category = FontCategory.SERIF),
+    KAUSHAN("Kaushan Script", "", "kaushan_script.ttf", category = FontCategory.SCRIPT),
+    CAVEAT("Caveat", "", "caveat.ttf", category = FontCategory.SCRIPT),
+    RYE("Rye", "", "rye.ttf", category = FontCategory.RETRO),
+    BLACKOPS("Black Ops One", "", "black_ops_one.ttf", category = FontCategory.RETRO),
+    FASCINATE("Fascinate", "", "fascinate.ttf", category = FontCategory.RETRO),
+    MONOTON("Monoton", "", "monoton.ttf", category = FontCategory.RETRO),
+    BUNGEE_SHADE("Bungee Shade", "", "bungee_shade.ttf", category = FontCategory.RETRO),
+    RUBIK_MONO("Rubik Mono One", "", "rubik_mono_one.ttf", category = FontCategory.MODERN),
+    // Trending Google Fonts (2026-12-24): fixed at one strong weight and trimmed to Latin, about 1.5 MB together.
+    POPPINS("Poppins", "", "poppins_extrabold.ttf", category = FontCategory.MODERN, trending = true),
+    MONTSERRAT("Montserrat", "", "montserrat_black.ttf", category = FontCategory.BOLD, trending = true),
+    PLAYFAIR("Playfair Display", "", "playfair_display_bold.ttf", category = FontCategory.SERIF, trending = true),
+    OSWALD("Oswald", "", "oswald_bold.ttf", category = FontCategory.BOLD, trending = true),
+    OUTFIT("Outfit", "", "outfit_extrabold.ttf", category = FontCategory.MODERN, trending = true),
+    SPACE_GROTESK("Space Grotesk", "", "space_grotesk_bold.ttf", category = FontCategory.MODERN, trending = true),
+    SYNE("Syne", "", "syne_extrabold.ttf", category = FontCategory.MODERN, trending = true),
+    UNBOUNDED("Unbounded", "", "unbounded_black.ttf", category = FontCategory.BOLD, trending = true),
+    DANCING("Dancing Script", "", "dancing_script_bold.ttf", category = FontCategory.SCRIPT, trending = true),
+    FREDOKA("Fredoka", "", "fredoka_bold.ttf", category = FontCategory.FUN, trending = true),
+    BRICOLAGE("Bricolage Grotesque", "", "bricolage_grotesque_extrabold.ttf", category = FontCategory.MODERN, trending = true),
+    ORBITRON("Orbitron", "", "orbitron_black.ttf", category = FontCategory.RETRO, trending = true),
+    GREAT_VIBES("Great Vibes", "", "great_vibes.ttf", category = FontCategory.SCRIPT, trending = true),
+    SACRAMENTO("Sacramento", "", "sacramento.ttf", category = FontCategory.SCRIPT, trending = true),
+    YELLOWTAIL("Yellowtail", "", "yellowtail.ttf", category = FontCategory.SCRIPT, trending = true),
+    DM_SERIF("DM Serif Display", "", "dm_serif_display.ttf", category = FontCategory.SERIF, trending = true),
+    INSTRUMENT_SERIF("Instrument Serif", "", "instrument_serif.ttf", category = FontCategory.SERIF, trending = true),
+    GLOOCK("Gloock", "", "gloock.ttf", category = FontCategory.SERIF, trending = true),
+    TITAN("Titan One", "", "titan_one.ttf", category = FontCategory.FUN, trending = true),
+    RUSSO("Russo One", "", "russo_one.ttf", category = FontCategory.BOLD, trending = true),
+    AUDIOWIDE("Audiowide", "", "audiowide.ttf", category = FontCategory.RETRO, trending = true),
+    CINZEL("Cinzel", "", "cinzel_bold.ttf", category = FontCategory.SERIF, trending = true),
+    SATISFY("Satisfy", "", "satisfy.ttf", category = FontCategory.SCRIPT, trending = true),
+    SHADOWS("Shadows Into Light", "", "shadows_into_light.ttf", category = FontCategory.SCRIPT, trending = true),
+    RUBIK_GLITCH("Rubik Glitch", "", "rubik_glitch.ttf", category = FontCategory.RETRO, trending = true),
+    TEKO("Teko", "", "teko_semibold.ttf", category = FontCategory.BOLD, trending = true);
 
     companion object {
         /** The fonts offered in the picker, without the hidden look-alikes. */

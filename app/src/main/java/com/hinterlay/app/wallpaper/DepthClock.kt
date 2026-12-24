@@ -97,6 +97,16 @@ data class DepthClockConfig(
     fun box(imgW: Int, imgH: Int): android.graphics.RectF =
         if (aspect > 0f) frame.window(imgW, imgH, aspect) else android.graphics.RectF(0f, 0f, imgW.toFloat(), imgH.toFloat())
 
+    /** This clock moved by ([dx], [dy]) image pixels and its size scaled by [zoom], kept inside its box. */
+    fun moved(imgW: Int, imgH: Int, dx: Float, dy: Float, zoom: Float): DepthClockConfig {
+        val b = box(imgW, imgH)
+        return copy(
+            x = (x + dx / b.width()).coerceIn(0.05f, 0.95f),
+            y = (y + dy / b.height()).coerceIn(0.05f, 0.95f),
+            sizeRel = (sizeRel * zoom).coerceIn(0.15f, 0.7f),
+        )
+    }
+
     val fontChoice: FontChoice
         get() = runCatching { FontChoice.valueOf(fontName) }.getOrDefault(FontChoice.ANTON)
 
@@ -286,6 +296,31 @@ object ClockRenderer {
      * @param fillSource the back-plane photo, used only by [ClockEffect.PHOTO] to fill the digits
      *   with the image behind them. Everything else ignores it.
      */
+    /**
+     * Where the clock block (time and date) sits, in image pixels, with the same shrink-to-fit as [draw]. Used to grab
+     * the clock with a finger.
+     */
+    fun bounds(imgW: Int, imgH: Int, config: DepthClockConfig, cal: Calendar): android.graphics.RectF {
+        val parts = DepthClockFormat.timeParts(config, cal)
+        val box = config.box(imgW, imgH)
+        val bw = box.width()
+        val bh = box.height()
+        val big = Paint().apply { typeface = Compositor.typeface(config.fontChoice, 900, false); textSize = (config.sizeRel * bw).coerceAtLeast(8f) }
+        val small = Paint().apply { typeface = Compositor.typeface(config.fontChoice, 700, false); textSize = (config.dateSizeRel * bw).coerceAtLeast(6f); letterSpacing = 0.08f }
+        val lines = ArrayList<Pair<String, Paint>>()
+        if (config.vertical) { lines.add(parts.hour to big); lines.add(parts.minute to big) }
+        else lines.add("${parts.hour}${if (config.separator) parts.separator else " "}${parts.minute}" to big)
+        val date = DepthClockFormat.dateText(config, cal)
+        if (date.isNotEmpty()) lines.add(date to small)
+        var widest = lines.maxOf { (t, p) -> p.measureText(t) }.coerceAtLeast(1f)
+        var totalH = lines.fold(0f) { acc, (_, p) -> val fm = p.fontMetrics; acc + (fm.descent - fm.ascent) }
+        val fit = kotlin.math.min(1f, kotlin.math.min(bw * 0.92f / widest, bh * 0.9f / totalH.coerceAtLeast(1f)))
+        widest *= fit; totalH *= fit
+        val cx = box.left + config.x * bw
+        val cy = box.top + config.y * bh
+        return android.graphics.RectF(cx - widest / 2f, cy - totalH / 2f, cx + widest / 2f, cy + totalH / 2f)
+    }
+
     fun draw(
         canvas: Canvas, imgW: Int, imgH: Int, config: DepthClockConfig, cal: Calendar,
         fillSource: Bitmap? = null, fillMatrix: android.graphics.Matrix? = null,
