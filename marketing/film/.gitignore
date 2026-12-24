@@ -2,3 +2,4 @@ node_modules/
 capture/
 frames/
 *.mp4
+*.log

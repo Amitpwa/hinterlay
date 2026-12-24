@@ -64,7 +64,45 @@ def contour(fg_path, n=420, grow=0.010):
     return [[round(x / w, 5), round(y / h, 5)] for x, y in zip(xs, ys)]
 
 
+def hires(name, out, crop, width=None):
+    """A 4:5 copy of one of the owner's photos: cropped to the photo box's aspect (crop = top, bottom in px)
+    and scaled to `width` (default: doubled) with Lanczos, plus a light unsharp mask when it grows. Its cut-out
+    gets the same crop and scale, so the outline still fits."""
+    from PIL import ImageFilter
+    ph = os.path.join(HERE, 'assets', 'photos')
+    im = Image.open(os.path.join(ph, name + '.jpg')).convert('RGB')
+    fg = Image.open(os.path.join(ph, name + '_fg.png')).convert('RGBA')
+    w, h = im.size
+    box = (0, crop[0], w, h - crop[1])
+    k = (width or 2 * w) / w
+    size = (round(w * k), round((h - crop[0] - crop[1]) * k))
+    big = im.crop(box).resize(size, Image.LANCZOS)
+    if k > 1.2: big = big.filter(ImageFilter.UnsharpMask(radius=2.2, percent=70, threshold=2))
+    big.save(os.path.join(ph, out + '.jpg'), quality=93)
+    fg.crop(box).resize(size, Image.LANCZOS).save(os.path.join(ph, out + '_fg.png'))
+    print(out, size)
+    return box, size
+
+
+def toons(src, box, size, mask):
+    """The sticker sheet's looks: the app's own Toonify output (StylizeSheet's debug dump of every look,
+    pulled from the emulator into `src`), cut to the same 4:5 box as its photo, with the photo's cut-out as
+    the alpha, as the sheet shows them."""
+    a = Image.open(mask).convert('RGBA').split()[3]
+    for k in ['CARTOON', 'COMIC', 'POP', 'PENCIL']:
+        im = Image.open(os.path.join(src, k + '.png')).convert('RGBA').crop(box).resize(size, Image.LANCZOS)
+        im.putalpha(a)
+        im.resize((512, 640), Image.LANCZOS).save(os.path.join(HERE, 'assets', 'toon', k + '.png'))
+    print('toons from', src)
+
+
 def main():
+    # u4 (the man in the suit) plays the hook and BOSS MODE at full screen: 487 x 694 is too small for that
+    hires('u4', 'u4x', (40, 45))
+    # u5 (the young man in glasses) is the sticker sheet's photo; its looks come from the app (TOON_SRC)
+    box, size = hires('u5', 'u5c', (10, 46), width=512)
+    if os.environ.get('TOON_SRC'):
+        toons(os.environ['TOON_SRC'], box, size, os.path.join(HERE, 'assets', 'photos', 'u5c_fg.png'))
     out_mat = os.path.join(HERE, 'assets', 'mat')
     os.makedirs(out_mat, exist_ok=True)
     flip = os.path.join(TPL, 'flip.webp')
@@ -75,8 +113,8 @@ def main():
     data = {}
     for name in ['boss', 'flip', 'campus', 'soft', 'chill', 'ride', 'lol', 'dnd', 'slow', 'wfh']:
         data[name] = contour(os.path.join(TPL, name + '_fg.webp'))
-    for k in [1, 2, 3, 4, 5]:
-        data['u%d' % k] = contour(os.path.join(HERE, 'assets', 'photos', 'u%d_fg.png' % k))
+    for k in ['u1', 'u2', 'u3', 'u4', 'u5', 'u4x', 'u5c']:
+        data[k] = contour(os.path.join(HERE, 'assets', 'photos', k + '_fg.png'))
     with open(os.path.join(HERE, 'assets', 'contours.json'), 'w') as f:
         json.dump(data, f, separators=(',', ':'))
     print('contours', {k: len(v) for k, v in data.items()})

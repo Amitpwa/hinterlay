@@ -2,13 +2,13 @@
 // Bars 1-8: hook, "Put it behind", and the photo editor chapter (type, fonts, 3D, shape, Inspire, tools).
 
 const G = {}; // shared handles
-const DARK = [[0, true], [4.1, false], [40.42, true], [54.0, false]];
-const darkAt = t => step(DARK, t, true);
+const DARK = [[0, false]]; // round 3: one light stage throughout
+const darkAt = t => step(DARK, t, false);
 
 // ---------- photo editor geometry (dp on the 432 x 960 screen) ----------
 const PE = {
   ph: { x: 55, y: 136, w: 322, h: 402 },
-  pills: [['crop', 'Crop', 17, 82], ['auto_fix_high', 'Smooth', 106, 100], ['library_add', 'Tools', 213, 88], ['view_in_ar', '3D', 308, 66]],
+  pills: [['crop', 'Crop', 17, 82], ['auto_fix_high', 'Smooth', 106, 100], ['photo_filter', 'Tools', 213, 88], ['view_in_ar', '3D', 308, 66]],
   pillY: 148, pillH: 35,
   magic: [151, 492, 130, 42],
   tabX: i => 6 + 84 * i, tabY: 642,
@@ -54,9 +54,6 @@ onBuild(L => {
   G.ph = buildPhone(L.world);
   tf(G.ph.body, PH.cx - (PH.bw * PH.s) / 2, PH.cy - (PH.bh * PH.s) / 2, PH.s);
   G.camBlur = makeBlur(DEFS);
-  // stage wipe that grows out of the phone outline
-  G.wipe = el('div', 'abs', L.bg);
-  Object.assign(G.wipe.style, { left: '0px', top: '0px', width: W + 'px', height: H + 'px' });
   // hook words
   HK.l1 = bigLine(L.macro, [['Text', 0.0], ['on', 0.25], ['top', 0.25]], { size: HOOK_SIZE });
   HK.l2 = bigLine(L.macro, [['looks', 0.5], ['flat.', 0.75]], { size: HOOK_SIZE });
@@ -80,8 +77,8 @@ onBuild(L => {
   HK.bgPath = sv('rect', { x: 0, y: 0, width: 1080, height: 1350, fill: 'none', stroke: '#fff' }, m2);
   HK.figBlur = makeBlur(d, true); HK.bgBlur = makeBlur(d, true); // for the masks' sweeping edges (maskSweep)
   HK.g = sv('g', null, HK.svg);
-  HK.bgImg = sv('image', { href: IMG.bg('boss'), x: 0, y: 0, width: 1080, height: 1350, mask: 'url(#hkBg)', preserveAspectRatio: 'none' }, HK.g);
-  HK.fgImg = sv('image', { href: IMG.fg('boss'), x: 0, y: 0, width: 1080, height: 1350, mask: 'url(#hkFig)', preserveAspectRatio: 'none' }, HK.g);
+  HK.bgImg = sv('image', { href: IMG.bg('u4x'), x: 0, y: 0, width: 1080, height: 1350, mask: 'url(#hkBg)', preserveAspectRatio: 'none' }, HK.g);
+  HK.fgImg = sv('image', { href: IMG.fg('u4x'), x: 0, y: 0, width: 1080, height: 1350, mask: 'url(#hkFig)', preserveAspectRatio: 'none' }, HK.g);
   // z-order: words in front of the studio, the figure in front of the words
   L.macro.appendChild(HK.l1.root); L.macro.appendChild(HK.l2.root);
   L.macro.appendChild(HK.b1.root); if (HK.b2) L.macro.appendChild(HK.b2.root);
@@ -89,7 +86,7 @@ onBuild(L => {
   HK.svg2 = sv('svg', { width: 1080, height: 1350, style: 'position:absolute;left:0;top:0;overflow:visible' }, HK.w2);
   HK.g2 = sv('g', null, HK.svg2);
   HK.g2.appendChild(HK.fgImg);
-  const cpts = CONTOURS.boss.map(([u, v]) => `${(u * 1080).toFixed(1)},${(v * 1350).toFixed(1)}`).join(' ');
+  const cpts = CONTOURS.u4x.map(([u, v]) => `${(u * 1080).toFixed(1)},${(v * 1350).toFixed(1)}`).join(' ');
   HK.figPath.setAttribute('d', 'M' + cpts.split(' ').join('L') + 'Z');
 });
 onLoaded(() => {
@@ -132,7 +129,7 @@ function peBuild(scr) {
   const cv = el('div', 'canvas', L); PEX.canvas = cv;
   // canvas photo window, holding every state
   const win = bx(L, PE.ph.x, PE.ph.y, PE.ph.w, PE.ph.h, ''); win.style.overflow = 'hidden'; PEX.win = win;
-  PEX.boss = composite(win, { photo: 'boss', w: 322, h: 402, text: '', font: 'Sans', color: '#111', size: 0.26, y: 0.19 });
+  PEX.boss = composite(win, { photo: 'u4x', w: 322, h: 402, text: '', font: 'Sans', color: '#fff', size: 0.26, y: 0.17 });
   S(PEX.boss.tl, 'fontWeight', '800');
   PEX.mats = ['gold', 'chrome', 'ice', 'holo'].map(k => { const c = composite(win, { photo: 'flip', w: 322, h: 402, img: `assets/mat/${k}.jpg` }); return c; });
   PEX.ride = composite(win, { photo: 'ride', w: 322, h: 402, text: '' });
@@ -370,7 +367,7 @@ const INS_CARDS = [ // column, photo, title, sub, aspect, opts
   [0, { img: 'assets/mat/main_character_gold.jpg', photo: 'flip' }, 'Main character', 'Photo · 3D', 0.8],
   [1, { photo: 'soft', text: 'SOFT LIFE', font: 'Abril Fatface', color: '#fff', size: 0.2, y: 0.16, ls: 0.06 }, 'Soft life', 'Photo · Elegant', 0.68],
   [0, { photo: 'lol', text: 'PLOT TWIST', font: 'Bangers', color: '#FF4081', stroke: 0.04, strokeColor: '#fff', size: 0.24, y: 0.16 }, 'Plot twist', 'Photo · Fun', 0.68],
-  [1, { photo: 'boss', text: 'BOSS MODE', font: 'Archivo Black', color: '#111', size: 0.26, y: 0.19 }, 'Boss mode', 'Photo · Bold', 0.8],
+  [1, { photo: 'u4x', text: 'BOSS MODE', font: 'Archivo Black', color: '#fff', size: 0.26, y: 0.17 }, 'Boss mode', 'Photo · Bold', 0.8],
   [0, { photo: 'slow', text: 'SLOW MORNINGS', font: 'Yeseva One', color: '#2B2B2B', size: 0.14, y: 0.2, persp: 'WALL_R' }, 'Slow mornings', 'Photo · 3D', 0.8],
   [1, { photo: 'campus', text: 'CAMPUS LIFE', font: 'Luckiest Guy', color: '#14213D', size: 0.21, y: 0.46 }, 'Campus life', 'Photo · Bold', 0.68],
 ];
@@ -426,38 +423,27 @@ onBuild(L => {
   G.flyC = composite(G.fly, { photo: 'soft', w: 322, h: 402, text: 'SOFT LIFE', font: 'Abril Fatface', color: '#fff', size: 0.2, y: 0.16, ls: 0.06 });
 });
 onSeek(t => {
-  // stage background + phone reveal
-  const dark = darkAt(t);
-  S(LY.bg, 'background', dark ? '#000' : '#fff');
+  // phone reveal (the stage itself is frame.js)
   const C = cam(t); G.C = C;
+  // the glass sheen drifts as the camera moves over the phone
+  if (!MO.probe) phoneSheen(G.ph, 0.42 + 0.0005 * (C.c[0] - PH.cx) * C.z - 0.00025 * (C.c[1] - PH.cy) + 0.07 * Math.sin(0.21 * filmOf(t)));
   S(LY.world, 'transform', `translate(${ANCHOR[0]}px,${ANCHOR[1]}px) scale(${C.z.toFixed(5)}) translate(${(-C.c[0]).toFixed(2)}px,${(-C.c[1]).toFixed(2)}px)`);
-  const dt = 1 / 240, a = cam(t - dt), b = cam(t + dt), sa = st2scr(C.c, a), sb = st2scr(C.c, b);
+  const dt = 1 / 240, a = cam(sAt(t, -dt)), b = cam(sAt(t, dt)), sa = st2scr(C.c, a), sb = st2scr(C.c, b); // film seconds apart
   applyBlur(G.camBlur, LY.camwrap, LY.camin, (sb[0] - sa[0]) / (2 * dt), (sb[1] - sa[1]) / (2 * dt), W / 2, H / 2);
   // phone: hidden in the hook, revealed out of the canvas photo, then the white stage grows out of its outline
-  const phoneOn = t >= 3.645 && t < 40.7;
+  const phoneOn = (t >= 3.645 && t < 40.7) || inR(t);
   vis(G.ph.body, phoneOn);
   if (phoneOn && t < 4.2) {
     const e = expoOut((t - 3.645) / 0.42, 5);
     const x0 = PH.bez + PE.ph.x, y0 = PH.bez + PE.ph.y, x1 = x0 + PE.ph.w, y1 = y0 + PE.ph.h;
-    S(G.ph.body, 'clipPath', `inset(${(y0 * (1 - e)).toFixed(2)}px ${((PH.bw - x1) * (1 - e)).toFixed(2)}px ${((PH.bh - y1) * (1 - e)).toFixed(2)}px ${(x0 * (1 - e)).toFixed(2)}px round ${(60 * e).toFixed(1)}px)`);
+    S(G.ph.body, 'clipPath', `inset(${(y0 * (1 - e)).toFixed(2)}px ${((PH.bw - x1) * (1 - e)).toFixed(2)}px ${((PH.bh - y1) * (1 - e)).toFixed(2)}px ${(x0 * (1 - e)).toFixed(2)}px round ${(62 * e).toFixed(1)}px)`);
   } else S(G.ph.body, 'clipPath', 'none');
-  // stage wipe (white grows from the phone at ~3.9 s, black at 40 s)
-  const wipeAt = (t0, d, col) => {
-    const u = expoInOut((t - t0) / d, 4);
-    const p = ph2scr(-PH.bez, -PH.bez, C), q = ph2scr(PH.sw + PH.bez, PH.sh + PH.bez, C);
-    const grow = u * Math.hypot(W, H);
-    // a full-screen layer cut to the phone outline grown by `grow`: a clip, so its edge goes soft while it sweeps
-    S(G.wipe, 'background', col);
-    S(G.wipe, 'clipPath', `inset(${(p[1] - grow).toFixed(1)}px ${(W - q[0] - grow).toFixed(1)}px ${(H - q[1] - grow).toFixed(1)}px ${(p[0] - grow).toFixed(1)}px round ${(60 * PH.s * C.z + grow).toFixed(1)}px)`);
-  };
-  if (t >= 3.86 && t < 4.1) { vis(G.wipe, true); wipeAt(3.86, 0.24, '#fff'); }
-  else if (t >= 40.12 && t < 40.42) { vis(G.wipe, true); wipeAt(40.12, 0.3, '#000'); }
-  else vis(G.wipe, false);
-  // band: only while the phone is in the frame
-  const bandOn = (t >= 4.1 && t < 40.12);
+  // band: only while the phone is in the frame. See-through: the stage's grid runs on behind the titles (the window
+  // keeps the phone and the line out of it)
+  const bandOn = (t >= 4.1 && t < 40.12) || inR(t);
   vis(LY.band, true);
-  if (PORT) Object.assign(LY.band.style, { width: W + 'px', height: (bandOn ? REGION.y0 : 0) + 'px', background: dark ? '#000' : '#fff' });
-  else Object.assign(LY.band.style, { width: (bandOn ? REGION.x0 : 0) + 'px', height: H + 'px', background: dark ? '#000' : '#fff' });
+  if (PORT) Object.assign(LY.band.style, { width: W + 'px', height: (bandOn ? REGION.y0 : 0) + 'px', background: 'transparent' });
+  else Object.assign(LY.band.style, { width: (bandOn ? REGION.x0 : 0) + 'px', height: H + 'px', background: 'transparent' });
   peUpdate(t);
   insUpdate(t);
   // card flies from Inspire into the canvas
@@ -503,7 +489,7 @@ onSeek(t => {
   const mm = (p, t) => mapM(p, t);
   const line2 = (t) => { const l = HK.l2; return { pts: [mm([l.x + 8, l.y + l.h * 0.98], t), mm([l.x + l.w - 8, l.y + l.h * 0.98], t)], closed: false }; };
   const slash = (t) => { const a = HK.l1, b = HK.l2; return { pts: [mm([b.x + b.w * 0.08, b.y + b.h * 1.12], t), mm([a.x + a.w * 0.92, a.y - a.h * 0.1], t)], closed: false }; };
-  const fig = (t) => ({ pts: contourIn('boss', hookRect(t)), closed: true });
+  const fig = (t) => ({ pts: contourIn('u4x', hookRect(t)), closed: true });
   const frame = (t) => { const r = t < 3.66 ? hookRect(t) : (() => { const C = G.C || cam(t), p = ph2scr(PE.ph.x, PE.ph.y, C), q = ph2scr(PE.ph.x + PE.ph.w, PE.ph.y + PE.ph.h, C); return { x: p[0], y: p[1], w: q[0] - p[0], h: q[1] - p[1] }; })(); return { pts: rectPts(r.x, r.y, r.w, r.h, 0), closed: true }; };
   const P = (u, v) => ph2scr(u, v, G.C || cam(0));
   const caret = (t) => { const w = PEX.fv.offsetWidth; const x = 16 + 16 + w + 3; return { pts: [P(x, 556 + 160 + 18 + 13), P(x, 556 + 160 + 18 + 39)], closed: false }; };

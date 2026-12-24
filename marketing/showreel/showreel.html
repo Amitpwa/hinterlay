@@ -12,8 +12,16 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
 .ic { display: block; flex: none; }
 #bg { position: absolute; inset: 0; }
 #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.phone { position: absolute; left: 0; top: 0; border-radius: 60px; background: #0d0d0f; transform-origin: 0 0; }
+.phone { position: absolute; left: 0; top: 0; border-radius: 62px; transform-origin: 0 0;
+  /* the frame: brushed titanium, lit from the top left */
+  background: linear-gradient(140deg, #e9ebef 0%, #9a9ea6 14%, #f6f7f9 30%, #8e9299 48%, #d7dae0 64%, #7d8189 82%, #c9ccd2 100%);
+  box-shadow: 0 60px 110px -40px rgba(18,26,52,0.38), 0 26px 46px -26px rgba(18,26,52,0.34), 0 0 0 0.6px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,255,255,0.55); }
+.ph-glass { position: absolute; left: 3.5px; top: 3.5px; right: 3.5px; bottom: 3.5px; border-radius: 58.5px; background: #050506; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07), inset 0 0 0 2.5px rgba(0,0,0,0.9); }
 .scr { position: absolute; border-radius: 48px; overflow: hidden; background: #fff; }
+.ph-cam { position: absolute; width: 17px; height: 17px; border-radius: 50%; background: radial-gradient(circle at 38% 34%, #3a4150 0, #12141a 34%, #020203 62%); box-shadow: 0 0 0 1.5px #000, 0 0 0 2.5px rgba(255,255,255,0.05); z-index: 30; }
+.ph-cam::after { content: ''; position: absolute; left: 4.5px; top: 4px; width: 3.5px; height: 3px; border-radius: 50%; background: rgba(160,190,255,0.55); filter: blur(0.4px); }
+.ph-sheen { position: absolute; border-radius: 48px; pointer-events: none; z-index: 29; mix-blend-mode: screen; background-repeat: no-repeat; }
+.ph-btn { position: absolute; width: 5px; border-radius: 2px 3px 3px 2px; background: linear-gradient(90deg, #6f737b 0%, #d9dce1 45%, #a4a8af 70%, #6b6f77 100%); box-shadow: 0 0 0 0.5px rgba(0,0,0,0.3); }
 .layer { position: absolute; left: 0; top: 0; width: 432px; height: 960px; overflow: hidden; background: #fff; }
 .sbar { position: absolute; left: 0; top: 0; width: 432px; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 6px 26px 0 30px; font-weight: 600; font-size: 15px; color: #111; z-index: 5; }
 .sbar.dark { color: #fff; }
@@ -104,7 +112,7 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
 .tln { white-space: nowrap; }
 .twm { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.04em 0.06em 0.16em; margin: -0.04em -0.06em -0.16em; }
 .twi { display: inline-block; }
-.twi.acc { color: #FF4D1C; }
+.twi.acc { color: #1F5BFF; }
 .tsub { overflow: hidden; }
 .tsub .twi { display: inline-block; }
 .tchips { display: flex; flex-wrap: wrap; }
@@ -112,8 +120,17 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
 /* band titles */
 .ttl { position: absolute; display: flex; flex-direction: column; }
 .ttb { font-weight: 600; letter-spacing: -0.045em; line-height: 1.0; }
-.tchip { gap: 12px; border: 1.5px solid #d2d2d6; }
+.tchip { gap: 12px; color: #111; border: 1px solid rgba(255,255,255,0.9); background: rgba(255,255,255,0.58);
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), inset 0 0 0 0.6px rgba(17,17,17,0.10); } /* frosted glass */
 .dark .tchip { border-color: #3a3a3e; }
+/* an in-app screen in dark mode (the app follows the phone's theme) */
+.dk .sbar { color: #fff; } .dk .topbar, .dk .ink { color: #f2f2f2; } .dk .dim { color: #5c5c62; }
+.dk .pill.black { background: #f2f2f2; color: #111; }
+.dk .panel { background: #161618; border-top-color: #2a2a2e; } .dk .handle { background: #4a4a50; }
+.dk .tab { color: #f2f2f2; } .dk .tab span { color: #a9a9b0; } .dk .tab.sel span { color: #f2f2f2; } .dk .tabpill { background: #2c2c30; }
+.dk .plbl { color: #f2f2f2; } .dk .psm { color: #9a9aa0; }
+.dk .chip { background: #161618; border-color: #3a3a40; color: #ececef; } .dk .chip.on { background: #f2f2f2; border-color: #f2f2f2; color: #111; }
 #root.Lnd .ttl { left: 112px; top: 0; height: 1080px; width: 740px; justify-content: center; transform-origin: 0 50%; }
 #root.Lnd .ttb { font-size: 108px; }
 #root.Lnd .tchips { margin-top: 46px; gap: 14px; }
@@ -136,9 +153,12 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
 <script src="src/core.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/scenes_a.js"></script>
+<script src="src/frame.js"></script>
 <script src="src/scenes_b.js"></script>
 <script src="src/scenes_c.js"></script>
+<script src="src/scenes_r.js"></script>
 <script src="src/scenes_d.js"></script>
+<script src="src/scenes_s.js"></script>
 <script src="src/late.js"></script>
 <script src="src/audio.js"></script>
 <script>
@@ -150,14 +170,17 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
   // layers
   const L = {};
   L.bg = el('div', '', root); L.bg.id = 'bg';
-  L.camwrap = el('div', 'L', root); L.camin = el('div', 'L', L.camwrap);
+  // the window the phone plays in (frame.js): the camera's world, the line under the band and the finger lean together
+  L.frame = el('div', 'L', root); L.frame.id = 'frame';
+  Object.assign(L.frame.style, { width: W + 'px', height: H + 'px', transformOrigin: `${ANCHOR[0]}px ${ANCHOR[1]}px` });
+  L.camwrap = el('div', 'L', L.frame); L.camin = el('div', 'L', L.camwrap);
   Object.assign(L.camwrap.style, { width: W + 'px', height: H + 'px' }); Object.assign(L.camin.style, { width: W + 'px', height: H + 'px' });
   L.world = el('div', '', L.camin); L.world.id = 'world';
+  L.edge = sv('svg', { id: 'edge', width: W, height: H, viewBox: `0 0 ${W} ${H}` }, L.frame);
+  L.cur = el('div', '', L.frame); L.cur.id = 'cur';
   L.macro = el('div', '', root); L.macro.id = 'macro';
-  L.edge = sv('svg', { id: 'edge', width: W, height: H, viewBox: `0 0 ${W} ${H}` }, root);
   L.band = el('div', '', root); L.band.id = 'band';
   L.edgeTop = sv('svg', { id: 'edgeTop', width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: 'position:absolute;left:0;top:0;pointer-events:none' }, root);
-  L.cur = el('div', '', root); L.cur.id = 'cur';
   window.LY = L;
   // the camera moves the world and blurs it itself (applyBlur); the motion pass leaves those three alone
   for (const e of [L.world, L.camwrap, L.camin]) MO.skip.add(e);
@@ -171,8 +194,11 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
   const imgs = [...document.images];
   await Promise.all(imgs.map(i => (i.complete && i.naturalWidth ? Promise.resolve() : i.decode().catch(() => console.warn('img', i.src)))));
   for (const f of AFTERLOAD) f(L);
-  // every frame is also run just before and after itself, so anything moving fast is blurred along its motion (MO)
-  window.seek = t => MO.frame(t, tt => { for (const f of UPD) f(tt); for (const f of LATE) f(tt); });
+  edgeFinalize();
+  warpFinalize();
+  // seek takes output seconds (the speed ramps map them to film seconds); every scene is a function of story time.
+  // Every frame is also run just before and after itself, so anything moving fast is blurred along its motion (MO)
+  window.seek = O => { SPD = spdAt(O); MO.frame(baseOf(O), TT => { const t = storyAt(TT); for (const f of UPD) f(t); for (const f of LATE) f(t); }); };
   window.seek(Number(QS.get('t') || 0));
   window.READY = true;
 })();

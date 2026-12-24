@@ -1,11 +1,16 @@
 'use strict';
-// Soundtrack, written in code (Web Audio, OfflineAudioContext). 120 BPM, 30 bars, A minor.
-// Kick on every beat; a hit (sub drop + noise burst + metal tick) on every scene change; off-beat bass and
-// claps from bar 3; 16th hats and a soft arp in the video part; a quieter stretch on the black stage;
-// a riser in bar 24 into the biggest hit at 48.0; a bright A major chord when the logo forms; the groove
-// thins over the end card. Soft ticks where the cursor taps. Every sound is synthesised here: no samples.
+// Soundtrack, written in code (Web Audio, OfflineAudioContext). 80 BPM on the film's clock (the story's 120 BPM,
+// slowed with the pictures), 35 bars, A minor. Kick on every beat; a hit (sub drop + noise burst + metal tick) on
+// every scene change; off-beat bass and claps once the phone is in; 16th hats and a soft arp in the video part; a
+// quieter stretch on the black stage; a riser into the biggest hit (the payoff); a bright A major chord when the
+// logo forms; the groove thins over the end card. Soft ticks where the cursor taps. Every sound is synthesised
+// here: no samples. Times are output seconds: F(story) places a story moment on the film, then through the speed
+// ramps (outOf). The grid runs on the output clock; every ramp adds whole beats, so the bars meet the pictures
+// again after it. While a ramp holds, the groove drops to the kick alone: the hold breathes.
 window.renderSoundtrack = async function renderSoundtrack() {
-  const SR = 48000, DUR = 60, BEAT = 0.5;
+  const SR = 48000, DUR = window.DUR_FILM, BEAT = 0.5 / K, BAR = 4 * BEAT, F = t => outOf(filmOf(t));
+  const held = O => spdAt(O) < 0.5;
+  const PHONE = F(4), VID0 = F(16), VID1 = F(30), DARK0 = F(40), DARK1 = F(46), DROP = F(48), MONT0 = F(50), LOGO = F(54), CARD = F(56), FADE = F(58);
   const ctx = new OfflineAudioContext(2, SR * DUR, SR);
   // seeded noise, so every render is identical
   let seed = 20261223;
@@ -20,7 +25,7 @@ window.renderSoundtrack = async function renderSoundtrack() {
   const bus = ctx.createGain(); bus.gain.value = 0.8; bus.connect(comp);
   // pad and bass duck under every kick (sidechain feel)
   const duck = ctx.createGain(); duck.connect(bus);
-  for (let t = 0; t < DUR; t += BEAT) { duck.gain.setValueAtTime(0.42, t); duck.gain.setTargetAtTime(1, t + 0.02, 0.07); }
+  for (let t = 0; t < DUR; t += BEAT) { duck.gain.setValueAtTime(0.42, t); duck.gain.setTargetAtTime(1, t + 0.02, 0.09); }
 
   const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setTargetAtTime(0, t + a, dec); };
   const pan = (node, p, dest) => { const s = ctx.createStereoPanner(); s.pan.value = p; node.connect(s); s.connect(dest); return s; };
@@ -78,84 +83,104 @@ window.renderSoundtrack = async function renderSoundtrack() {
   const A = 'Am', BARS = ['Am', 'F', 'C', 'G'];
   const ROOT = { Am: 55, F: 43.65, C: 65.41, G: 49, A: 55 };
   const PAD = { Am: [220, 261.63, 329.63], F: [174.61, 220, 261.63], C: [196, 261.63, 329.63], G: [196, 246.94, 293.66], A: [220, 277.18, 329.63] };
-  const chordAt = t => (t >= 54 ? 'A' : BARS[Math.floor(t / 2) % 4]);
+  const chordAt = t => (t >= LOGO ? 'A' : BARS[Math.floor(t / BAR + 1e-6) % 4]);
   // pad: soft detuned saws through a low-pass, one chord per bar, quieter on the black stage
   const padBus = ctx.createGain(); padBus.connect(duck);
   const padLP = filt('lowpass', 900, 0.5); padLP.connect(padBus);
-  padBus.gain.setValueAtTime(0.0, 0); padBus.gain.linearRampToValueAtTime(0.07, 1.0);
-  padBus.gain.setValueAtTime(0.07, 40); padBus.gain.linearRampToValueAtTime(0.05, 40.5);
-  padBus.gain.setValueAtTime(0.05, 46); padBus.gain.linearRampToValueAtTime(0.08, 48);
-  padBus.gain.setValueAtTime(0.08, 58); padBus.gain.linearRampToValueAtTime(0.0, 59.95);
-  padLP.frequency.setValueAtTime(900, 46); padLP.frequency.exponentialRampToValueAtTime(3200, 48); padLP.frequency.setTargetAtTime(1100, 48, 0.4);
-  for (let b = 0; b < 30; b++) {
-    const t = b * 2, ch = chordAt(t), last = b === 29;
+  padBus.gain.setValueAtTime(0.0, 0); padBus.gain.linearRampToValueAtTime(0.07, 1.5);
+  padBus.gain.setValueAtTime(0.07, DARK0); padBus.gain.linearRampToValueAtTime(0.05, DARK0 + 0.75);
+  padBus.gain.setValueAtTime(0.05, DARK1); padBus.gain.linearRampToValueAtTime(0.08, DROP);
+  padBus.gain.setValueAtTime(0.08, FADE); padBus.gain.linearRampToValueAtTime(0.0, DUR - 0.05);
+  padLP.frequency.setValueAtTime(900, DARK1); padLP.frequency.exponentialRampToValueAtTime(3200, DROP); padLP.frequency.setTargetAtTime(1100, DROP, 0.5);
+  // one chord per bar, except that the bar the logo lands in turns to A major at the logo itself, so the pad never
+  // holds a bar's chord under the logo's A major bell
+  const nBars = Math.ceil(DUR / BAR - 1e-6), cuts = [];
+  for (let b = 0; b < nBars; b++) { cuts.push(b * BAR); if (LOGO > b * BAR + 0.05 && LOGO < (b + 1) * BAR - 0.05) cuts.push(LOGO); }
+  cuts.push(nBars * BAR);
+  for (let k = 0; k < cuts.length - 1; k++) {
+    const t = cuts[k], len = cuts[k + 1] - t, ch = chordAt(t), last = k === cuts.length - 2;
     for (const fr of PAD[ch]) for (const [dt, p] of [[-0.06, -0.5], [0.06, 0.5]]) {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = fr; o.detune.value = dt * 100;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.33, t + 0.25); g.gain.setValueAtTime(0.33, t + 1.85); g.gain.linearRampToValueAtTime(last ? 0.2 : 0, t + 2.05);
-      o.connect(g); pan(g, p, padLP); o.start(t); o.stop(t + 2.1);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.33, t + 0.3); g.gain.setValueAtTime(0.33, t + len - 0.15); g.gain.linearRampToValueAtTime(last ? 0.2 : 0, t + len + 0.05);
+      o.connect(g); pan(g, p, padLP); o.start(t); o.stop(t + len + 0.1);
     }
   }
   // bass: off-beat eighths from bar 3 (4.0 s), not over the end card
   const bassLP = filt('lowpass', 520, 0.9); bassLP.connect(duck);
-  bassLP.frequency.setValueAtTime(520, 40); bassLP.frequency.linearRampToValueAtTime(300, 40.6);
-  bassLP.frequency.setValueAtTime(300, 46); bassLP.frequency.exponentialRampToValueAtTime(1400, 48); bassLP.frequency.setTargetAtTime(560, 48, 0.3);
-  for (let t = 4.25; t < 56; t += BEAT) {
+  bassLP.frequency.setValueAtTime(520, DARK0); bassLP.frequency.linearRampToValueAtTime(300, DARK0 + 0.9);
+  bassLP.frequency.setValueAtTime(300, DARK1); bassLP.frequency.exponentialRampToValueAtTime(1400, DROP); bassLP.frequency.setTargetAtTime(560, DROP, 0.4);
+  for (let t = PHONE + BEAT / 2; t < CARD; t += BEAT) {
     const ch = chordAt(t), o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sawtooth'; o.frequency.value = ROOT[ch]; o2.type = 'sine'; o2.frequency.value = ROOT[ch];
-    env(g, t, 0.006, 0.34, 0.07); o.connect(g); o2.connect(g); g.connect(bassLP);
-    o.start(t); o2.start(t); o.stop(t + 0.3); o2.stop(t + 0.3);
+    env(g, t, 0.006, 0.34, 0.09); o.connect(g); o2.connect(g); g.connect(bassLP);
+    o.start(t); o2.start(t); o.stop(t + 0.4); o2.stop(t + 0.4);
   }
   // arp: sixteenths on chord tones in the video part and the montage
   const arpLP = filt('lowpass', 3200, 0.7); arpLP.connect(bus);
-  for (let t = 16; t < 54; t += BEAT / 2) {
-    if (t >= 30 && t < 50) continue;
+  for (let t = VID0; t < LOGO - 1e-6; t += BEAT / 2) {
+    if (t >= VID1 - 1e-6 && t < MONT0 - 1e-6) continue;
     const ch = chordAt(t), notes = PAD[ch], i = Math.round(t / (BEAT / 2)) % 4, fr = notes[[0, 1, 2, 1][i]] * 2;
     const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = fr;
     env(g, t, 0.003, i === 0 ? 0.07 : 0.045, 0.045); o.connect(g); pan(g, i % 2 ? 0.3 : -0.3, arpLP); o.start(t); o.stop(t + 0.25);
   }
   // drums
   for (let t = 0; t < DUR - 0.01; t += BEAT) {
-    const v = t >= 58 ? 0.55 - (t - 58) * 0.15 : t >= 56 ? 0.8 : 1;
+    const v = t >= FADE - 1e-6 ? Math.max(0.12, 0.55 - ((t - FADE) / (DUR - FADE)) * 0.45) : t >= CARD - 1e-6 ? 0.8 : 1;
     kick(t, v);
-    const inBar = Math.round((t % 2) / BEAT); // 0..3
-    if (t >= 4 && t < 56 && (inBar === 1 || inBar === 3) && !(t >= 46 && t < 48)) clap(t, t >= 40 && t < 46 ? 0.24 : 0.32);
+    const inBar = Math.round((t % BAR) / BEAT) % 4; // 0..3
+    if (t >= PHONE - 1e-6 && t < CARD - 1e-6 && (inBar === 1 || inBar === 3) && !held(t) && !(t >= DARK1 - 1e-6 && t < DROP - 1e-6)) clap(t, t >= DARK0 - 1e-6 && t < DARK1 - 1e-6 ? 0.24 : 0.32);
   }
-  for (let t = 2; t < 56; t += BEAT / 4) { // hats
+  for (let t = BAR; t < CARD - 1e-6; t += BEAT / 4) { // hats
     const q = Math.round(t / (BEAT / 4)) % 4; // 0 on the beat, 2 on the off-beat
-    const video = (t >= 16 && t < 30) || (t >= 50 && t < 54), dark = t >= 40 && t < 46;
+    if (held(t)) continue;
+    const video = (t >= VID0 - 1e-6 && t < VID1 - 1e-6) || (t >= MONT0 - 1e-6 && t < LOGO - 1e-6), dark = t >= DARK0 - 1e-6 && t < DARK1 - 1e-6;
     if (q === 2) hat(t, dark ? 0.08 : 0.11, 0.15, false);
     else if (video && (q === 1 || q === 3)) hat(t, 0.055, q === 1 ? -0.2 : 0.2);
-    else if (q === 0 && !dark && t >= 4) hat(t, 0.045, -0.15);
+    else if (q === 0 && !dark && t >= PHONE - 1e-6) hat(t, 0.045, -0.15);
   }
-  // riser, bar 24 (46-48 s): noise sweeping up, a rising tone and a clap build, cut at the drop
+  // riser, the bar before the payoff: noise sweeping up, a rising tone and a clap build, cut at the drop
   {
-    const n = nsrc(46, 2.0), f = filt('bandpass', 320, 1.6), g = ctx.createGain();
-    f.frequency.setValueAtTime(320, 46); f.frequency.exponentialRampToValueAtTime(7000, 47.98);
-    g.gain.setValueAtTime(0, 46); g.gain.linearRampToValueAtTime(0.2, 47.95); g.gain.linearRampToValueAtTime(0, 48.0);
+    const R0 = DARK1, RL = DROP - DARK1;
+    const n = nsrc(R0, RL), f = filt('bandpass', 320, 1.6), g = ctx.createGain();
+    f.frequency.setValueAtTime(320, R0); f.frequency.exponentialRampToValueAtTime(7000, DROP - 0.02);
+    g.gain.setValueAtTime(0, R0); g.gain.linearRampToValueAtTime(0.2, DROP - 0.05); g.gain.linearRampToValueAtTime(0, DROP);
     n.connect(f); f.connect(g); pan(g, 0, bus);
     const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'triangle';
-    o.frequency.setValueAtTime(220, 46); o.frequency.exponentialRampToValueAtTime(880, 47.98);
-    og.gain.setValueAtTime(0, 46); og.gain.linearRampToValueAtTime(0.035, 47.95); og.gain.linearRampToValueAtTime(0, 48.0);
-    o.connect(og); og.connect(bus); o.start(46); o.stop(48.05);
-    for (let t = 46; t < 47.99; t += t < 47 ? BEAT / 2 : BEAT / 4) clap(t, 0.1 + 0.2 * ((t - 46) / 2));
+    o.frequency.setValueAtTime(220, R0); o.frequency.exponentialRampToValueAtTime(880, DROP - 0.02);
+    og.gain.setValueAtTime(0, R0); og.gain.linearRampToValueAtTime(0.035, DROP - 0.05); og.gain.linearRampToValueAtTime(0, DROP);
+    o.connect(og); og.connect(bus); o.start(R0); o.stop(DROP + 0.05);
+    for (let t = R0; t < DROP - 0.01; t += t < R0 + RL / 2 ? BEAT / 2 : BEAT / 4) clap(t, 0.1 + 0.2 * ((t - R0) / RL));
   }
-  // scene-change hits (STORYBOARD.md), the biggest on 48.0
-  for (const t of [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 26, 28, 30, 32, 34, 35, 36, 38, 40, 42, 44, 45, 54, 56]) hit(t);
-  hit(48, true);
+  // scene-change hits (STORYBOARD.md), the biggest on the payoff; the replaced bars' hits are gone, the new
+  // chapter's are added (sticker sheet, pack, 3D photo, clock editor, live wallpaper)
+  const HITS = [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 26, 28, 30, 36, 38, 40, 42, 44, 45, 54, 56, 100, 102.3, 104, 106, 109];
+  for (const t of HITS) if (!cutOut(t)) hit(F(t));
+  hit(DROP, true);
   // the line's own moves: strikes, the count, the montage wipes, the QR sweep
-  swish(42.5, 0.2, 0.06); swish(42.75, 0.2, 0.06);
-  for (let k = 0; k < 12; k++) tick(44.02 + k * 0.055 * (1 - k / 30), 1300 + k * 95, 0.045, 0);
-  for (let i = 0; i < 8; i++) swish(50 + i * 0.5, 0.3, 0.06, 600, 3200);
-  swish(53.75, 0.25, 0.05, 900, 4200); swish(56.1, 0.38, 0.06, 500, 2800);
+  swish(F(42.5), 0.2, 0.06); swish(F(42.75), 0.2, 0.06);
+  for (let k = 0; k < 12; k++) tick(F(44.02 + k * 0.055 * (1 - k / 30)), 1300 + k * 95, 0.045, 0);
+  // the showcase chapter (story 120-132.5): the phones glide in, the camera pushes in on the detail, taps on the controls
+  swish(F(49.8), 0.3, 0.06, 500, 3600); // the payoff phone whips out, the first showcase phone whips in
+  for (const t of [120.0, 122.0, 124.6, 128.1]) hit(F(t));
+  for (const t of [122.0, 128.1, 132.1]) swish(F(t), 0.32, 0.05, 600, 3000);
+  for (const t of [123.0, 125.35]) swish(F(t), 0.36, 0.045, 380, 1900); // zoom in
+  for (const t of [124.1, 126.65]) swish(F(t), 0.3, 0.035, 1900, 420); // zoom out
+  for (let k = 0; k < 4; k++) tick(F(128.42 + 0.07 * k), 1500 + 260 * k, 0.06, 0.05); // the 2027 digits rising
+  for (const t of [129.5, 130.0, 130.5, 131.0, 131.5]) tick(F(t), 2600, 0.05, 0.12); // not just people: a photo a beat
+  for (const t of [120.55, 122.42, 122.62, 123.4, 124.5, 124.98]) tick(F(t), 1850, 0.07, 0.1);
+  hit(F(127.1)); swish(F(127.1), 0.5, 0.05, 2600, 500); // dark mode
+  swish(F(56.1), 0.38, 0.06, 500, 2800);
+  // stickers landing in the pack
+  for (const a of RS.adds) tick(F(a), 2400, 0.05, 0.15);
   // the logo: a bright A major add9, rung like a bell
   for (const [fr, v] of [[220, 0.5], [277.18, 0.42], [329.63, 0.42], [493.88, 0.3], [659.25, 0.22]]) {
     for (const [mul, pv] of [[1, 1], [2, 0.28], [3, 0.08]]) {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = fr * mul;
-      env(g, 54, 0.004, 0.09 * v * pv, 1.3); o.connect(g); pan(g, (fr > 300 ? 0.25 : -0.25) * (mul === 1 ? 1 : -1), bus); o.start(54); o.stop(60);
+      env(g, LOGO, 0.004, 0.09 * v * pv, 1.6); o.connect(g); pan(g, (fr > 300 ? 0.25 : -0.25) * (mul === 1 ? 1 : -1), bus); o.start(LOGO); o.stop(LOGO + 8);
     }
   }
   // soft ticks on cursor taps
-  for (const [t0] of CUR.press) if (t0 < DUR) tick(t0, 1850, 0.07, 0.1);
+  for (const [t0] of CUR.pressF) { const o = outOf(t0); if (o < DUR) tick(o, 1850, 0.07, 0.1); }
 
   const buf = await ctx.startRendering();
   // normalise to -1 dBFS, short fade at the very end

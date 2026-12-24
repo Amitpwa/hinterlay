@@ -3,9 +3,13 @@
 
 const LT = {};
 onLoaded(L => {
-  // cursor path: a chain of springs through every key
-  const keys = CUR.keys.slice().sort((a, b) => a.t - b.t).map(k => ({ t: k.t, v: k.v.slice(), d: k.d }));
+  // cursor path: a chain of springs through every key, on film time (the replaced bars' keys left out), so the finger
+  // carries on across the chapter joins
+  const keys = CUR.keys.filter(k => !cutOut(k.t)).map(k => ({ t: filmOf(k.t), v: k.v.slice(), d: k.d / K })).sort((a, b) => a.t - b.t);
   if (keys.length) { keys.unshift({ t: -10, v: keys[0].v.slice(), d: 0.2 }); LT.cur = Track(keys); }
+  CUR.onF = CUR.on.map(([a, b]) => [filmOf(a), filmOf(b)]);
+  CUR.pressF = CUR.press.filter(([a]) => !cutOut(a)).map(([a, b]) => [filmOf(a), filmOf(b)]);
+  CUR.overF = CUR.over.filter(([a]) => !cutOut(a)).map(([a, b, fn]) => [filmOf(a), filmOf(b), fn]);
   let ci = 0;
   for (const s of [L.edge, L.edgeTop]) {
     const dd = sv('defs', null, s), cp = sv('clipPath', { id: 'edgeClip' + ci, clipPathUnits: 'userSpaceOnUse' }, dd);
@@ -19,7 +23,9 @@ onLoaded(L => {
   LT.blur = makeBlur(d, true);
 });
 // the line sits under the band while the phone is in frame, above everything otherwise
-const EDGE_UNDER = t => t >= 4.0 && t < 40.12;
+// the line runs under the band and the stage while it outlines a phone whose content may pass over it (the payoff's
+// head coming out of the phone, the showcase phones); on top while it strikes and underlines words
+const EDGE_UNDER = t => (t >= 4.0 && t < 40.12) || inR(t) || (t >= 46.45 && t < 50.0) || inS(t);
 function centroid(pts) { let x = 0, y = 0; for (const p of pts) { x += p[0]; y += p[1]; } return [x / pts.length, y / pts.length]; }
 // How far p is from the line B, or null when its nearest spot lies past an open end of B: a part that is only drawn
 // in or wiped away there overlaps the line itself, so it never shows as a copy.
@@ -40,7 +46,8 @@ function distToLine(p, B, closed) {
 // which blur cannot cover (window.subframes turns that into extra subframes).
 const LM_H = 1 / 360;
 function lineMove(t) {
-  const A = edgeAt(t - LM_H, cam(t - LM_H)), B = edgeAt(t + LM_H, cam(t + LM_H));
+  const ta = sAt(t, -LM_H), tb = sAt(t, LM_H);
+  const A = edgeAt(ta, cam(ta)), B = edgeAt(tb, cam(tb));
   if (!(A && B && A.pts.length > 1 && B.pts.length > 1)) return null;
   const step = Math.max(1, Math.floor(A.pts.length / 48)), P = [];
   for (let i = 0; i < A.pts.length; i += step) P.push(A.pts[i]);
@@ -59,7 +66,8 @@ function lineMove(t) {
 // nothing moves more than 3 px between two subframes), or an svg edge a scene moves by attribute (SUBS in core.js),
 // which has no blur at all (at most 1.5 px).
 window.subframes = f => {
-  const t = f / 60, zr = Math.abs(Math.log(cam(t + LM_H).z) - Math.log(cam(t - LM_H).z)) / (2 * LM_H);
+  SPD = spdAt(f / 60);
+  const T = baseOf(f / 60), t = storyAt(T), zr = Math.abs(Math.log(camF(T + LM_H * SPD).z) - Math.log(camF(T - LM_H * SPD).z)) / (2 * LM_H);
   const m = lineMove(t), bare = SUBS.reduce((v, g) => Math.max(v, g(t) || 0), 0);
   const need = Math.max(Math.max((PORT ? 800 : 700) * zr, m ? m.res : 0) / 180, bare / 90);
   return Math.max(3, Math.min(24, Math.ceil(need)));
@@ -87,19 +95,27 @@ onLate(t => {
   } else { on.__g.removeAttribute('transform'); on.__gi.removeAttribute('transform'); on.__g.removeAttribute('filter'); }
 });
 onLate(t => {
-  // cursor
+  // cursor (film time; spring and fade lengths stay in story seconds, so (T - T0) * K)
+  const T = filmOf(t);
   let a = 0;
-  for (const [t0, t1] of CUR.on) if (t >= t0 && t < t1 + 0.2) a = Math.max(a, clamp(spr(t - t0, wOf(0.22))) * (1 - expoIn((t - t1) / 0.18, 4)));
+  for (const [t0, t1] of CUR.onF) if (T >= t0 && T < t1 + 0.2 / K) a = Math.max(a, clamp(spr((T - t0) * K, wOf(0.22))) * (1 - expoIn(((T - t1) * K) / 0.18, 4)));
   vis(LY.cur, a > 0.01 && LT.cur);
   if (!(a > 0.01 && LT.cur)) return;
-  let p = LT.cur(t);
-  for (const [a0, a1, fn] of CUR.over) if (t >= a0 && t <= a1) p = fn(t);
+  let p = LT.cur(T);
+  for (const [a0, a1, fn] of CUR.overF) if (T >= a0 && T <= a1) p = fn(t);
   const C = G.C || cam(t), s = ph2scr(p[0], p[1], C);
   let pr = 0;
-  for (const [t0, t1] of CUR.press) if (t >= t0 - 0.02 && t < t1 + 0.25) pr = Math.max(pr, clamp(spr(t - t0, wOf(0.08))) * (1 - clamp(spr(t - t1, wOf(0.18)))));
+  for (const [t0, t1] of CUR.pressF) if (T >= t0 - 0.02 / K && T < t1 + 0.25 / K) pr = Math.max(pr, clamp(spr((T - t0) * K, wOf(0.08))) * (1 - clamp(spr((T - t1) * K, wOf(0.18)))));
   const D = PORT ? 64 : 54;
   Object.assign(LY.cur.style, { width: D + 'px', height: D + 'px' });
   tf(LY.cur, s[0] - D / 2, s[1] - D / 2, a * (1 - 0.2 * pr));
   S(LY.cur, 'background', `rgba(17,17,17,${(0.1 + 0.16 * pr).toFixed(3)})`);
 });
 onLate(t => updateTitles(t, darkAt(t)));
+
+// Speed ramps on the four full-page lines (rush in, hold on the line, regain the pace). Each adds 2 beats (1.5 s);
+// the time is the story moment the line has landed. See warpAt in core.js.
+warpAt(2.9);    // Put it behind.
+warpAt(41.72);  // Your photos are never uploaded. (holds before the lines leave at 41.82)
+warpAt(43.7);   // Just open it. (leaves at 43.8)
+warpAt(48.65);  // Your words, BEHIND anything.

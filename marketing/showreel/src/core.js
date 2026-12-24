@@ -4,8 +4,97 @@
 const QS = new URLSearchParams(location.search);
 const PORT = QS.get('o') === 'p';
 const W = PORT ? 1080 : 1920, H = PORT ? 1920 : 1080;
-const ACC = '#FF4D1C', INK = '#111111', PAPER = '#FFFFFF';
-const DUR = 60, BEAT = 0.5;
+const ACC = '#1F5BFF', INK = '#111111', PAPER = '#FFFFFF'; // accent: cobalt (round 3)
+const BEAT = 0.5; // story seconds
+
+// ---------- film time ----------
+// The scenes are written in story time (120 BPM, 2 s bars). The film plays them slower: K story seconds per film
+// second, so a bar lasts 3 s and every word stays up half as long again. Story 32-36 (the first cut of stickers,
+// 3D photo and depth clock) is replaced by a longer chapter written at story 100-112, and story 50-54 (the round-2
+// montage) by the showcase chapter at story 120-132.5 (scenes_s.js: turned text, a wall, blend, light and dark, not just people);
+// the film shows story 0-32, 100-112, 36-50, 120-132.5, then 54-61. The film clock then runs under the speed
+// ramps (below): window.seek takes output seconds.
+const K = 2 / 3;
+const SEGS = [{ s0: 0, s1: 32 }, { s0: 100, s1: 112 }, { s0: 36, s1: 50 }, { s0: 120, s1: 132.5 }, { s0: 54, s1: 61 }];
+{ let f = 0; for (const s of SEGS) { s.f0 = f; f += (s.s1 - s.s0) / K; s.f1 = f; } }
+const DUR = SEGS[SEGS.length - 1].f1; // film seconds
+window.DUR_FILM = DUR;
+function storyAt(T) {
+  for (const s of SEGS) if (T < s.f1) return s.s0 + (T - s.f0) * K;
+  const s = SEGS[SEGS.length - 1]; return s.s0 + (T - s.f0) * K;
+}
+// film time of a story moment; a moment between segments is read on the nearest one, so a probe a hair outside its
+// segment lands on the film's own neighbour (the camera, line and cursor run on film time, so they stay continuous)
+function filmOf(t) {
+  let best = SEGS[0], bd = Infinity;
+  for (const s of SEGS) { const d = t < s.s0 ? s.s0 - t : t > s.s1 ? t - s.s1 : 0; if (d < bd) { bd = d; best = s; } }
+  return best.f0 + (t - best.s0) / K;
+}
+// ---------- speed ramps (round 3) ----------
+// On top of the film clock runs the output clock (what the viewer sees). Around a few lines the copy wants to land,
+// the film rushes in a little faster, then all but holds on the frame, then picks its pace up again. A ramp is
+// written at the story moment it lands on (warpAt) and adds whole beats (0.75 s at 80 BPM), so the soundtrack's grid
+// still meets the pictures after it. SPD is the output clock's speed at the frame being drawn (film seconds per
+// output second): every speed the film measures (blur, subframes) is taken over SPD times the film interval, so
+// blur follows what the viewer sees, not the film underneath.
+let SPD = 1;
+const WARPS = [];
+const warpAt = (t, beats = 2) => WARPS.push({ t, beats });
+const WP = { rush: 0.7, peak: 1.55, hold: 0.1, regain: 0.75, dt: 0.001 };
+const WT = { keys: [], tab: null, dur: 0 };
+const smoothK = u => { u = clamp(u); return u * u * (3 - 2 * u); };
+// speed keys of one ramp, in output seconds from its start, for a hold of length h
+const rampKeys = h => [[0, 1], [WP.rush * 0.45, WP.peak], [WP.rush, WP.hold], [WP.rush + h, WP.hold], [WP.rush + h + WP.regain, 1]];
+function keysInt(keys, a, b) { // film seconds a stretch of keys plays, output a..b (numerically)
+  let s = 0; const n = Math.max(8, Math.ceil((b - a) / 0.002));
+  for (let i = 0; i < n; i++) { const x = a + ((i + 0.5) * (b - a)) / n; s += spdKeys(keys, x); }
+  return (s * (b - a)) / n;
+}
+function spdKeys(keys, x) {
+  if (x <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) if (x < keys[i][0]) { const [a, va] = keys[i - 1], [b, vb] = keys[i]; return lerp(va, vb, smoothK((x - a) / (b - a))); }
+  return keys[keys.length - 1][1];
+}
+// once every scene has registered its ramps: place them on the output clock and tabulate film time per output time
+function warpFinalize() {
+  WT.keys = []; let off = 0;
+  for (const w of WARPS.slice().sort((a, b) => a.t - b.t)) {
+    const add = w.beats * (BEAT / K);
+    // hold length that adds exactly `add` (the rest of the ramp is fixed): solve by bisection
+    let lo = 0, hi = 6;
+    for (let i = 0; i < 40; i++) { const h = (lo + hi) / 2, ks = rampKeys(h), L = ks[ks.length - 1][0]; if (L - keysInt(ks, 0, L) < add) lo = h; else hi = h; }
+    const ks = rampKeys((lo + hi) / 2), L = ks[ks.length - 1][0];
+    const B = filmOf(w.t), O0 = B - keysInt(ks, 0, WP.rush) + off; // the hold starts as the film reaches B
+    WT.keys.push({ O0, O1: O0 + L, ks, B });
+    off += add;
+  }
+  WT.dur = DUR + off;
+  const n = Math.ceil(WT.dur / WP.dt) + 2, tab = new Float64Array(n);
+  let b = 0;
+  for (let i = 1; i < n; i++) { const x = (i - 0.5) * WP.dt; b += spdAt(x) * WP.dt; tab[i] = b; }
+  WT.tab = tab;
+  window.DUR_FILM = WT.dur;
+}
+function spdAt(O) { for (const w of WT.keys) if (O >= w.O0 && O < w.O1) return spdKeys(w.ks, O - w.O0); return 1; }
+// film time at output time O, and back
+function baseOf(O) {
+  if (!WT.tab) return O;
+  const x = O / WP.dt, i = Math.max(0, Math.min(WT.tab.length - 2, Math.floor(x)));
+  return WT.tab[i] + (WT.tab[i + 1] - WT.tab[i]) * (x - i);
+}
+function outOf(T) {
+  if (!WT.tab) return T;
+  let lo = 0, hi = WT.tab.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (WT.tab[m] <= T) lo = m; else hi = m; }
+  const a = WT.tab[lo], b = WT.tab[hi];
+  return (lo + (b > a ? (T - a) / (b - a) : 0)) * WP.dt;
+}
+// the story moment h output seconds from story moment t (SPD times as much film)
+const sAt = (t, h) => storyAt(filmOf(t) + h * SPD);
+// keys written for the replaced bars (story 32-36 and 50-54) are left out of the film
+const cutOut = t => (t >= 31.99 && t < 36.0) || (t >= 49.99 && t < 54.0);
+const inS = t => t >= 119 && t < 133; // the showcase chapter
+const inR = t => t >= 99 && t < 113; // the stickers / 3D photo / depth clock chapter
 const SVGNS = 'http://www.w3.org/2000/svg';
 const DBG = QS.has('dbg');
 
@@ -104,23 +193,35 @@ const fx = n => n.toFixed(2);
 const ANCHOR = PORT ? [540, 1230] : [1400, 540];
 const REGION = PORT ? { x0: 0, y0: 540, x1: 1080, y1: 1920 } : { x0: 880, y0: 0, x1: 1920, y1: 1080 };
 const PH = { cx: ANCHOR[0], cy: ANCHOR[1], s: PORT ? 1.3 : 1.0, bw: 456, bh: 984, bez: 12, sw: 432, sh: 960 };
-// constant push: +4 % per bar, never resets, so each scene starts at the zoom the last one ended on
-const PUSH = t => Math.pow(1.04, t / 2);
-let CAM = null; // Track over [cx, cy, ln z]
+// The phone plays in a rounded window inset into the free region (so a crop reads as a frame, never as a cut edge);
+// the camera frames screen parts inside that window. Same centre as the region.
+const WIN_M = PORT ? 48 : 56, WIN_R = 44;
+const VIEW = { x0: REGION.x0 + WIN_M, y0: REGION.y0 + WIN_M, x1: REGION.x1 - WIN_M, y1: REGION.y1 - WIN_M };
+// constant push: +4 % per story bar, never resets, so each scene starts at the zoom the last one ended on. It runs on
+// film time (continuous across the chapter joins); within a segment it is the old law exactly.
+const PUSHF = T => Math.pow(1.04, (K * T) / 2);
+const PUSH = t => PUSHF(filmOf(t));
+let CAM = null; // Track over [cx, cy, ln z], on film time
 const camKeys = [];
-// frame a phone-screen rect (dp) so it fills `fill` of the free region
+// frame a phone-screen rect (dp) so it fills `fill` of the window
 function frameRect(u0, v0, u1, v1, fill = 0.86) {
   const a = ph2st(u0, v0), b = ph2st(u1, v1);
-  const rw = REGION.x1 - REGION.x0, rh = REGION.y1 - REGION.y0;
+  const rw = VIEW.x1 - VIEW.x0, rh = VIEW.y1 - VIEW.y0;
   const z = Math.min(rw / (b[0] - a[0]), rh / (b[1] - a[1])) * fill;
   return { c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z };
 }
 function camKey(t, fr, d = 0.6) { camKeys.push({ t, fr, d }); }
+// keys move to film time (springs stretched by 1/K, so they keep their shape); one chain of springs runs through the
+// whole film in film order, so every chapter starts where the one before it left the camera
 function buildCam() {
-  const keys = camKeys.map(k => ({ t: k.t, d: k.d, v: [k.fr.c[0], k.fr.c[1], Math.log(k.fr.z) - Math.log(PUSH(k.t + k.d))] }));
+  const keys = camKeys.filter(k => !cutOut(k.t)).map(k => {
+    const T = filmOf(k.t), d = k.d / K;
+    return { t: T, d, v: [k.fr.c[0], k.fr.c[1], Math.log(k.fr.z) - Math.log(PUSHF(T + d))] };
+  });
   CAM = Track(keys);
 }
-function cam(t) { const v = CAM(t); return { c: [v[0], v[1]], z: Math.exp(v[2]) * PUSH(t) }; }
+function camF(T) { const v = CAM(T); return { c: [v[0], v[1]], z: Math.exp(v[2]) * PUSHF(T) }; }
+const cam = t => camF(filmOf(t));
 const st2scr = (p, C) => [(p[0] - C.c[0]) * C.z + ANCHOR[0], (p[1] - C.c[1]) * C.z + ANCHOR[1]];
 function ph2st(u, v) { return [PH.cx + (u + PH.bez - PH.bw / 2) * PH.s, PH.cy + (v + PH.bez - PH.bh / 2) * PH.s]; }
 const ph2scr = (u, v, C) => st2scr(ph2st(u, v), C);
@@ -161,8 +262,8 @@ const MO = {
   filters: new Map(), blurred: new Set(), masked: new Set(), origins: new Map(), clips: new Map(),
   note(e, p, v) { const m = this.probe || this.R; let r = m.get(e); if (!r) m.set(e, (r = {})); r[p] = v; },
   frame(t, run) {
-    this.A.clear(); this.probe = this.A; run(t - MO_H);
-    this.B.clear(); this.probe = this.B; run(t + MO_H);
+    this.A.clear(); this.probe = this.A; run(t - MO_H * SPD);
+    this.B.clear(); this.probe = this.B; run(t + MO_H * SPD);
     this.probe = null; this.R.clear(); run(t);
     this.apply();
   },
@@ -289,9 +390,10 @@ const MO = {
 // blur), and the film takes enough subframes that they step at most 1.5 px (window.subframes).
 const SUBS = [];
 const subSpeed = f => SUBS.push(f);
-// fastest of a set of screen points, between the moments just before and after t
+// fastest of a set of screen points, between the moments just before and after t (film seconds apart, so speeds are
+// film px/s)
 function ptsSpeed(f, t) {
-  const a = f(t - MO_H), b = f(t + MO_H); let m = 0;
+  const a = f(sAt(t, -MO_H)), b = f(sAt(t, MO_H)); let m = 0;
   for (let i = 0; i < a.length; i++) m = Math.max(m, Math.hypot(b[i][0] - a[i][0], b[i][1] - a[i][1]));
   return m / (2 * MO_H);
 }
@@ -299,7 +401,7 @@ function ptsSpeed(f, t) {
 // pass's blur for that speed (sigma = speed / 360, in the mask's own units)
 function maskSweep(e, mb, width, t) {
   if (MO.probe) return;
-  const sig = Math.min(MO_SMAX, Math.abs(width(t + MO_H) - width(t - MO_H)) / (2 * MO_H) / 2 / 360);
+  const sig = Math.min(MO_SMAX, Math.abs(width(sAt(t, MO_H)) - width(sAt(t, -MO_H))) / (2 * MO_H) / 2 / 360);
   if (sig < 0.35) { e.removeAttribute('filter'); return; }
   mb.g.setAttribute('stdDeviation', sig.toFixed(2));
   e.setAttribute('filter', `url(#${mb.id})`);
@@ -403,25 +505,30 @@ function pathD(pts, closed) {
 // keys: {t, d, mode: 'draw'|'morph'|'travel'|'erase'|'hold', shape: (t, C) => {pts, closed}, w}
 const EDGE = [];
 function edgeKey(t, mode, shape, d = 0.25, extra = {}) { EDGE.push(Object.assign({ t, mode, shape, d }, extra)); }
+// once every scene has registered: keys of the replaced bars go, the rest move to film time, in film order (a key's
+// morph starts from the key before it in the film, so the line runs on across the chapter joins)
+function edgeFinalize() {
+  for (let i = EDGE.length - 1; i >= 0; i--) if (cutOut(EDGE[i].t)) EDGE.splice(i, 1);
+  for (const k of EDGE) k.T = filmOf(k.t);
+  EDGE.sort((a, b) => a.T - b.T);
+}
+function edgeIdx(T) { let i = -1; for (let k = 0; k < EDGE.length; k++) if (T >= EDGE[k].T) i = k; return i; }
 function edgeAt(t, C) {
   const r = edgeAt0(t, C);
   if (!r) return r;
-  let i = -1;
-  for (let k = 0; k < EDGE.length; k++) if (t >= EDGE[k].t) i = k;
-  const k = EDGE[i];
+  const k = EDGE[edgeIdx(filmOf(t))];
   if (k.clip) r.clip = k.clip(t, C);
   if (k.blurMax != null) r.blurMax = k.blurMax;
   return r;
 }
 function edgeAt0(t, C) {
-  let i = -1;
-  for (let k = 0; k < EDGE.length; k++) if (t >= EDGE[k].t) i = k;
+  const T = filmOf(t), i = edgeIdx(T);
   if (i < 0) return null;
-  const k = EDGE[i], u = clamp((t - k.t) / k.d);
+  const k = EDGE[i], tau = (T - k.T) * K, u = clamp(tau / k.d); // tau: story seconds since the key
   const w = k.w || 6.5;
   if (k.mode === 'hide') return null;
   const B = k.shape(t, C);
-  if (k.mode === 'draw') { const e = k.ease === 'spring' ? clamp(spr(t - k.t, wOf(k.d))) : expoOut(u, 6); const from = k.from || 0; return { pts: sub(B.pts, from, from + (1 - from) * e, B.closed), closed: false, w }; }
+  if (k.mode === 'draw') { const e = k.ease === 'spring' ? clamp(spr(tau, wOf(k.d))) : expoOut(u, 6); const from = k.from || 0; return { pts: sub(B.pts, from, from + (1 - from) * e, B.closed), closed: false, w }; }
   if (k.mode === 'erase') { const e = expoIn(u, 5); return e >= 1 ? null : { pts: sub(B.pts, e, 1, B.closed), closed: false, w }; }
   if (k.mode === 'erasefwd') { const e = expoInOut(u, 5); return e >= 1 ? null : { pts: sub(B.pts, 0, 1 - e, B.closed), closed: false, w }; }
   const prev = EDGE[i - 1];
@@ -429,7 +536,7 @@ function edgeAt0(t, C) {
   const A = prev.shape(t, C);
   const wa = prev.w || 6.5;
   if (k.mode === 'morph') {
-    const e = k.ease === 'expo' ? expoInOut(u, 6) : clamp(spr(t - k.t, wOf(k.d)));
+    const e = k.ease === 'expo' ? expoInOut(u, 6) : clamp(spr(tau, wOf(k.d)));
     const m = morph(A, B, e);
     return { pts: m.pts, closed: m.done, w: lerp(wa, w, e) };
   }
@@ -469,7 +576,7 @@ const onLoaded = f => AFTERLOAD.push(f);
 // big words that rise out of a baseline mask (macro type)
 function bigLine(parent, words, o = {}) {
   const root = el('div', 'mline', parent);
-  Object.assign(root.style, { position: 'absolute', left: '0px', top: '0px', whiteSpace: 'nowrap', fontSize: o.size + 'px', fontWeight: o.weight || 650, letterSpacing: (o.ls == null ? -0.045 : o.ls) + 'em', lineHeight: '1', color: o.color || '#fff' });
+  Object.assign(root.style, { position: 'absolute', left: '0px', top: '0px', whiteSpace: 'nowrap', fontSize: o.size + 'px', fontWeight: o.weight || 650, letterSpacing: (o.ls == null ? -0.045 : o.ls) + 'em', lineHeight: '1', color: o.color || INK });
   const ws = [];
   words.forEach(([w, t, acc], i) => {
     const m = el('span', 'twm', root);
