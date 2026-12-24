@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PlayCircleOutline
@@ -138,6 +139,9 @@ fun MoreScreen(
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Row("How it works", "Replay the quick tour", Icons.Outlined.PlayCircleOutline, onHowItWorks)
             Row("Privacy policy", "How your data is handled", Icons.Outlined.PrivacyTip, onPrivacy)
+            var about by remember { mutableStateOf(false) }
+            Row("About & credits", "Version, photo credits and licences", Icons.Outlined.Info) { about = true }
+            if (about) AboutDialog { about = false }
             // A themed ad below the options, never between them.
             com.hinterlay.app.ads.NativeAdCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             Text(

@@ -192,12 +192,6 @@ object TemplateArt {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
 
-    /** Credit line for each bundled photo (free stock; the licence asks for attribution). */
-    fun credit(photo: String): String? = if (photo in OWNER_PHOTOS) null else "Image by Freepik"
-
-    /** Photos the owner supplied for the nature and food set (no Freepik credit; see assets/templates/CREDITS.txt). */
-    private val OWNER_PHOTOS = setOf("nature", "river", "healthy", "thali", "fry", "ketchup")
-
     /**
      * A bundled photo and its subject cut-out at [w] x [h]. The cut-out comes from assets (made once with ML Kit), or from a
      * saved copy, or is found on the phone now and saved. Null cut-out = no clear subject.

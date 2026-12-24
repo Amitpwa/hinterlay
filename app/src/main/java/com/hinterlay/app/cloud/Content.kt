@@ -204,7 +204,7 @@ private object BuiltIn {
         Inspiration("n7", "Sauce boss", "Loud red caps behind the bottle, and a dip line under the hand.", null, listOf("Photo", "Food"),
             Preset("SAUCE", FontChoice.PASSION, c("#C1121F"), strokeWidth = 0.03f, strokeColor = Color.WHITE, photo = "ketchup", y = 0.2f, sizeRel = 0.3f,
                 more = listOf(Preset("BOSS", FontChoice.PASSION, c("#C1121F"), strokeWidth = 0.03f, strokeColor = Color.WHITE, photo = "ketchup", x = 0.25f, y = 0.56f, sizeRel = 0.19f), Preset("dip it. love it.", FontChoice.KAUSHAN, Color.WHITE, photo = "ketchup", x = 0.3f, y = 0.955f, sizeRel = 0.055f, curve = bend(-0.06f))))),
-        // Lifestyle photos (free stock from Freepik, credited in the app and in assets/templates/CREDITS.txt). Ordered so the same photo never sits next to itself. Every one puts the
+        // Lifestyle photos (free stock, credited once in More > About & credits and in assets/templates/CREDITS.txt). Ordered so the same photo never sits next to itself. Every one puts the
         // text behind the person, each in its own font; a few use perspective.
         Inspiration("p3", "Main character", "Gold letters behind the hair flip.", null, listOf("Photo", "3D"), Preset("MAIN CHARACTER", FontChoice.ANTON, material = TextMaterial.GOLD, photo = "flip", y = 0.13f, sizeRel = 0.16f, glow = 0.15f)),
         Inspiration("p7", "Work from happy", "Bold caps lying on the rug, tucked behind the laptop and the dog.", null, listOf("Photo", "3D"), Preset("WORK FROM HAPPY", FontChoice.BOWLBY, c("#FFB703"), strokeWidth = 0.035f, strokeColor = c("#1D1D1D"), photo = "wfh", perspective = FLOOR, y = 0.885f, sizeRel = 0.12f)),
