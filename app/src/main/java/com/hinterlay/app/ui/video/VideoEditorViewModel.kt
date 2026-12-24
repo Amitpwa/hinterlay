@@ -269,6 +269,78 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         _selection.value = Selection.Clip(second.id)
     }
 
+    /** Where a freeze frame goes against the clip under the playhead. */
+    enum class FreezeAt { BEFORE, SPLIT, AFTER }
+
+    /**
+     * Where to put the freeze when the playhead is [localMs] into a clip that plays for [playedMs]. Splitting a clip
+     * leaves two pieces, and a piece shorter than [MIN_CLIP_MS] can't exist, so near either end the freeze goes
+     * before or after the whole clip instead.
+     */
+    private fun freezePlacement(localMs: Long, playedMs: Long): FreezeAt {
+        val toEnd = playedMs - localMs
+        return when {
+            localMs >= MIN_CLIP_MS && toEnd >= MIN_CLIP_MS -> FreezeAt.SPLIT
+            // Too close to an end to split: hold before or after the whole clip, whichever end is nearer.
+            localMs <= toEnd -> FreezeAt.BEFORE
+            else -> FreezeAt.AFTER
+        }
+    }
+
+    /**
+     * Freeze frame: the picture at the playhead holds still for [lengthMs], then the clip plays on. The frame is saved
+     * as a JPEG and becomes a photo clip (no motion, the clip's own colour look) between the two halves of the clip;
+     * everything later on the timeline moves along with the video ([VideoProject.withGap]).
+     */
+    fun freezeAtPlayhead(lengthMs: Long = com.hinterlay.app.video.FREEZE_DEFAULT_MS) {
+        val p = _project.value
+        val at = _playhead.value
+        val (i, local) = p.clipAt(at) ?: return
+        val c = p.clips[i]
+        if (c.photo) return // a photo is already still
+        val src = c.sourceTimeMs(local)
+        viewModelScope.launch {
+            _busy.value = "Freezing the frame…"
+            // The exact frame, upright: the retriever path (as reversed clips use), long side up to 2560 px.
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    com.hinterlay.app.video.ClipFrames(ctx, c.uri, FREEZE_MAX_DIM, backwards = true).use { frames ->
+                        val b = frames.frameAt(src) ?: return@runCatching null
+                        java.io.File(ctx.filesDir, "video/media").apply { mkdirs() }.let { java.io.File(it, "freeze_${newId()}.jpg") }.also { out ->
+                            out.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                        }
+                    }
+                }.getOrNull()
+            }
+            _busy.value = null
+            if (file == null) { android.util.Log.w("VideoEditor", "freeze: no frame at $src ms of ${c.uri}"); return@launch }
+            val freeze = photoClip(Uri.fromFile(file), lengthMs).copy(motion = PhotoMotion.NONE, adjust = c.adjust)
+            val clipStart = p.clipStarts()[i]
+            val where = freezePlacement(local, c.playedMs)
+            val gapAt = when (where) { FreezeAt.BEFORE -> clipStart; FreezeAt.SPLIT -> at; FreezeAt.AFTER -> clipStart + c.playedMs }
+            edit { pr ->
+                val j = pr.clips.indexOfFirst { it.id == c.id }
+                if (j < 0) pr else {
+                    val cur = pr.clips[j]
+                    val parts: List<VideoClip> = when (where) {
+                        FreezeAt.BEFORE -> listOf(freeze.copy(transition = cur.transition, transitionMs = cur.transitionMs), cur.copy(transition = Transition.NONE))
+                        FreezeAt.AFTER -> listOf(cur, freeze)
+                        FreezeAt.SPLIT -> {
+                            // A reversed clip plays from trimEnd down to trimStart, so its first piece is the upper part.
+                            val first = if (cur.reversed) cur.copy(trimStartMs = src) else cur.copy(trimEndMs = src)
+                            val second = (if (cur.reversed) cur.copy(trimEndMs = src) else cur.copy(trimStartMs = src))
+                                .copy(id = newId(), transition = Transition.NONE)
+                            listOf(first, freeze, second)
+                        }
+                    }
+                    pr.withGap(gapAt, freeze.playedMs).copy(clips = pr.clips.toMutableList().apply { removeAt(j); addAll(j, parts) })
+                }
+            }
+            _selection.value = Selection.Clip(freeze.id)
+            seek(gapAt)
+        }
+    }
+
     fun moveClip(id: Long, by: Int) = edit { p ->
         val i = p.clips.indexOfFirst { it.id == id }; val j = (i + by).coerceIn(0, p.clips.lastIndex)
         if (i < 0 || i == j) p else p.copy(clips = p.clips.toMutableList().apply { add(j, removeAt(i)) })
@@ -842,6 +914,8 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     private fun newId(): Long { lastId = maxOf(lastId + 1, System.currentTimeMillis()); return lastId }
 
     companion object {
+        /** A freeze frame is saved with its long side at most this (sharp up to 1440p exports, small on disk). */
+        const val FREEZE_MAX_DIM = 2560
         const val PREVIEW_SHORT = 480
         /** Preview sound pieces, in 44.1 kHz frames: a short first one so Play answers at once, then 2 s. */
         const val FIRST_PIECE = Music.RATE / 2
