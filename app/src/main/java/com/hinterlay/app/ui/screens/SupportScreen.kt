@@ -90,13 +90,13 @@ fun SupportScreen(onBack: () -> Unit) {
                     )
                     Text(
                         if (lifetime) "No ads, ever, on every device signed in to your Google account. Thank you!"
-                        else "One payment of ${price(BillingManager.LIFETIME, "$100")}: Hinterlay is ad-free forever.",
+                        else "One payment of ${price(BillingManager.LIFETIME, "$49.99")}: Hinterlay is ad-free forever.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     if (!lifetime) {
                         Spacer(Modifier.height(4.dp))
                         PrimaryButton(
-                            "Go ad-free for life - ${price(BillingManager.LIFETIME, "$100")}",
+                            "Go ad-free for life - ${price(BillingManager.LIFETIME, "$49.99")}",
                             onClick = { buy(BillingManager.LIFETIME) },
                             modifier = Modifier.fillMaxWidth(),
                             icon = Icons.Filled.WorkspacePremium,

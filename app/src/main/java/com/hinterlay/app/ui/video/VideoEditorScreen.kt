@@ -342,6 +342,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
         }
         Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().navigationBarsPadding().imePadding()) {
             com.hinterlay.app.ads.EditorBanner()
+            LaunchedEffect(Unit) { com.hinterlay.app.ads.AdsManager.warmUpExportAds() }
             // ---- Preview ----
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Box(

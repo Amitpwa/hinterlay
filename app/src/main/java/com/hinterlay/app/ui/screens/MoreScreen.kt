@@ -111,7 +111,7 @@ fun MoreScreen(
                     })
                 },
             )
-            val (mark, setMark) = com.hinterlay.app.ui.components.rememberMarkToggle()
+            val (mark, setMark) = com.hinterlay.app.ui.components.rememberMarkToggle(offerAd = false)
             ListItem(
                 headlineContent = { Text("Made with Hinterlay mark") },
                 supportingContent = { Text("A small corner mark on exported photos") },
@@ -143,7 +143,7 @@ fun MoreScreen(
             Row("About & credits", "Version, photo credits and licences", Icons.Outlined.Info) { about = true }
             if (about) AboutDialog { about = false }
             // A themed ad below the options, never between them.
-            com.hinterlay.app.ads.NativeAdCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            com.hinterlay.app.ads.NativeAdCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), placement = "more")
             Text(
                 "Hinterlay ${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.bodySmall,

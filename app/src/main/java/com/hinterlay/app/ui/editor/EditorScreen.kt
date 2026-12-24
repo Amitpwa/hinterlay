@@ -416,6 +416,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                 .imePadding()
         ) {
             com.hinterlay.app.ads.EditorBanner()
+            LaunchedEffect(Unit) { com.hinterlay.app.ads.AdsManager.warmUpExportAds() }
             Box(
                 Modifier
                     .weight(1f)

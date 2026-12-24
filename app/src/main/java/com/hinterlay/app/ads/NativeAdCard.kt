@@ -43,15 +43,21 @@ fun rememberAdColors(): AdColors {
  * arrives, and nothing at all for ad-free users or before consent.
  */
 @Composable
-fun NativeAdCard(modifier: Modifier = Modifier, showMedia: Boolean = true) {
+fun NativeAdCard(modifier: Modifier = Modifier, showMedia: Boolean = true, placement: String? = null) {
     val allowed by AdsManager.canRequestAds.collectAsState()
     val adFree by com.hinterlay.app.data.AdFree.sessionActive.collectAsState()
     if (!allowed || adFree) return
     var ad by remember { mutableStateOf<NativeAd?>(null) }
-    DisposableEffect(Unit) {
+    DisposableEffect(placement) {
         var alive = true
-        AdsManager.loadNative { loaded -> if (alive) ad = loaded else loaded?.destroy() }
-        onDispose { alive = false; ad?.destroy() }
+        if (placement != null) {
+            // A list card: AdsManager keeps the ad for this spot, so scrolling away and back reuses it.
+            AdsManager.nativeFor(placement) { loaded -> if (alive) ad = loaded }
+            onDispose { alive = false }
+        } else {
+            AdsManager.loadNative { loaded -> if (alive) ad = loaded else loaded?.destroy() }
+            onDispose { alive = false; ad?.destroy() }
+        }
     }
     ad?.let { ThemedNativeAd(it, modifier, showMedia) }
 }

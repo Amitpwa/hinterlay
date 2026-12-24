@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * Create these in Play Console -> Monetize -> In-app products (all "Active"):
  *   tip_small, tip_medium, tip_large : consumable, any price (e.g. $1 / $5 / $20), repeatable
- *   lifetime_ad_free                 : one-time, set the price to $100 - removes ads forever
+ *   lifetime_ad_free                 : one-time, US $49.99, local prices per docs/PRICING_PPP.md - removes ads forever
  */
 object BillingManager {
     const val TIP_SMALL = "tip_small"
