@@ -23,7 +23,9 @@ onLoaded(L => {
   LT.blur = makeBlur(d, true);
 });
 // the line sits under the band while the phone is in frame, above everything otherwise
-const EDGE_UNDER = t => (t >= 4.0 && t < 40.12) || inR(t);
+// the line runs under the band and the stage while it outlines a phone whose content may pass over it (the payoff's
+// head coming out of the phone, the showcase phones); on top while it strikes and underlines words
+const EDGE_UNDER = t => (t >= 4.0 && t < 40.12) || inR(t) || (t >= 46.45 && t < 50.0) || inS(t);
 function centroid(pts) { let x = 0, y = 0; for (const p of pts) { x += p[0]; y += p[1]; } return [x / pts.length, y / pts.length]; }
 // How far p is from the line B, or null when its nearest spot lies past an open end of B: a part that is only drawn
 // in or wiped away there overlaps the line itself, so it never shows as a copy.
@@ -64,7 +66,8 @@ function lineMove(t) {
 // nothing moves more than 3 px between two subframes), or an svg edge a scene moves by attribute (SUBS in core.js),
 // which has no blur at all (at most 1.5 px).
 window.subframes = f => {
-  const T = f / 60, t = storyAt(T), zr = Math.abs(Math.log(camF(T + LM_H).z) - Math.log(camF(T - LM_H).z)) / (2 * LM_H);
+  SPD = spdAt(f / 60);
+  const T = baseOf(f / 60), t = storyAt(T), zr = Math.abs(Math.log(camF(T + LM_H * SPD).z) - Math.log(camF(T - LM_H * SPD).z)) / (2 * LM_H);
   const m = lineMove(t), bare = SUBS.reduce((v, g) => Math.max(v, g(t) || 0), 0);
   const need = Math.max(Math.max((PORT ? 800 : 700) * zr, m ? m.res : 0) / 180, bare / 90);
   return Math.max(3, Math.min(24, Math.ceil(need)));
@@ -109,3 +112,10 @@ onLate(t => {
   S(LY.cur, 'background', `rgba(17,17,17,${(0.1 + 0.16 * pr).toFixed(3)})`);
 });
 onLate(t => updateTitles(t, darkAt(t)));
+
+// Speed ramps on the four full-page lines (rush in, hold on the line, regain the pace). Each adds 2 beats (1.5 s);
+// the time is the story moment the line has landed. See warpAt in core.js.
+warpAt(2.9);    // Put it behind.
+warpAt(41.72);  // Your photos are never uploaded. (holds before the lines leave at 41.82)
+warpAt(43.7);   // Just open it. (leaves at 43.8)
+warpAt(48.65);  // Your words, BEHIND anything.

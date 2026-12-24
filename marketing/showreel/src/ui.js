@@ -150,12 +150,27 @@ function composite(parent, o) {
 }
 
 // ---------- phone ----------
+// A real phone: titanium frame, black glass with a thin bezel, punch-hole camera, side keys, a glass sheen over the
+// screen and a soft shadow under it (no hard edge). The screen keeps its 432 x 960 dp box, so every scene's layout
+// and every screen-to-stage mapping (ph2st) stays as it was.
 function buildPhone(parent) {
   const body = el('div', 'phone', parent);
   Object.assign(body.style, { width: PH.bw + 'px', height: PH.bh + 'px' });
+  // side keys first, so the frame's edge covers their inner end
+  const keys = [[208, 104], [340, 66]].map(([y, h]) => { const k = el('div', 'ph-btn', body); Object.assign(k.style, { left: PH.bw - 2.5 + 'px', top: y + 'px', height: h + 'px', zIndex: '-1' }); return k; });
+  el('div', 'ph-glass', body);
   const scr = el('div', 'scr', body);
   Object.assign(scr.style, { left: PH.bez + 'px', top: PH.bez + 'px', width: PH.sw + 'px', height: PH.sh + 'px' });
-  return { body, scr };
+  const cam = el('div', 'ph-cam', body);
+  Object.assign(cam.style, { left: PH.bw / 2 - 8.5 + 'px', top: PH.bez + 13 + 'px' });
+  const sheen = el('div', 'ph-sheen', body);
+  Object.assign(sheen.style, { left: PH.bez + 'px', top: PH.bez + 'px', width: PH.sw + 'px', height: PH.sh + 'px' });
+  return { body, scr, cam, sheen, keys };
+}
+// the glass sheen: a soft diagonal band that slides across the screen as the phone moves (u: 0..1 across)
+function phoneSheen(ph, u, a = 1) {
+  const x = lerp(-60, 160, u);
+  ph.sheen.style.background = `linear-gradient(115deg, rgba(255,255,255,0) ${(x - 18).toFixed(1)}%, rgba(255,255,255,${(0.07 * a).toFixed(3)}) ${x.toFixed(1)}%, rgba(255,255,255,${(0.02 * a).toFixed(3)}) ${(x + 9).toFixed(1)}%, rgba(255,255,255,0) ${(x + 20).toFixed(1)}%)`;
 }
 function statusBar(parent, dark) {
   const s = el('div', 'sbar' + (dark ? ' dark' : ''), parent,

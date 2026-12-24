@@ -107,13 +107,13 @@ function stkBuild(scr) {
   txt(sh, 20, 32, 392, 'font-size:22px;font-weight:600;color:#111', 'Cartoon sticker');
   txt(sh, 20, 66, 392, 'font-size:13.5px;line-height:1.45;color:#5f6068', 'Turn any photo into a cartoon, comic, pop-art or pencil sticker for WhatsApp. It works on people, pets and things, and runs on your phone.');
   const pb = bx(sh, 20, 134, 190, 200, ''); Object.assign(pb.style, { borderRadius: '16px', overflow: 'hidden', background: '#eee' });
-  const pim = el('img', 'abs', pb); pim.src = IMG.bg('boss'); Object.assign(pim.style, { left: '-30px', top: '-12px', width: '250px', height: '312px' });
+  const pim = el('img', 'abs', pb); pim.src = IMG.bg('u5c'); Object.assign(pim.style, { left: '-30px', top: '-12px', width: '250px', height: '312px' });
   const sb = bx(sh, 222, 134, 190, 200, ''); Object.assign(sb.style, { borderRadius: '16px', overflow: 'hidden', background: '#f0f0f2' });
   SC.stkHint = txt(sb, 0, 92, 190, 'font-size:13px;color:#8a8a90;text-align:center', 'Your sticker');
   SC.stkImgs = STK_LOOKS.map(([k]) => {
     const w = bx(sb, STB.x - 222, STB.y - (SH.top + 134), STB.w, STB.h, '');
     const im = el('img', 'abs', w); im.src = `assets/toon/${k}.png`;
-    const m = `url(${IMG.fg('boss')})`;
+    const m = `url(${IMG.fg('u5c')})`;
     Object.assign(im.style, { left: '0px', top: '0px', width: STB.w + 'px', height: STB.h + 'px', maskImage: m, WebkitMaskImage: m, maskSize: '100% 100%', WebkitMaskSize: '100% 100%' });
     return w;
   });
@@ -377,7 +377,7 @@ const LIB_T = 38.0, SRCH_T = 38.5, LT_T = 38.72, LT_DT = 0.065, FILT_T = 39.0;
 const LCARDS = [ // newest first; 'trip' = in the Trips folder
   { n: 'soft', video: '0:12', text: 'SOFT LIFE', font: 'Abril Fatface', y: 0.16 },
   { n: 'u3', text: 'SALT AIR', font: 'Bebas Neue', y: 0.2, trip: 1 },
-  { n: 'boss', text: 'BOSS MODE', font: 'Anton', y: 0.2 },
+  { n: 'chill', text: 'OUT OF OFFICE', font: 'Anton', y: 0.2 },
   { n: 'ride', text: 'RIDE OR DIE', font: 'Bebas Neue', y: 0.22, trip: 1 },
   { n: 'campus', video: '0:06', text: 'WEEKEND', font: 'Anton', y: 0.27 },
   { n: 'u4', text: 'CEO', font: 'Anton', y: 0.18 },
@@ -497,7 +497,7 @@ onSeek(t => { camUpdate(t); stkUpdate(t); d3Update(t); dkUpdate(t); expUpdate(t)
   const photoBox = t => ({ pts: ring(20, SH.top + 134 + sheetDy(t), 190, 200, 16), closed: true });
   const dieCut = t => {
     const dy = sheetDy(t), cx = STB.x + STB.w / 2, cy = STB.y + STB.h / 2 + dy;
-    return { pts: CONTOURS.boss.map(([u, v]) => { const x = STB.x + u * STB.w, y = STB.y + v * STB.h + dy; return P(cx + (x - cx) * 1.035, cy + (y - cy) * 1.025); }), closed: true };
+    return { pts: CONTOURS.u5c.map(([u, v]) => { const x = STB.x + u * STB.w, y = STB.y + v * STB.h + dy; return P(cx + (x - cx) * 1.035, cy + (y - cy) * 1.025); }), closed: true };
   };
   const depthLine = t => ({ pts: [P(slX(0), slY), P(Math.max(slX(0) + 1, slX(d3Frac(d3Strength(t)))), slY)], closed: false });
   const headArc = t => {
@@ -523,7 +523,7 @@ onSeek(t => { camUpdate(t); stkUpdate(t); d3Update(t); dkUpdate(t); expUpdate(t)
   edgeKey(32.55, 'travel', dieCut, 0.3);
   edgeKey(34.0, 'morph', depthLine, 0.32);
   edgeKey(35.0, 'morph', headArc, 0.36);
-  edgeKey(36.0, 'morph', chipRingOf(SC_REF('expRes'), 1, expDy), 0.36);
+  edgeKey(36.0, 'draw', chipRingOf(SC_REF('expRes'), 1, expDy), 0.36);
   edgeKey(36.25, 'morph', chipRingOf(SC_REF('expRes'), 3, expDy), 0.2);
   edgeKey(36.5, 'morph', chipRingOf(SC_REF('expFps2'), 0, expDy), 0.2);
   edgeKey(36.72, 'morph', goRing, 0.2);

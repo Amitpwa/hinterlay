@@ -4,9 +4,12 @@
 // every scene change; off-beat bass and claps once the phone is in; 16th hats and a soft arp in the video part; a
 // quieter stretch on the black stage; a riser into the biggest hit (the payoff); a bright A major chord when the
 // logo forms; the groove thins over the end card. Soft ticks where the cursor taps. Every sound is synthesised
-// here: no samples. Times are film seconds: F(story) places a story moment on the film.
+// here: no samples. Times are output seconds: F(story) places a story moment on the film, then through the speed
+// ramps (outOf). The grid runs on the output clock; every ramp adds whole beats, so the bars meet the pictures
+// again after it. While a ramp holds, the groove drops to the kick alone: the hold breathes.
 window.renderSoundtrack = async function renderSoundtrack() {
-  const SR = 48000, DUR = window.DUR_FILM, BEAT = 0.5 / K, BAR = 4 * BEAT, F = filmOf;
+  const SR = 48000, DUR = window.DUR_FILM, BEAT = 0.5 / K, BAR = 4 * BEAT, F = t => outOf(filmOf(t));
+  const held = O => spdAt(O) < 0.5;
   const PHONE = F(4), VID0 = F(16), VID1 = F(30), DARK0 = F(40), DARK1 = F(46), DROP = F(48), MONT0 = F(50), LOGO = F(54), CARD = F(56), FADE = F(58);
   const ctx = new OfflineAudioContext(2, SR * DUR, SR);
   // seeded noise, so every render is identical
@@ -121,10 +124,11 @@ window.renderSoundtrack = async function renderSoundtrack() {
     const v = t >= FADE - 1e-6 ? Math.max(0.12, 0.55 - ((t - FADE) / (DUR - FADE)) * 0.45) : t >= CARD - 1e-6 ? 0.8 : 1;
     kick(t, v);
     const inBar = Math.round((t % BAR) / BEAT) % 4; // 0..3
-    if (t >= PHONE - 1e-6 && t < CARD - 1e-6 && (inBar === 1 || inBar === 3) && !(t >= DARK1 - 1e-6 && t < DROP - 1e-6)) clap(t, t >= DARK0 - 1e-6 && t < DARK1 - 1e-6 ? 0.24 : 0.32);
+    if (t >= PHONE - 1e-6 && t < CARD - 1e-6 && (inBar === 1 || inBar === 3) && !held(t) && !(t >= DARK1 - 1e-6 && t < DROP - 1e-6)) clap(t, t >= DARK0 - 1e-6 && t < DARK1 - 1e-6 ? 0.24 : 0.32);
   }
   for (let t = BAR; t < CARD - 1e-6; t += BEAT / 4) { // hats
     const q = Math.round(t / (BEAT / 4)) % 4; // 0 on the beat, 2 on the off-beat
+    if (held(t)) continue;
     const video = (t >= VID0 - 1e-6 && t < VID1 - 1e-6) || (t >= MONT0 - 1e-6 && t < LOGO - 1e-6), dark = t >= DARK0 - 1e-6 && t < DARK1 - 1e-6;
     if (q === 2) hat(t, dark ? 0.08 : 0.11, 0.15, false);
     else if (video && (q === 1 || q === 3)) hat(t, 0.055, q === 1 ? -0.2 : 0.2);
@@ -151,8 +155,15 @@ window.renderSoundtrack = async function renderSoundtrack() {
   // the line's own moves: strikes, the count, the montage wipes, the QR sweep
   swish(F(42.5), 0.2, 0.06); swish(F(42.75), 0.2, 0.06);
   for (let k = 0; k < 12; k++) tick(F(44.02 + k * 0.055 * (1 - k / 30)), 1300 + k * 95, 0.045, 0);
-  for (let i = 0; i < 8; i++) swish(F(50 + i * 0.5), 0.3, 0.06, 600, 3200);
-  swish(F(53.75), 0.25, 0.05, 900, 4200); swish(F(56.1), 0.38, 0.06, 500, 2800);
+  // the showcase chapter (story 120-128.5): the phones glide in, the camera pushes in on the detail, taps on the controls
+  swish(F(49.8), 0.3, 0.06, 500, 3600); // the payoff phone whips out, the first showcase phone whips in
+  for (const t of [120.0, 122.0, 124.6]) hit(F(t));
+  for (const t of [122.0, 128.1]) swish(F(t), 0.32, 0.05, 600, 3000);
+  for (const t of [123.0, 125.35]) swish(F(t), 0.36, 0.045, 380, 1900); // zoom in
+  for (const t of [124.1, 126.65]) swish(F(t), 0.3, 0.035, 1900, 420); // zoom out
+  for (const t of [120.55, 122.42, 122.62, 123.4, 124.5, 124.98]) tick(F(t), 1850, 0.07, 0.1);
+  hit(F(127.1)); swish(F(127.1), 0.5, 0.05, 2600, 500); // dark mode
+  swish(F(56.1), 0.38, 0.06, 500, 2800);
   // stickers landing in the pack
   for (const a of RS.adds) tick(F(a), 2400, 0.05, 0.15);
   // the logo: a bright A major add9, rung like a bell
@@ -163,7 +174,7 @@ window.renderSoundtrack = async function renderSoundtrack() {
     }
   }
   // soft ticks on cursor taps
-  for (const [t0] of CUR.pressF) if (t0 < DUR) tick(t0, 1850, 0.07, 0.1);
+  for (const [t0] of CUR.pressF) { const o = outOf(t0); if (o < DUR) tick(o, 1850, 0.07, 0.1); }
 
   const buf = await ctx.startRendering();
   // normalise to -1 dBFS, short fade at the very end

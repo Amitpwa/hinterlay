@@ -28,7 +28,8 @@ deblur show_chart my_location filter_frames light_mode wifi signal_cellular_alt 
 arrow_forward more_vert volume_off radio_button_checked lens flip_camera_android keyboard_arrow_down play_circle sort
 add_circle drag_handle toggle_on tag_faces photo
 diamond ac_unit stop_circle sticky_note_2 swap_calls transform slow_motion_video fast_rewind insert_photo audiotrack
-noise_aware person camera hearing linear_scale burst_mode favorite timer folder_open image_search style`.split(/\s+/).filter(Boolean);
+noise_aware person camera hearing linear_scale burst_mode favorite timer folder_open image_search style
+dark_mode text_rotate_vertical rotate_90_degrees_ccw format_paint opacity brightness_6 blender`.split(/\s+/).filter(Boolean);
 
 const icons = {};
 const missing = [];

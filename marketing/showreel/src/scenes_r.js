@@ -30,12 +30,12 @@ function packBuild() {
   const L = SC.stk;
   // a sticker is the cut-out trimmed to its edges (StickerStore), so each cell shows the subject large, not the frame
   let u0 = 1, v0 = 1, u1 = 0, v1 = 0;
-  for (const [u, v] of CONTOURS.boss) { u0 = Math.min(u0, u); v0 = Math.min(v0, v); u1 = Math.max(u1, u); v1 = Math.max(v1, v); }
+  for (const [u, v] of CONTOURS.u5c) { u0 = Math.min(u0, u); v0 = Math.min(v0, v); u1 = Math.max(u1, u); v1 = Math.max(v1, v); }
   const room = PACK.s - 22, wd = Math.min(room / (u1 - u0), (room * STB.w) / STB.h / (v1 - v0)), hd = (wd * STB.h) / STB.w;
   SC.packCells = ['CARTOON', 'COMIC', 'POP'].map((k, i) => {
     const c = bx(L, PACK.x(i), PACK.y, PACK.s, PACK.s, ''); Object.assign(c.style, { borderRadius: '16px', background: '#f3f3f5', overflow: 'hidden' });
     const im = el('img', 'abs', c); im.src = `assets/toon/${k}.png`;
-    const m = `url(${IMG.fg('boss')})`;
+    const m = `url(${IMG.fg('u5c')})`;
     Object.assign(im.style, { left: (PACK.s / 2 - ((u0 + u1) / 2) * wd).toFixed(1) + 'px', top: (PACK.s / 2 - ((v0 + v1) / 2) * hd).toFixed(1) + 'px', width: wd.toFixed(1) + 'px', height: hd.toFixed(1) + 'px', maskImage: m, WebkitMaskImage: m, maskSize: '100% 100%', WebkitMaskSize: '100% 100%' });
     bx(c, PACK.s - 30, 6, 24, 24, '', icon('close', 18, '#8a8a90'));
     return c;
@@ -234,7 +234,7 @@ onSeek(t => {
   const photoBox = t => ({ pts: ring(20, SH.top + 134 + sheetDyR(t), 190, 200, 16), closed: true });
   const dieCut = t => {
     const dy = sheetDyR(t), cx = STB.x + STB.w / 2, cy = STB.y + STB.h / 2 + dy;
-    return { pts: CONTOURS.boss.map(([u, v]) => { const x = STB.x + u * STB.w, y = STB.y + v * STB.h + dy; return P(cx + (x - cx) * 1.035, cy + (y - cy) * 1.025); }), closed: true };
+    return { pts: CONTOURS.u5c.map(([u, v]) => { const x = STB.x + u * STB.w, y = STB.y + v * STB.h + dy; return P(cx + (x - cx) * 1.035, cy + (y - cy) * 1.025); }), closed: true };
   };
   const packRing = t => ({ pts: ring(20, SH.top + 492 + sheetDyR(t), 392, 48, 24), closed: true });
   const progLine = t => ({ pts: [P(32, 170), P(32 + Math.max(1, 368 * clamp(packFill(t))), 170)], closed: false });
@@ -269,9 +269,13 @@ onSeek(t => {
   edgeKey(104.0, 'morph', depthLine, 0.32);
   edgeKey(106.0, 'morph', behindRing, 0.36);
   edgeKey(107.0, 'morph', hairCk, 0.3);
-  edgeKey(107.48, 'morph', yellowRing, 0.28);
+  edgeKey(107.36, 'erase', hairCk, 0.16);
+  edgeKey(107.48, 'draw', yellowRing, 0.28);
   edgeKey(108.12, 'morph', gradRing, 0.24);
   edgeKey(109.0, 'morph', headArc, 0.36);
+  // round 3: a line resting on her head read as part of the design: once it has shown where the clock goes behind,
+  // it goes (the export sheet's ring then draws in from nothing)
+  edgeKey(109.5, 'erase', headArc, 0.3);
 
   onLoaded(() => {
     [SC.stkChips, SC.d3Chips, SC.dkChips, SC.ckFx].forEach(R => R.measure());
@@ -301,6 +305,8 @@ onSeek(t => {
   title(100.1, 101.85, [[['Photo', 100.1], ['to', 100.25]], [['sticker.', 100.38]]], [{ t: 100.6, icon: 'brush', label: 'Cartoon, comic, pop art, pencil' }, { t: 101.1, icon: 'face', label: 'People, pets and things' }]);
   title(102.15, 103.85, [[['Straight', 102.15], ['to', 102.3]], [['WhatsApp.', 102.43]]], [{ t: 102.6, icon: 'sticky_note_2', label: 'A pack of 3 in one tap' }, { t: 103.1, icon: 'emoji_emotions', label: 'Add to WhatsApp' }]);
   title(104.1, 105.85, [[['3D', 104.1], ['photos.', 104.25]]], [{ t: 104.6, icon: 'view_in_ar', label: 'Photos that move in 3D' }, { t: 105.1, icon: 'movie', label: 'Save as video' }]);
-  title(106.1, 108.75, [[['Depth', 106.1]], [['clock.', 106.25]]], [{ t: 106.6, icon: 'layers', label: 'Time behind the subject' }, { t: 107.1, icon: 'palette', label: 'Fonts, colours, effects' }]);
-  title(109.1, 111.75, [[['A', 109.1], ['live', 109.1]], [['wallpaper.', 109.25]]], [{ t: 109.6, icon: 'smartphone', label: 'Tilt to see the depth' }, { t: 110.1, icon: 'wallpaper', label: 'Lock screen and home' }]);
+  // portrait: one line, so the chips stay above the phone; landscape: two lines (the title column is 740 px wide)
+  const clockT = [['A', 106.1], ['clock', 106.22], ['behind', 106.35, true], ['you.', 106.47]];
+  title(106.1, 108.75, PORT ? [clockT] : [clockT.slice(0, 2), clockT.slice(2)], [{ t: 106.75, icon: 'photo', label: 'From any photo' }, { t: 107.15, icon: 'palette', label: 'Fonts, colours, effects' }]);
+  title(109.1, 111.75, [PORT ? [['Your', 109.1], ['lock', 109.22], ['screen,', 109.34]] : [['Lock', 109.1], ['screen,', 109.22]], [['in', 109.5], ['3D.', 109.62]]], [{ t: 109.85, icon: 'smartphone', label: 'Tilt to see the depth' }, { t: 110.25, icon: 'wallpaper', label: 'Or on your home screen' }]);
 })();

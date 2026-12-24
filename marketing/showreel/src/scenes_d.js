@@ -1,9 +1,9 @@
 'use strict';
-// Bars 21-30 (40-60 s): private, no account, reach, riser, payoff, montage, logo and end card.
-// Big type on the stage (black from 40.42 s, white from 54 s). Claims come from store/listing.md
-// ("Your photos and videos are never uploaded", "No account, no sign-up", the cut-out "runs on your phone");
-// 178 = the countries the app is offered in on Google Play. The montage looks are the app's own
-// Inspire templates (cloud/Content.kt presets: text, font, colour, size, position, stroke, perspective, look).
+// Bars 21-30 (40-50 s and 54-60 s of story): private, no account, reach, riser, payoff, logo and end card, all on the
+// light stage (round 3). Claims come from store/listing.md ("Your photos and videos are never uploaded",
+// "No account, no sign-up", "The subject cut-out ... run on your phone"); 178 = the countries the app is offered in
+// on Google Play. Story 50-54 (the round-2 montage) is cut: the film goes from the payoff to the showcase chapter
+// (scenes_s.js) and from there to the logo.
 
 const MD = {};
 const MD_L = !PORT;
@@ -19,9 +19,9 @@ function mdStage(t0, t1) {
 }
 const mdPt = (st, p, t) => mdAbout(p, st.z(t));
 // chip on the stage: unfolds from its left edge like the band chips
-function mdChip(parent, ic, label, t0, ink = '#fff', line = '#3a3a3e') {
+function mdChip(parent, ic, label, t0, ink = INK) {
   const e = el('div', 'tchip', parent, `${icon(ic, 30, ink)}<span>${label}</span>`);
-  Object.assign(e.style, { position: 'absolute', left: '0px', top: '0px', color: ink, borderColor: line });
+  Object.assign(e.style, { position: 'absolute', left: '0px', top: '0px', color: ink });
   const c = { e, t0, w: 0, h: 0 };
   c.place = (x, y) => { c.w = e.offsetWidth; c.h = e.offsetHeight; S(e, 'left', x.toFixed(1) + 'px'); S(e, 'top', y.toFixed(1) + 'px'); };
   c.run = (t, tOut) => {
@@ -45,33 +45,29 @@ const STRIKE = [42.5, 0.22], STRIKE2 = [42.75, 0.22], P2_OUT = 43.0, OPEN_OUT = 
 const P3 = MD_L ? { s: 180, y: 415, hz: 560, s2: 76, y2: 668 } : { s: 290, y: 690, sb: 128, yb: 900, hz: 1032, s2: 62, y2: 1142 };
 const COUNT = [44.0, 0.75], P3_OUT = 45.8;
 // ---------------- bars 24-25: riser and payoff ----------------
-const F1 = MD_L ? { x: 528, y: 0, w: 864, h: 1080 } : { x: 0, y: 285, w: 1080, h: 1350 };
-const F0 = { x: F1.x + F1.w * 0.1, y: F1.y + F1.h * 0.1, w: F1.w * 0.8, h: F1.h * 0.8 };
-const PAY_T = 48.0, GROW = [47.75, 0.25];
-const frameAt = t => { const e = expoInOut((t - GROW[0]) / GROW[1], 4); return { x: lerp(F0.x, F1.x, e), y: lerp(F0.y, F1.y, e), w: lerp(F0.w, F1.w, e), h: lerp(F0.h, F1.h, e) }; };
+// The photo plays in a phone. "BEHIND" runs across the whole stage, in front of the phone and behind her, and her
+// head and raised arm come up out of the phone: the cut-out is drawn over everything, clipped to the screen below
+// the screen's top edge and free above it.
+const PAY = MD_L ? { s: 0.78, cx: 960, scrTop: 255 } : { s: 0.92, cx: 540, scrTop: 720 };
+PAY.bw = PH.bw * PAY.s; PAY.bh = PH.bh * PAY.s;
+PAY.x = PAY.cx - PAY.bw / 2; PAY.y = PAY.scrTop - PH.bez * PAY.s; PAY.cy = PAY.y + PAY.bh / 2;
+PAY.scr = { x: PAY.x + PH.bez * PAY.s, y: PAY.scrTop, w: PH.sw * PAY.s, h: PH.sh * PAY.s };
+// the photo: her neck on the screen's top edge (photo y 0.43), her middle on the screen's middle (photo x 0.37)
+const PCUT = 0.43, PCX = 0.37, ARM_V = 0.505; // ride cut-out: her raised arm ends at 0.49 of the photo height
+PAY.ph = (() => { const h = PAY.scr.h / (1 - PCUT), w = 0.8 * h; return { x: PAY.cx - PCX * w, y: PAY.scrTop - PCUT * h, w, h }; })();
+// the word: landscape across her body (the screen edge limits what hides it, so B-E and N-D stay whole); portrait
+// above the phone with its lower half behind her head (in 1080 px her body would hide four of the six letters)
+const BEH = MD_L ? { size: 390, v: 0.555 } : { size: 270, v: 0.25 };
+const PAY_T = 48.0, GROW = [47.75, 0.25], PAY_IN = [46.5, 0.36], PAY_OUT = [49.78, 0.22];
+const payScale = t => lerp(0.92, 1, expoInOut((t - GROW[0]) / GROW[1], 4));
+const payShift = t => -0.8 * W * expoIn(clamp((t - PAY_OUT[0]) / PAY_OUT[1]), 4); // whips out to the left
+// the payoff group: scale about the phone's centre, then the whip (stage point -> stage point)
+const payMap = (p, t) => { const k = payScale(t); return [PAY.cx + (p[0] - PAY.cx) * k + payShift(t), PAY.cy + (p[1] - PAY.cy) * k]; };
 const drift = t => easeIO(clamp((t - 48.45) / 1.05));
-const BEH = MD_L ? { size: 390, base: 0.38 } : { size: 256, base: 0.35 };
-// ---------------- bars 26-27: montage (8 of the app's Inspire templates) ----------------
-const LOOKS8 = [
-  { n: 'boss', text: 'BOSS MODE', font: 'Archivo Black', color: '#111111', y: 0.19, size: 0.26 },
-  { n: 'campus', text: 'CAMPUS LIFE', font: 'Luckiest Guy', color: '#14213D', y: 0.46, size: 0.21 },
-  { n: 'lol', text: 'PLOT TWIST', font: 'Bangers', color: '#FF4081', stroke: 0.04, strokeColor: '#FFFFFF', y: 0.16, size: 0.24 },
-  { n: 'soft', text: 'SOFT LIFE', font: 'Abril Fatface', color: '#FFFFFF', ls: 0.06, y: 0.16, size: 0.2 },
-  { n: 'slow', text: 'SLOW MORNINGS', font: 'Yeseva One', color: '#2B2B2B', persp: 'WALL_R', y: 0.2, size: 0.14 },
-  { n: 'chill', text: 'OUT OF OFFICE', font: 'Alfa Slab One', color: '#F5F0E6', stroke: 0.04, strokeColor: '#1E4D2B', y: 0.11, size: 0.13 },
-  { n: 'dnd', text: 'DO NOT DISTURB', font: 'Bebas Neue', color: '#FFFFFF', ls: 0.06, y: 0.2, size: 0.145, look: 'Cinema' },
-  { n: 'wfh', text: 'WORK FROM HAPPY', font: 'Bowlby One', color: '#FFB703', stroke: 0.035, strokeColor: '#1D1D1D', persp: 'FLOOR', y: 0.885, size: 0.12 },
-];
-const MT0 = 50.0, MDT = 0.5, MWD = 0.3, WHITE_T = [53.75, 0.25];
-const mDir = i => (i % 2 === 0 ? 1 : -1);
-const wipeU = (i, t) => expoInOut((t - (MT0 + i * MDT)) / MWD, 3);
-// the wipes run across the frame in landscape and down/up it in portrait (where the frame fills the width),
-// so the line always stays on screen and the last wipe leaves it on a frame edge inside the picture
-const MA0 = MD_L ? F1.x : F1.y, MAL = MD_L ? F1.w : F1.h;
-function montageX(t) { // stage position of the wipe line: x in landscape, y in portrait
-  let x = MA0;
-  for (let i = 0; i < LOOKS8.length; i++) { if (t < MT0 + i * MDT) break; const u = wipeU(i, t); x = mDir(i) > 0 ? MA0 + u * MAL : MA0 + MAL - u * MAL; }
-  return x;
+// outline of the phone for the line (7 px outside the frame), in stage coordinates
+function payRing(t) {
+  const a = payMap([PAY.x - 7, PAY.y - 7], t), b = payMap([PAY.x + PAY.bw + 7, PAY.y + PAY.bh + 7], t);
+  return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1], r: (62 * PAY.s + 7) * payScale(t) };
 }
 // ---------------- bars 28-30: logo and end card ----------------
 const LG0 = MD_L ? { T: 400, tx: 760, ty: 150, hy: 690, hs: 150, gy: 815, gs: 62 } : { T: 440, tx: 320, ty: 520, hy: 1110, hs: 160, gy: 1240, gs: 64 };
@@ -79,6 +75,9 @@ const LG1 = MD_L ? { s: 0.64, dx: -400, dy: -140.4 } : { s: 0.6, dx: 0, dy: -506
 const QRB = MD_L ? { x: 1190, y: 150, s: 500, capY: 714 } : { x: 260, y: 860, s: 560, capY: 1492 };
 const ENDP = MD_L ? { pillX: 560, pillY: 645, pillH: 92, pillF: 38, byY: 868, byS: 32 } : { pillX: 540, pillY: 690, pillH: 96, pillF: 40, byY: 1640, byS: 34 };
 const LOGO_T = 54.0, MOVE_T = 56.0, QR_SWEEP = [56.1, 0.38];
+// the official Google Play badge, used only once its file is in assets/badge/ (prep.mjs then sets BADGE_SRC);
+// until then the end card shows a plain black pill with the words (no home-made Play logo: Google's badge rules)
+const BADGE_SRC = window.BADGE_SRC || null;
 const moveE = t => clamp(spr(t - MOVE_T, wOf(0.5)), 0, 1.02);
 // group transform: logo + wordmark + tagline move together to the end-card column
 function grpMap(p, t) {
@@ -97,59 +96,63 @@ const H_PATH = 'M31,27h11v17h24v-17h11v46h-11v-19h-24v19h-11z', PEAK = 'M16,86L3
 onBuild(() => {
   // bar 21
   MD.s1 = mdStage(40.0, 42.0);
-  MD.p1a = bigLine(MD.s1.d, [['Your', 40.5], ['photos', 40.62], ['are', 40.75]], { size: P1.size, color: '#fff' });
-  MD.p1b = bigLine(MD.s1.d, [['never', 41.0], ['uploaded.', 41.12]], { size: P1.size, color: '#fff' });
-  MD.p1c = [mdChip(MD.s1.d, 'cloud_off', 'No uploads', 41.25), mdChip(MD.s1.d, 'smartphone', 'Runs on your phone', 41.5)];
+  MD.p1a = bigLine(MD.s1.d, [['Your', 40.5], ['photos', 40.62], ['are', 40.75]], { size: P1.size });
+  MD.p1b = bigLine(MD.s1.d, [['never', 41.0, true], ['uploaded.', 41.12]], { size: P1.size });
+  MD.p1c = [mdChip(MD.s1.d, 'smartphone', 'The cut-out runs on your phone', 41.25), mdChip(MD.s1.d, 'cloud_off', 'Same for videos', 41.33)];
   // photo, video and voice icons inside the phone's outline (in the world, so they ride the camera)
   MD.ic = el('div', null, LY.world);
   Object.assign(MD.ic.style, { position: 'absolute', left: '0px', top: '0px', width: PH.bw + 'px', height: PH.bh + 'px', transformOrigin: '0 0' });
   tf(MD.ic, PH.cx - (PH.bw * PH.s) / 2, PH.cy - (PH.bh * PH.s) / 2, PH.s);
   MD.icons = [['image', 'Photos', 40.75], ['movie', 'Videos', 40.87], ['mic', 'Voice', 41.0]].map(([ic, lab, t0], i) => {
     const m = bx(MD.ic, PH.bez + 86, PH.bez + 175 + i * 210, 260, 190, ''); m.style.overflow = 'hidden';
-    const inner = el('div', null, m, `${icon(ic, 112, '#fff')}<div style="font-size:32px;font-weight:550;color:#fff;margin-top:6px">${lab}</div>`);
+    const inner = el('div', null, m, `${icon(ic, 112, INK)}<div style="font-size:32px;font-weight:550;color:${INK};margin-top:6px">${lab}</div>`);
     inner.style.textAlign = 'center';
     return { inner, t0 };
   });
   // bar 22
   MD.s2 = mdStage(42.0, 44.0);
   const mk = (w, t0, col) => bigLine(MD.s2.d, [[w, t0]], { size: NA.s, color: col });
-  MD.acc = mk('Account', 42.0, '#fff'); MD.accG = mk('Account', 42.0, '#55555b');
-  MD.sgn = mk('Sign-up', 42.25, '#fff'); MD.sgnG = mk('Sign-up', 42.25, '#55555b');
+  MD.acc = mk('Account', 42.0, INK); MD.accG = mk('Account', 42.0, '#b4b7bf');
+  MD.sgn = mk('Sign-up', 42.25, INK); MD.sgnG = mk('Sign-up', 42.25, '#b4b7bf');
   for (const L of [MD.accG, MD.sgnG]) { // the grey copy carries its own scar, so it leaves with the word
     const i = L.ws[0].i; i.style.position = 'relative';
-    const sc = el('span', null, i); Object.assign(sc.style, { position: 'absolute', left: '-0.05em', right: '-0.05em', top: '0.56em', height: '6.5px', marginTop: '-3.25px', borderRadius: '4px', background: '#55555b' });
+    const sc = el('span', null, i); Object.assign(sc.style, { position: 'absolute', left: '-0.05em', right: '-0.05em', top: '0.56em', height: '6.5px', marginTop: '-3.25px', borderRadius: '4px', background: '#b4b7bf' });
   }
-  MD.open = bigLine(MD.s2.d, [['Just', 43.17], ['open', 43.29], ['it.', 43.41]], { size: NA.s2, color: '#fff' });
+  MD.open = bigLine(MD.s2.d, [['Just', 43.17], ['open', 43.29], ['it.', 43.41]], { size: NA.s2 });
   // bar 23
   MD.s3 = mdStage(44.0, 46.0);
-  if (MD_L) MD.n178 = bigLine(MD.s3.d, [['178', COUNT[0]], ['countries', 44.25]], { size: P3.s, color: '#fff' });
-  else { MD.n178 = bigLine(MD.s3.d, [['178', COUNT[0]]], { size: P3.s, color: '#fff' }); MD.n178b = bigLine(MD.s3.d, [['countries', 44.25]], { size: P3.sb, color: '#fff' }); }
+  if (MD_L) MD.n178 = bigLine(MD.s3.d, [['178', COUNT[0]], ['countries', 44.25]], { size: P3.s });
+  else { MD.n178 = bigLine(MD.s3.d, [['178', COUNT[0]]], { size: P3.s }); MD.n178b = bigLine(MD.s3.d, [['countries', 44.25]], { size: P3.sb }); }
   Object.assign(MD.n178.ws[0].i.style, { fontVariantNumeric: 'tabular-nums', textAlign: 'right' });
-  MD.dev = bigLine(MD.s3.d, [['Free', 45.0], ['on', 45.12], ['Google', 45.25], ['Play.', 45.37]], { size: P3.s2, color: '#fff', weight: 600, ls: -0.03 });
-  // bars 24-25: the photo frame, the words behind her, her cut-out in front
-  MD.s4 = mdStage(46.0, 50.3);
+  MD.dev = bigLine(MD.s3.d, [['Free', 45.0], ['on', 45.12], ['Google', 45.25], ['Play.', 45.37]], { size: P3.s2, weight: 600, ls: -0.03 });
+  // bars 24-25: the phone, the word behind her, her cut-out in front (coming out over the phone's top)
+  MD.s4 = mdStage(46.0, 50.02);
   MD.yw = MD_L
-    ? [bigLine(MD.s4.d, [['Your', 46.0]], { size: 140, color: '#fff' }), bigLine(MD.s4.d, [['words,', 46.12]], { size: 140, color: '#fff' })]
-    : [bigLine(MD.s4.d, [['Your', 46.0], ['words,', 46.12]], { size: 120, color: '#fff' })];
-  MD.fr = el('div', null, MD.s4.d);
-  Object.assign(MD.fr.style, { position: 'absolute', left: F1.x + 'px', top: F1.y + 'px', width: F1.w + 'px', height: F1.h + 'px', transformOrigin: '0 0' });
-  MD.plW = bx(MD.fr, 0, 0, F1.w, F1.h, ''); MD.plW.style.overflow = 'hidden';
-  MD.plate = el('canvas', 'abs', MD.plW); MD.plate.width = 1080; MD.plate.height = 1350;
-  Object.assign(MD.plate.style, { left: '0px', top: '0px', width: F1.w + 'px', height: F1.h + 'px', transformOrigin: '50% 50%' });
-  MD.beh = bigLine(MD.fr, [['BEHIND', PAY_T - 0.04, true]], { size: BEH.size, weight: 800, ls: -0.05, dIn: 0.3 });
-  MD.fgW = bx(MD.fr, 0, 0, F1.w, F1.h, '');
-  MD.fg = el('img', 'abs', MD.fgW); MD.fg.src = IMG.fg('flip');
-  Object.assign(MD.fg.style, { left: '0px', top: '0px', width: F1.w + 'px', height: F1.h + 'px' });
-  MD.any = bigLine(MD.s4.d, [['anything.', 48.25]], { size: MD_L ? 88 : 120, color: '#fff' });
-  MD.flipBg = el('img', null, document.body); MD.flipBg.src = IMG.bg('flip'); Object.assign(MD.flipBg.style, { position: 'absolute', left: '-10px', top: '-10px', width: '1px', height: '1px', opacity: '0' });
-  // bars 26-27
-  MD.s5 = mdStage(MT0, 54.02);
-  MD.looks = LOOKS8.map(L => {
-    const d = bx(MD.s5.d, F1.x, F1.y, F1.w, F1.h, ''); d.style.overflow = 'hidden';
-    d.comp = composite(d, { fit: 0.94, photo: L.n, w: F1.w, h: F1.h, text: L.text, font: L.font, color: L.color, size: L.size, y: L.y, ls: L.ls || 0, stroke: L.stroke, strokeColor: L.strokeColor, persp: L.persp, look: L.look });
-    return d;
-  });
-  MD.white = bx(MD.s5.d, -60, -60, W + 120, H + 120, ''); MD.white.style.background = '#fff';
+    ? [bigLine(MD.s4.d, [['Your', 46.0]], { size: 140 }), bigLine(MD.s4.d, [['words,', 46.12]], { size: 140 })]
+    : [bigLine(MD.s4.d, [['Your', 46.0], ['words,', 46.12]], { size: 120 })];
+  MD.pg = el('div', null, MD.s4.d);
+  Object.assign(MD.pg.style, { position: 'absolute', left: '0px', top: '0px', width: W + 'px', height: H + 'px', transformOrigin: '0 0' });
+  MD.ph = buildPhone(MD.pg);
+  tf(MD.ph.body, PAY.x, PAY.y, PAY.s);
+  // the plate (photo with the subject filled in) inside the screen, in screen units
+  MD.plate = el('canvas', 'abs', MD.ph.scr); MD.plate.width = 1080; MD.plate.height = 1350;
+  Object.assign(MD.plate.style, { left: (PAY.ph.x - PAY.scr.x) / PAY.s + 'px', top: (PAY.ph.y - PAY.scr.y) / PAY.s + 'px', width: PAY.ph.w / PAY.s + 'px', height: PAY.ph.h / PAY.s + 'px', transformOrigin: '50% 50%' });
+  MD.beh = bigLine(MD.pg, [['BEHIND', PAY_T - 0.04, true]], { size: BEH.size, weight: 800, ls: -0.05, dIn: 0.3 });
+  // the cut-out: free above the screen's top edge, clipped to the screen (rounded bottom corners) below it
+  MD.fgW = bx(MD.pg, PAY.ph.x, PAY.ph.y, PAY.ph.w, PAY.ph.h, '');
+  {
+    const sx = PAY.scr.x - PAY.ph.x, sy = PAY.scr.y - PAY.ph.y, sw = PAY.scr.w, sh = PAY.scr.h, r = 48 * PAY.s, n = 8;
+    const yc = Math.max(sy, ARM_V * PAY.ph.h); // outside the screen the cut-out is free down to just under her raised arm
+    const pts = [[-60, -60], [PAY.ph.w + 60, -60], [PAY.ph.w + 60, yc], [sx + sw, yc]];
+    for (let i = 0; i <= n; i++) { const a = (Math.PI / 2) * (i / n); pts.push([sx + sw - r + r * Math.cos(a), sy + sh - r + r * Math.sin(a)]); }
+    for (let i = 0; i <= n; i++) { const a = Math.PI / 2 + (Math.PI / 2) * (i / n); pts.push([sx + r + r * Math.cos(a), sy + sh - r + r * Math.sin(a)]); }
+    pts.push([sx, yc], [-60, yc]);
+    MD.fgW.style.clipPath = `polygon(${pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',')})`;
+  }
+  MD.fg = el('img', 'abs', MD.fgW); MD.fg.src = IMG.fg('ride');
+  Object.assign(MD.fg.style, { left: '0px', top: '0px', width: PAY.ph.w + 'px', height: PAY.ph.h + 'px' });
+  MD.any = bigLine(MD.s4.d, [['anything.', 48.25]], { size: MD_L ? 88 : 120 });
+  MD.payBg = el('img', null, document.body); MD.payBg.src = IMG.bg('ride'); Object.assign(MD.payBg.style, { position: 'absolute', left: '-10px', top: '-10px', width: '1px', height: '1px', opacity: '0' });
   // bars 28-30
   MD.s6 = mdStage(LOGO_T, 61);
   MD.grp = el('div', null, MD.s6.d);
@@ -181,10 +184,14 @@ onBuild(() => {
   QR.rows.forEach((row, y) => { for (let x = 0; x < n; x++) if (row[x] === '1') { let k = x; while (k < n && row[k] === '1') k++; dq += `M${x},${y}h${k - x}v1h${x - k}z`; x = k - 1; } });
   sv('path', { d: dq, fill: '#000' }, MD.qr);
   MD.scan = bigLine(MD.s6.d, [['Scan', 57.0], ['to', 57.06], ['download', 57.12]], { size: MD_L ? 36 : 40, color: '#55555b', weight: 550, ls: -0.01 });
+  // the pill: the outer box is the one shown and hidden (vis() sets display), the inner one centres the words
   MD.pill = bx(MD.s6.d, 0, 0, null, ENDP.pillH, '');
-  Object.assign(MD.pill.style, { background: '#111', borderRadius: '999px', padding: `0 ${MD_L ? 40 : 46}px`, display: 'flex', alignItems: 'center', overflow: 'hidden', whiteSpace: 'nowrap' });
-  MD.pillT = el('span', null, MD.pill, 'Free on Google Play');
-  Object.assign(MD.pillT.style, { display: 'inline-block', color: '#fff', fontSize: ENDP.pillF + 'px', fontWeight: '600', letterSpacing: '-0.01em' });
+  Object.assign(MD.pill.style, { borderRadius: '999px', overflow: 'hidden' });
+  MD.pillIn = el('div', null, MD.pill);
+  Object.assign(MD.pillIn.style, { height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: `0 ${MD_L ? 46 : 52}px`, background: INK, whiteSpace: 'nowrap' });
+  MD.pillT = el('span', null, MD.pillIn, 'Free on Google Play');
+  Object.assign(MD.pillT.style, { display: 'block', color: '#fff', fontSize: ENDP.pillF + 'px', fontWeight: '600', letterSpacing: '-0.01em', lineHeight: '1', paddingTop: '0.06em' });
+  if (BADGE_SRC) { MD.badge = el('img', 'abs', MD.s6.d); MD.badge.src = BADGE_SRC; }
   MD.by = bigLine(MD.s6.d, [['Made', 58.0], ['in', 58.05], ['love', 58.1], ['with', 58.15], ['Hinterlay.', 58.2], ['By', 58.3], ['Ashutosh', 58.36], ['Pandey.', 58.42]], { size: ENDP.byS, color: '#5f6068', weight: 500, ls: -0.01 });
 });
 
@@ -200,14 +207,18 @@ onLoaded(() => {
   if (MD_L) MD.n178.place(cx, P3.y); else { MD.n178.place(cx, P3.y); MD.n178b.place(cx, P3.yb); }
   MD.n178.ws[0].i.style.minWidth = MD.n178.ws[0].i.offsetWidth + 'px';
   MD.dev.place(cx, P3.y2);
-  if (MD_L) { MD.yw[0].place(90, 430, 'l'); MD.yw[1].place(90, 430 + 140 * 1.02, 'l'); } else MD.yw[0].place(cx, 300);
-  MD.beh.place(F1.w / 2, BEH.base * F1.h - 0.345 * BEH.size);
-  if (MD_L) MD.any.place(1410, 930, 'l'); else MD.any.place(cx, 1760);
-  MD.plate.getContext('2d').drawImage(plateOf(MD.flipBg, MD.fg), 0, 0);
-  MD.looks.forEach(d => d.comp.set());
+  if (MD_L) { MD.yw[0].place(90, 430, 'l'); MD.yw[1].place(90, 430 + 140 * 1.02, 'l'); } else MD.yw[0].place(cx, 220);
+  MD.beh.place(PAY.cx, PAY.ph.y + BEH.v * PAY.ph.h);
+  if (MD_L) MD.any.place(1330, 930, 'l'); else MD.any.place(cx, 1745);
+  MD.plate.getContext('2d').drawImage(plateOf(MD.payBg, MD.fg), 0, 0);
   MD.hint.place(cx, LG0.hy); MD.tag.place(cx, LG0.gy);
   MD.scan.place(QRB.x + QRB.s / 2, QRB.capY);
   const pw = MD.pill.offsetWidth; S(MD.pill, 'left', (ENDP.pillX - pw / 2).toFixed(1) + 'px'); S(MD.pill, 'top', ENDP.pillY + 'px'); MD.pillW = pw;
+  if (MD.badge && MD.badge.naturalWidth) { // the badge takes the pill's place, at the pill's height (its own margins included)
+    const bh = ENDP.pillH * 1.3, bw = bh * (MD.badge.naturalWidth / MD.badge.naturalHeight);
+    Object.assign(MD.badge.style, { left: (ENDP.pillX - bw / 2).toFixed(1) + 'px', top: (ENDP.pillY + ENDP.pillH / 2 - bh / 2).toFixed(1) + 'px', width: bw.toFixed(1) + 'px', height: bh.toFixed(1) + 'px' });
+    MD.pillW = bw * 0.87; MD.useBadge = true;
+  }
   MD.by.place(MD_L ? ENDP.pillX : cx, ENDP.byY);
   // "behind" in the tagline, in group coordinates (for the closing underline)
   const w = MD.tag.ws[3].m; MD.behBox = { x: MD.tag.x + w.offsetLeft, y: MD.tag.y + w.offsetTop, w: w.offsetWidth, h: w.offsetHeight };
@@ -246,35 +257,23 @@ onSeek(t => {
   // bars 24-25
   if (MD.s4.upd(t)) {
     for (const L of MD.yw) L.run(t, 47.68, -1);
-    const f = frameAt(t), k = f.w / F1.w;
-    S(MD.fr, 'transform', `translate(${(f.x - F1.x).toFixed(2)}px,${(f.y - F1.y).toFixed(2)}px) scale(${k.toFixed(5)})`);
-    const e = expoOut(clamp((t - 46.5) / 0.36), 5), a = ((1 - e) * 50).toFixed(2);
-    const cl = e < 1 ? `inset(${a}% ${a}% ${a}% ${a}%)` : 'none';
-    vis(MD.plW, t >= 46.5); vis(MD.fgW, t >= 46.5); S(MD.plW, 'clipPath', cl); S(MD.fgW, 'clipPath', cl);
+    const k = payScale(t);
+    S(MD.pg, 'transform', `translate(${(PAY.cx * (1 - k) + payShift(t)).toFixed(2)}px,${(PAY.cy * (1 - k)).toFixed(2)}px) scale(${k.toFixed(5)})`);
+    // the phone opens out of the line's outline, from its middle
+    const e = expoOut(clamp((t - PAY_IN[0]) / PAY_IN[1]), 5);
+    vis(MD.pg, t >= PAY_IN[0]);
+    if (e < 1) {
+      const R = { x0: PAY.x - 80, y0: Math.min(PAY.y, PAY.ph.y + 0.2 * PAY.ph.h) - 40, x1: PAY.x + PAY.bw + 80, y1: PAY.y + PAY.bh + 120 };
+      const y0 = lerp(PAY.cy, R.y0, e), y1 = lerp(PAY.cy, R.y1, e), x0 = lerp(PAY.cx, R.x0, e), x1 = lerp(PAY.cx, R.x1, e);
+      S(MD.pg, 'clipPath', `inset(${y0.toFixed(1)}px ${(W - x1).toFixed(1)}px ${(H - y1).toFixed(1)}px ${x0.toFixed(1)}px round ${(62 * PAY.s).toFixed(1)}px)`);
+    } else S(MD.pg, 'clipPath', 'none');
     const dr = drift(t);
-    S(MD.plate, 'transform', `translateX(${(-7 * dr).toFixed(2)}px) scale(1.03)`);
+    S(MD.plate, 'transform', `translateX(${(-7 * dr / PAY.s).toFixed(2)}px) scale(1.03)`);
     S(MD.fg, 'transform', `translateX(${(9 * dr).toFixed(2)}px)`);
     MD.beh.run(t, 49.7, -1);
     S(MD.beh.root, 'transform', `translateX(${(1 * dr).toFixed(2)}px)`);
     MD.any.run(t, 49.72, 1);
-    vis(MD.fr, t < MT0 + MWD + 0.02);
-  }
-  // bars 26-27
-  if (MD.s5.upd(t)) {
-    MD.looks.forEach((d, i) => {
-      const ti = MT0 + i * MDT, on = t >= ti && (i === LOOKS8.length - 1 || t < ti + MDT + MWD + 0.02);
-      vis(d, on); if (!on) return;
-      const u = wipeU(i, t), r = ((1 - u) * MAL).toFixed(1);
-      S(d, 'clipPath', u >= 1 ? 'none' : MD_L ? (mDir(i) > 0 ? `inset(0 ${r}px 0 0)` : `inset(0 0 0 ${r}px)`) : (mDir(i) > 0 ? `inset(0 0 ${r}px 0)` : `inset(${r}px 0 0 0)`));
-    });
-    // the white stage opens out of the line, both ways
-    const on = t >= WHITE_T[0];
-    vis(MD.white, on);
-    if (on) {
-      const e = expoInOut((t - WHITE_T[0]) / WHITE_T[1], 4), p = montageX(t) + 60, n = (MD_L ? W : H) + 120;
-      const g = e * (Math.max(p, n - p) + 20), a = Math.max(0, p - g).toFixed(1), b = Math.max(0, n - (p + g)).toFixed(1);
-      S(MD.white, 'clipPath', MD_L ? `inset(0 ${b}px 0 ${a}px)` : `inset(${a}px 0 ${b}px 0)`);
-    }
+    if (!MO.probe) phoneSheen(MD.ph, 0.3 + 0.25 * dr);
   }
   // bars 28-30
   if (MD.s6.upd(t)) {
@@ -291,9 +290,10 @@ onSeek(t => {
     S(MD.qr, 'clipPath', `inset(0 ${Math.max(0, QRB.x + QRB.s - qx).toFixed(1)}px 0 0)`);
     MD.scan.run(t); MD.by.run(t);
     const pe = clamp(spr(t - 56.5, wOf(0.38)), 0, 1.02), pa = ((1 - clamp(pe)) * 50).toFixed(2);
-    vis(MD.pill, t >= 56.5);
-    S(MD.pill, 'clipPath', `inset(0 ${pa}% 0 ${pa}% round 999px)`);
-    S(MD.pillT, 'transform', `translateY(${((1 - clamp(spr(t - 56.62, wOf(0.4)), 0, 1.02)) * 120).toFixed(2)}%)`);
+    const pb = MD.useBadge ? MD.badge : MD.pill;
+    vis(pb, t >= 56.5); if (MD.useBadge) vis(MD.pill, false);
+    S(pb, 'clipPath', `inset(0 ${pa}% 0 ${pa}% round ${MD.useBadge ? '14px' : '999px'})`);
+    if (!MD.useBadge) S(MD.pillT, 'transform', `translateY(${((1 - clamp(spr(t - 56.62, wOf(0.4)), 0, 1.02)) * 120).toFixed(2)}%)`);
   }
 });
 // strike-through of a placed line, in stage coordinates
@@ -326,24 +326,22 @@ const qrLineX = t => QRB.x + QRB.s * expoInOut((t - QR_SWEEP[0]) / QR_SWEEP[1], 
   edgeKey(42.98, 'travel', openLine, 0.3);
   // bar 23: the underline stretches into a horizon past both edges
   edgeKey(44.0, 'morph', t => seg(MD.s3, [-80, P3.hz], [W + 80, P3.hz])(t), 0.45);
-  // bars 24-25: horizon -> photo frame -> her outline
+  // bars 24-25: horizon -> the phone's outline, which rides the phone (it grows on the drop, then whips out left);
+  // from 46.45 the line is drawn under the stage (late.js EDGE_UNDER), so her head and the big word pass over it
   const frameOpen = t => {
-    const a = expoInOut((t - 45.9) / 0.3, 4), b = expoInOut((t - 46.04) / 0.32, 4), f = frameAt(t);
-    const x0 = lerp(-80, f.x, a), x1 = lerp(W + 80, f.x + f.w, a), yc = lerp(P3.hz, f.y + f.h / 2, b), hh = (f.h / 2) * b;
-    return { pts: mapPts(rectPts(x0, yc - hh, x1 - x0, 2 * hh, 0), (x, y) => mdPt(MD.s4, [x, y], t)), closed: true };
+    const a = expoInOut((t - 45.9) / 0.3, 4), b = expoInOut((t - 46.04) / 0.32, 4), R = payRing(t);
+    const x0 = lerp(-80, R.x, a), x1 = lerp(W + 80, R.x + R.w, a), yc = lerp(P3.hz, R.y + R.h / 2, b), hh = (R.h / 2) * b;
+    return { pts: mapPts(rectPts(x0, yc - hh, x1 - x0, 2 * hh, Math.max(0.01, Math.min(R.r, hh))), (x, y) => mdPt(MD.s4, [x, y], t)), closed: true };
   };
   edgeKey(45.9, 'morph', frameOpen, 0.03);
-  const her = t => { const f = frameAt(t), dx = 9 * drift(t) * (f.w / F1.w); return { pts: CONTOURS.flip.map(([u, v]) => mdPt(MD.s4, [f.x + dx + u * f.w, f.y + v * f.h], t)), closed: true }; };
-  edgeKey(47.0, 'travel', her, 0.4);
-  // bars 26-27: she lets go of the line; it becomes the wipe edge for every look, then opens the white stage
-  const mLine = t => { const p = montageX(t); return MD_L ? seg(MD.s5, [p, -60], [p, H + 60])(t) : seg(MD.s5, [-60, p], [W + 60, p])(t); };
-  edgeKey(49.5, 'travel', mLine, 0.32);
+  edgeKey(PAY_OUT[0], 'erase', frameOpen, PAY_OUT[1]);
+  // story 50-54 is cut: the showcase chapter (scenes_s.js) draws the line again round its first phone
   // bar 28: it folds into the ridge of the logo
   edgeKey(LOGO_T, 'morph', t => ({ pts: [logoPt(39, 57, t), logoPt(49, 67, t), logoPt(63, 45, t)], closed: false }), 0.45, { w: 7 });
   // bars 29-30: it lifts off (the white ridge stays), sweeps the QR in, and ends under "behind"
   // the sweep runs top to bottom in landscape, bottom to top in portrait, so the next move never crosses the code
   edgeKey(MOVE_T, 'travel', t => { const a = [qrLineX(t), QRB.y - 26], b = [qrLineX(t), QRB.y + QRB.s + 26]; return MD_L ? seg(MD.s6, a, b)(t) : seg(MD.s6, b, a)(t); }, 0.24, { w: 6.5 });
-  const pillRing = t => { const x = ENDP.pillX - MD.pillW / 2 - 10, y = ENDP.pillY - 10, w = MD.pillW + 20, h = ENDP.pillH + 20; return { pts: mapPts(rectPts(x, y, w, h, h / 2), (a, b) => mdPt(MD.s6, [a, b], t)), closed: true }; };
+  const pillRing = t => { const x = ENDP.pillX - MD.pillW / 2 - 10, y = ENDP.pillY - 10, w = MD.pillW + 20, h = ENDP.pillH + 20; return { pts: mapPts(rectPts(x, y, w, h, MD.useBadge ? 22 : h / 2), (a, b) => mdPt(MD.s6, [a, b], t)), closed: true }; };
   edgeKey(56.5, 'travel', pillRing, 0.34, { w: 5 });
   edgeKey(57.5, 'travel', t => { const b = MD.behBox, y = b.y + b.h * 0.86; return { pts: [mdPt(MD.s6, grpMap([b.x + 0.06 * LG0.gs, y], t), t), mdPt(MD.s6, grpMap([b.x + b.w - 0.06 * LG0.gs, y], t), t)], closed: false }; }, 0.36, { w: 5 });
 })();
