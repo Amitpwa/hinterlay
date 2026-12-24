@@ -18,6 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -67,11 +69,14 @@ fun ClockPanel(
             SwitchRow("Show date", config.showDate, { v -> onConfig { it.copy(showDate = v) } })
 
             Section("Font")
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FontChoice.picker.forEach { f ->
-                    Chip(selected = config.fontName == f.name, onClick = { onConfig { it.copy(fontName = f.name) } }, label = { Text(f.label) })
-                }
+            // Shared picker: every tile shows the clock's current time in that font.
+            var minute by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis() / 60_000) }
+            androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(5_000); minute = System.currentTimeMillis() / 60_000 } }
+            val time = androidx.compose.runtime.remember(config.twentyFour, config.separator, config.vertical, minute) {
+                com.hinterlay.app.wallpaper.DepthClockFormat.timeParts(config, java.util.Calendar.getInstance())
+                    .let { "${it.hour}${if (config.separator && !config.vertical) it.separator else " "}${it.minute}" }
             }
+            com.hinterlay.app.ui.components.FontPicker(config.fontChoice, time, { f -> onConfig { it.copy(fontName = f.name) } })
 
             Section("Colour")
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

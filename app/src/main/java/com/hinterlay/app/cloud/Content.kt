@@ -195,9 +195,13 @@ private object BuiltIn {
         Inspiration("n5", "Healthy & happy", "Two words wrapped round the plate, tucked behind its rim.", null, listOf("Photo", "Food"),
             Preset("HEALTHY", FontChoice.LUCKIEST, c("#2E7D32"), gradient = c("#8BC34A"), photo = "healthy", rotation = -90f, x = 0.09f, y = 0.5f, sizeRel = 0.12f, curve = bend(0.06f),
                 more = listOf(Preset("HAPPY", FontChoice.LUCKIEST, c("#2E7D32"), gradient = c("#8BC34A"), photo = "healthy", rotation = 90f, x = 0.91f, y = 0.55f, sizeRel = 0.12f, curve = bend(0.06f))))),
-        Inspiration("n6", "Desi thali", "Brass-gold letters hugging the tray on one side, a soft note on the other.", null, listOf("Photo", "Food"),
-            Preset("DESI THALI", FontChoice.ALFA, c("#F2C14E"), gradient = c("#B8860B"), photo = "thali", rotation = -90f, x = 0.22f, y = 0.5f, sizeRel = 0.13f, curve = bend(0.27f),
-                more = listOf(Preset("ghar ka swaad", FontChoice.KAUSHAN, c("#F5E6C8"), photo = "thali", x = 0.7f, y = 0.955f, sizeRel = 0.06f, curve = bend(-0.06f))))),
+        // The arcs below are true circle arcs round the tray (centre 993,653, radius 631 px in the 1080x1350 photo, fitted to
+        // its cut-out), not a bend: BIRYANI's letter bottoms tuck about a fifth under the brass rim.
+        Inspiration("n6", "Biryani", "Brass-gold letters following the round tray, tucked under its rim, and a soft note below.", null, listOf("Photo", "Food"),
+            Preset("BIRYANI", FontChoice.ANTON, c("#F6CD61"), gradient = c("#B8860B"), photo = "thali", x = 0.271f, y = 0.4837f, sizeRel = 0.24f, letterSpacing = 0.04f,
+                curve = listOf(0.1549f, 0.4971f, -0.0516f, 0.1979f, -0.0516f, -0.1979f, 0.1549f, -0.4971f),
+                more = listOf(Preset("ghar ka swaad", FontChoice.KAUSHAN, c("#F5E6C8"), photo = "thali", x = 0.7037f, y = 0.947f, sizeRel = 0.06f,
+                    curve = listOf(-0.4682f, -0.2591f, -0.182f, -0.0396f, 0.1635f, 0.0891f, 0.5236f, 0.1104f))))),
         Inspiration("n3", "Lock screen by the river", "A big clock in river colours, standing behind the trees.", null, listOf("Photo", "Nature"),
             Preset("6:40", FontChoice.BEBAS, c("#3FB6C2"), gradient = c("#0D5A66"), photo = "river", x = 0.47f, y = 0.14f, sizeRel = 0.3f,
                 more = listOf(Preset("Sunday morning", FontChoice.SANS, c("#EAF7F7"), photo = "river", x = 0.47f, y = 0.03f, sizeRel = 0.045f, letterSpacing = 0.05f, behindSubject = false, shadow = false)))),

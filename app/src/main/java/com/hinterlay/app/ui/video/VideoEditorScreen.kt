@@ -769,7 +769,7 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
             }
             Panel.STYLE -> if (t != null) {
                 Text("Font", style = MaterialTheme.typography.labelLarge)
-                ChipRow { FontChoice.picker.forEach { f -> Chip(t.style.font == f, { vm.updateText(t.id) { it.copy(style = it.style.copy(font = f)) } }, { Text(f.label) }) } }
+                com.hinterlay.app.ui.components.FontPicker(t.style.font, t.style.textCase.apply(t.style.text), { f -> vm.updateText(t.id) { it.copy(style = it.style.copy(font = f)) } })
                 Text("Colour", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(0xFFFFFFFF, 0xFF111111, 0xFFFFD60A, 0xFFFF375F, 0xFF64D2FF, 0xFF30D158, 0xFFFF9F0A, 0xFF8E8E93).forEach { col ->
