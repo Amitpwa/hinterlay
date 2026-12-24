@@ -2,3 +2,4 @@ node_modules/
 frames/
 out/
 *.wav
+assets/extra/

@@ -3,8 +3,10 @@
 
 const TPL = '../../app/src/main/assets/templates/';
 const IMG = {
-  bg: n => (n[0] === 'u' ? `assets/photos/${n}.jpg` : `${TPL}${n}.webp`),
-  fg: n => (n[0] === 'u' ? `assets/photos/${n}_fg.png` : `${TPL}${n}_fg.webp`),
+  // u...: the owner's photos (assets/photos); x...: pictures the owner supplied whose rights are unknown (assets/extra,
+  // git-ignored, made by prep_extra.py); anything else: the app's own Inspire templates
+  bg: n => (n[0] === 'u' ? `assets/photos/${n}.jpg` : n[0] === 'x' ? `assets/extra/${n}.jpg` : `${TPL}${n}.webp`),
+  fg: n => (n[0] === 'u' ? `assets/photos/${n}_fg.png` : n[0] === 'x' ? `assets/extra/${n}_fg.png` : `${TPL}${n}_fg.webp`),
   aspect: { u1: 495 / 701, u2: 510 / 698, u3: 468 / 625, u4: 487 / 694, u5: 465 / 637 },
 };
 const asp = n => IMG.aspect[n] || 0.8;

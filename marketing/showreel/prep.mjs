@@ -18,7 +18,7 @@ home photo_library more_horiz add_photo_alternate schedule photo_camera emoji_em
 video_library closed_caption content_copy delete edit aspect_ratio person_outline timeline zoom_in graphic_eq speed content_cut
 volume_up settings_backup_restore play_arrow pause skip_previous skip_next fullscreen share check check_circle folder search
 cloud_off lock public no_accounts 4k hd high_quality face_retouching_natural healing masks filter cameraswitch wallpaper close
-create_new_folder photo_filter record_voice_over subtitles blur_on hdr_on grain vignette smartphone shield account_circle
+create_new_folder photo_filter record_voice_over subtitles blur_on hdr_on grain vignette smartphone shield account_circle devices lunch_dining forest arrow_upward arrow_downward
 download qr_code_2 star flare texture crop_portrait crop_square crop_7_5 open_with title format_shapes rotate_right
 color_lens invert_colors contrast wb_sunny exposure filter_vintage movie_filter animation 3d_rotation view_carousel
 fiber_manual_record stop circle radio_button_unchecked mood face auto_fix_normal flip blur_circular gradient

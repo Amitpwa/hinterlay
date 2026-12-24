@@ -11,11 +11,11 @@ const BEAT = 0.5; // story seconds
 // The scenes are written in story time (120 BPM, 2 s bars). The film plays them slower: K story seconds per film
 // second, so a bar lasts 3 s and every word stays up half as long again. Story 32-36 (the first cut of stickers,
 // 3D photo and depth clock) is replaced by a longer chapter written at story 100-112, and story 50-54 (the round-2
-// montage) by the showcase chapter at story 120-128.5 (scenes_s.js: turned text, a wall, blend, light and dark);
-// the film shows story 0-32, 100-112, 36-50, 120-128.5, then 54-61. The film clock then runs under the speed
+// montage) by the showcase chapter at story 120-132.5 (scenes_s.js: turned text, a wall, blend, light and dark, not just people);
+// the film shows story 0-32, 100-112, 36-50, 120-132.5, then 54-61. The film clock then runs under the speed
 // ramps (below): window.seek takes output seconds.
 const K = 2 / 3;
-const SEGS = [{ s0: 0, s1: 32 }, { s0: 100, s1: 112 }, { s0: 36, s1: 50 }, { s0: 120, s1: 128.5 }, { s0: 54, s1: 61 }];
+const SEGS = [{ s0: 0, s1: 32 }, { s0: 100, s1: 112 }, { s0: 36, s1: 50 }, { s0: 120, s1: 132.5 }, { s0: 54, s1: 61 }];
 { let f = 0; for (const s of SEGS) { s.f0 = f; f += (s.s1 - s.s0) / K; s.f1 = f; } }
 const DUR = SEGS[SEGS.length - 1].f1; // film seconds
 window.DUR_FILM = DUR;
@@ -93,7 +93,7 @@ function outOf(T) {
 const sAt = (t, h) => storyAt(filmOf(t) + h * SPD);
 // keys written for the replaced bars (story 32-36 and 50-54) are left out of the film
 const cutOut = t => (t >= 31.99 && t < 36.0) || (t >= 49.99 && t < 54.0);
-const inS = t => t >= 119 && t < 129; // the showcase chapter
+const inS = t => t >= 119 && t < 133; // the showcase chapter
 const inR = t => t >= 99 && t < 113; // the stickers / 3D photo / depth clock chapter
 const SVGNS = 'http://www.w3.org/2000/svg';
 const DBG = QS.has('dbg');

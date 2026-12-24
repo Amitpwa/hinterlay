@@ -92,13 +92,17 @@ window.renderSoundtrack = async function renderSoundtrack() {
   padBus.gain.setValueAtTime(0.05, DARK1); padBus.gain.linearRampToValueAtTime(0.08, DROP);
   padBus.gain.setValueAtTime(0.08, FADE); padBus.gain.linearRampToValueAtTime(0.0, DUR - 0.05);
   padLP.frequency.setValueAtTime(900, DARK1); padLP.frequency.exponentialRampToValueAtTime(3200, DROP); padLP.frequency.setTargetAtTime(1100, DROP, 0.5);
-  const nBars = Math.ceil(DUR / BAR - 1e-6);
-  for (let b = 0; b < nBars; b++) {
-    const t = b * BAR, ch = chordAt(t), last = b === nBars - 1;
+  // one chord per bar, except that the bar the logo lands in turns to A major at the logo itself, so the pad never
+  // holds a bar's chord under the logo's A major bell
+  const nBars = Math.ceil(DUR / BAR - 1e-6), cuts = [];
+  for (let b = 0; b < nBars; b++) { cuts.push(b * BAR); if (LOGO > b * BAR + 0.05 && LOGO < (b + 1) * BAR - 0.05) cuts.push(LOGO); }
+  cuts.push(nBars * BAR);
+  for (let k = 0; k < cuts.length - 1; k++) {
+    const t = cuts[k], len = cuts[k + 1] - t, ch = chordAt(t), last = k === cuts.length - 2;
     for (const fr of PAD[ch]) for (const [dt, p] of [[-0.06, -0.5], [0.06, 0.5]]) {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = fr; o.detune.value = dt * 100;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.33, t + 0.3); g.gain.setValueAtTime(0.33, t + BAR - 0.15); g.gain.linearRampToValueAtTime(last ? 0.2 : 0, t + BAR + 0.05);
-      o.connect(g); pan(g, p, padLP); o.start(t); o.stop(t + BAR + 0.1);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.33, t + 0.3); g.gain.setValueAtTime(0.33, t + len - 0.15); g.gain.linearRampToValueAtTime(last ? 0.2 : 0, t + len + 0.05);
+      o.connect(g); pan(g, p, padLP); o.start(t); o.stop(t + len + 0.1);
     }
   }
   // bass: off-beat eighths from bar 3 (4.0 s), not over the end card
@@ -155,12 +159,14 @@ window.renderSoundtrack = async function renderSoundtrack() {
   // the line's own moves: strikes, the count, the montage wipes, the QR sweep
   swish(F(42.5), 0.2, 0.06); swish(F(42.75), 0.2, 0.06);
   for (let k = 0; k < 12; k++) tick(F(44.02 + k * 0.055 * (1 - k / 30)), 1300 + k * 95, 0.045, 0);
-  // the showcase chapter (story 120-128.5): the phones glide in, the camera pushes in on the detail, taps on the controls
+  // the showcase chapter (story 120-132.5): the phones glide in, the camera pushes in on the detail, taps on the controls
   swish(F(49.8), 0.3, 0.06, 500, 3600); // the payoff phone whips out, the first showcase phone whips in
-  for (const t of [120.0, 122.0, 124.6]) hit(F(t));
-  for (const t of [122.0, 128.1]) swish(F(t), 0.32, 0.05, 600, 3000);
+  for (const t of [120.0, 122.0, 124.6, 128.1]) hit(F(t));
+  for (const t of [122.0, 128.1, 132.1]) swish(F(t), 0.32, 0.05, 600, 3000);
   for (const t of [123.0, 125.35]) swish(F(t), 0.36, 0.045, 380, 1900); // zoom in
   for (const t of [124.1, 126.65]) swish(F(t), 0.3, 0.035, 1900, 420); // zoom out
+  for (let k = 0; k < 4; k++) tick(F(128.42 + 0.07 * k), 1500 + 260 * k, 0.06, 0.05); // the 2027 digits rising
+  for (const t of [129.5, 130.0, 130.5, 131.0, 131.5]) tick(F(t), 2600, 0.05, 0.12); // not just people: a photo a beat
   for (const t of [120.55, 122.42, 122.62, 123.4, 124.5, 124.98]) tick(F(t), 1850, 0.07, 0.1);
   hit(F(127.1)); swish(F(127.1), 0.5, 0.05, 2600, 500); // dark mode
   swish(F(56.1), 0.38, 0.06, 500, 2800);

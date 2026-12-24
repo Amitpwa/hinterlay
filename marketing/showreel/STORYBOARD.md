@@ -1,4 +1,4 @@
-# Hinterlay showreel: storyboard (1:56.25, 80 BPM)
+# Hinterlay showreel: storyboard (2:02.25, 80 BPM)
 
 Two renders from one page: landscape 1920x1080 (`?o=l`) and portrait 1080x1920 (`?o=p`).
 
@@ -14,8 +14,8 @@ three stretches of story in this order (`SEGS`):
 | 0 to 32 s | 0:00 to 0:48 | hook, photo editor, video editor, camera |
 | 100 to 112 s | 0:48 to 1:06 | stickers and the WhatsApp pack, 3D photo, depth clock (editor and live wallpaper) |
 | 36 to 50 s | 1:06 to 1:27 | export, library, privacy, no account, reach, payoff |
-| 120 to 128.5 s | 1:27 to 1:39.75 | showcase: turn it, put it on a wall, blend it in, light or dark |
-| 54 to 61 s | 1:39.75 to 1:50.25 | logo, end card |
+| 120 to 132.5 s | 1:27 to 1:45.75 | showcase: turn it, put it on a wall, blend it in, light or dark, not just people |
+| 54 to 61 s | 1:45.75 to 1:56.25 | logo, end card |
 
 The old bars 17-18 (story 32 to 36: stickers, 3D photo and depth clock in 4 s) are replaced by the
 new chapter. The camera, the line, the finger and the title timing run on film time, in film order,
@@ -27,7 +27,7 @@ A third clock, **output time**, adds four speed ramps on the full-page lines (`w
 (0.1x) and regains its pace. Each ramp adds two beats (1.5 s), so the soundtrack's grid stays on the
 beat after it, and the groove drops to the kick alone while a ramp holds. Holds: "Put it behind."
 (output 0:04.3), "Your photos are never uploaded." (1:16.1), "Just open it." (1:20.6), the payoff
-(1:29.5). Output time = film time + 1.5 s for every ramp already passed; the film is 1:56.25.
+(1:29.5). Output time = film time + 1.5 s for every ramp already passed; the film is 2:02.25.
 `seek(O)` takes output seconds.
 
 ## The stage
@@ -94,9 +94,10 @@ Titles sit on a quiet band (left in landscape, top in portrait); the phone slide
 | S1 TURN IT | 1:27 | HIT a phone whips in from the right on a carousel: the photo editor, Style tab · the finger drags Rotation 0 to 90 degrees · "MAIN CHARACTER" turns upright and runs down the right side, her hair flip flying over it (template "Main character") | ring round the phone | "Turn it." + Rotate to any angle |
 | S2 WALL | 1:30 | HIT the next phone slides in (template "Slow mornings", brick wall) · Shape: Perspective warp on · Quick angles > Wall (left) · zoom in · the top-right corner dot dragged up, the words lie along the wall, FIRST tucked behind her head · callout "Drag the corners" · zoom out | ring travels to it | "Put it on a wall." + Match a wall, sign or floor |
 | S3 BLEND | 1:33.2 | tap Effects · Blend with the photo · tap Multiply: the bricks come through the paint · zoom in · callout "Multiply" · zoom out | its ring | "Blend it in." + 12 blend modes |
-| S4 DARK | 1:37.5 | the same screen turns dark from the camera hole outwards (the app follows the phone's theme; there is no in-app switch, so none is shown) · the phone whips out left | the ring shrinks to the ridge | "Light or dark." + Follows your phone |
-| 28 LOGO | 1:33 | b1 HIT the line folds into the ridge · + the H rises from behind it · b2 the peak fills below · + the tile grows · b3 "Hinterlay" · + · b4 "Put your words behind anything." · + | the ridge | white |
-| 29-30 END | 1:36 | 1:36 HIT the line sweeps the QR in · 1:36.75 "Free on Google Play" · 1:37.5 "Scan to download" · 1:38.25 the line underlines "behind" · 1:39 "Made in love with Hinterlay. By Ashutosh Pandey." · to 1:43.5 the camera keeps pushing, the QR stays still and scannable | ridge | QR to the Play listing |
+| S4 DARK | 1:37.5 | the same screen turns dark from the camera hole outwards (the app follows the phone's theme; there is no in-app switch, so none is shown) · the next phone slides in | the ring travels to it | "Light or dark." + Follows your phone |
+| S5 NOT JUST PEOPLE | 1:39.15 | HIT a third phone slides in on the 2027 phones photo; "2027" rises digit by digit from behind the phones (panel: Layer > Behind subject) · then a photo a beat, a hard cut and a small settle: burger "TASTY" behind the bun, biryani "BIRYANI" in Anton running up round the tray's rim, its feet tucked under it (Style > Rotation and Shape > Curved text; the circle is fitted to the app's cut-out), palak "Fresh" through the garnish (all four are the app's own cut-outs: Picture > Cut-out sticker on the emulator) · the two forest photos, where the app finds no subject: "WILD" on the water and "WANDER" on the path, Shape > Perspective warp > Floor (the app's preset; panel: Shape) · the phone whips out left | its ring, then it shrinks to the ridge | "Not just people." + chip Products, then Food, then Places; photos: the owner's, git-ignored in `assets/extra`, rebuilt by `prep_extra.py` |
+| 28 LOGO | 1:45.75 | b1 HIT the line folds into the ridge · + the H rises from behind it · b2 the peak fills below · + the tile grows · b3 "Hinterlay" · + · b4 "Put your words behind anything." · + | the ridge | light |
+| 29-30 END | 1:48.75 | 1:48.75 HIT the line sweeps the QR in · 1:49.5 the official Google Play badge unfolds where the pill was, the line rings it · 1:50.25 "Free. Scan to download" ("Free." in the accent) · 1:51 the line underlines "behind" · 1:51.75 "Made in love with Hinterlay. By Ashutosh Pandey." · to 1:56.25 (output 2:02.25) the camera keeps pushing, the QR stays still and scannable | ridge → the badge's ring | QR to the Play listing; the badge is Google's file, unchanged (`assets/badge/`); without it a plain black pill with the words |
 
 ## Sound (written in code, Web Audio OfflineAudioContext)
 
