@@ -135,7 +135,7 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
                 }
                 if (chunk.size == INSPIRE_AD_EVERY) {
                     item(key = "ad_$chunkIndex", span = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan.FullLine) {
-                        com.hinterlay.app.ads.NativeAdCard()
+                        com.hinterlay.app.ads.NativeAdCard(placement = "inspire_$chunkIndex")
                     }
                 }
             }

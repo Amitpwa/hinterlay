@@ -372,7 +372,7 @@ fun CreationsScreen(
                 }
                 items(entries.take(LIBRARY_AD_AFTER), key = { it.key }) { entry(it) }
                 if (entries.size > LIBRARY_AD_AFTER || (!filtering && entries.isNotEmpty())) item(key = "ad", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                    com.hinterlay.app.ads.NativeAdCard()
+                    com.hinterlay.app.ads.NativeAdCard(placement = "library")
                 }
                 items(entries.drop(LIBRARY_AD_AFTER), key = { it.key }) { entry(it) }
             }

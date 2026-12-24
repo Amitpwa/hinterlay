@@ -24,9 +24,11 @@ import com.hinterlay.app.ui.findActivity
  * The "Made with Hinterlay" switch, shared by the photo and video export sheets and More. Returns whether the
  * mark is on and what to call when the switch is flipped. Turning it off before the person has paid opens
  * [RemoveMarkDialog] and leaves the mark on; once a purchase goes through the mark turns off by itself.
+ * With [offerAd] (the export sheets) the dialog also offers a rewarded ad: watched to the end, the mark is off
+ * for [ExportMark.FREE_MS] (this export and any within that time); the saved setting is not changed.
  */
 @Composable
-fun rememberMarkToggle(): Pair<Boolean, (Boolean) -> Unit> {
+fun rememberMarkToggle(offerAd: Boolean = true): Pair<Boolean, (Boolean) -> Unit> {
     val context = LocalContext.current
     val paid by ExportMark.paid(context).collectAsState()
     var mark by remember { mutableStateOf(ExportMark.isOn(context)) }
@@ -35,7 +37,10 @@ fun rememberMarkToggle(): Pair<Boolean, (Boolean) -> Unit> {
     LaunchedEffect(paid) {
         if (paid == true && asking) { asking = false; mark = false; ExportMark.setOn(context, false) }
     }
-    if (asking) RemoveMarkDialog(onDismiss = { asking = false })
+    if (asking) RemoveMarkDialog(
+        onDismiss = { asking = false },
+        onRewarded = if (offerAd) ({ ExportMark.freeForAWhile(); mark = false; asking = false }) else null,
+    )
     return mark to { on ->
         if (!on && paid != true) {
             asking = true
@@ -46,7 +51,7 @@ fun rememberMarkToggle(): Pair<Boolean, (Boolean) -> Unit> {
 
 /** Asks for one payment (any tip, or the lifetime pack) to remove the corner mark for good. */
 @Composable
-fun RemoveMarkDialog(onDismiss: () -> Unit) {
+fun RemoveMarkDialog(onDismiss: () -> Unit, onRewarded: (() -> Unit)? = null) {
     val context = LocalContext.current
     val products by BillingManager.products.collectAsState()
     val message by BillingManager.message.collectAsState()
@@ -68,8 +73,32 @@ fun RemoveMarkDialog(onDismiss: () -> Unit) {
                 TonalButton("Lunch · ${price(BillingManager.TIP_MEDIUM, "$5")}", { buy(BillingManager.TIP_MEDIUM) }, Modifier.fillMaxWidth())
                 TonalButton("Big thank you · ${price(BillingManager.TIP_LARGE, "$20")}", { buy(BillingManager.TIP_LARGE) }, Modifier.fillMaxWidth())
                 PrimaryButton("No mark, no ads, for life · ${price(BillingManager.LIFETIME, "$100")}", { buy(BillingManager.LIFETIME) }, Modifier.fillMaxWidth())
+                if (onRewarded != null) RewardedMarkButton(onRewarded)
             }
         },
         confirmButton = { SubtleButton("Keep the mark", onDismiss) },
+    )
+}
+
+/**
+ * "Watch a short ad" for a mark-free export. Opt-in only; shown under the purchase options so paying stays the
+ * first choice. Greyed out while no ad is ready (fetched when the dialog opens); hidden when ads are off.
+ */
+@Composable
+private fun RewardedMarkButton(onRewarded: () -> Unit) {
+    val context = LocalContext.current
+    val allowed by com.hinterlay.app.ads.AdsManager.canRequestAds.collectAsState()
+    val ready by com.hinterlay.app.ads.AdsManager.rewardedReady.collectAsState()
+    if (!allowed) return
+    LaunchedEffect(Unit) { com.hinterlay.app.ads.AdsManager.loadRewarded() }
+    val minutes = ExportMark.FREE_MS / 60_000
+    SecondaryButton(
+        text = if (ready) "Or watch a short ad · no mark for $minutes min" else "Getting an ad ready…",
+        onClick = {
+            val activity = context.findActivity() ?: return@SecondaryButton
+            com.hinterlay.app.ads.AdsManager.showRewarded(activity, onReward = onRewarded, onClosed = {})
+        },
+        modifier = Modifier.fillMaxWidth(),
+        enabled = ready,
     )
 }

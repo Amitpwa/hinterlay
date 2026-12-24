@@ -54,7 +54,9 @@ fun EditorBanner(modifier: Modifier = Modifier) {
                     failed = true
                 }
             }
-            loadAd(AdConfig.request())
+            // Collapsible, opening downwards from the strip under the top bar: larger once per editor visit,
+            // then the same slim strip after one tap. Pays more than a plain banner.
+            loadAd(AdConfig.request(collapsible = "top"))
         }
     }
     DisposableEffect(adView) {
