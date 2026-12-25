@@ -1,0 +1,25 @@
+{
+  "out": "reel.mp4",
+  "credit": "Photos: Freepik (Hinterlay Inspire templates)",
+  "scenes": [
+    {"type": "depth", "seconds": 2.8, "bg": "app/src/main/assets/templates/lol.webp",
+     "fg": "app/src/main/assets/templates/lol_fg.webp", "word": "FIVE", "y": 0.155, "delay": 0, "rise_s": 0.5,
+     "font": "app/src/main/assets/fonts/archivo_black.ttf",
+     "caption": "5 versions of my app never reached a single user"},
+    {"type": "depth", "seconds": 2.8, "bg": "app/src/main/assets/templates/dnd.webp",
+     "fg": "app/src/main/assets/templates/dnd_fg.webp", "word": "WAIT", "y": 0.12,
+     "font": "app/src/main/assets/fonts/bebas_neue.ttf",
+     "caption": "Each new upload restarted the store review"},
+    {"type": "depth", "seconds": 2.8, "bg": "app/src/main/assets/templates/chill.webp",
+     "fg": "app/src/main/assets/templates/chill_fg.webp", "word": "AGAIN", "y": 0.12,
+     "font": "app/src/main/assets/fonts/passion_one.ttf",
+     "caption": "3 releases sent in one day. I did that twice."},
+    {"type": "depth", "seconds": 3.2, "bg": "app/src/main/assets/templates/slow.webp",
+     "fg": "app/src/main/assets/templates/slow_fg.webp", "word": "SLOW", "y": 0.12,
+     "font": "app/src/main/assets/fonts/anton.ttf",
+     "caption": "The lesson: ship the fix alone. Features can wait."},
+    {"type": "card", "seconds": 2.8,
+     "lines": ["HINTERLAY", "Text behind photo & video", "Free on Google Play", "Build log #3 · Ashutosh Pandey"],
+     "sizes": [170, 60, 48, 40]}
+  ]
+}
