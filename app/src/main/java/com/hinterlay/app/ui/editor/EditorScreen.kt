@@ -214,6 +214,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
     var toolsOpen by remember { mutableStateOf(false) }
     // Depth-clock mode: whether the clock panel is open, and a 1-second tick for the live preview.
     var clockOpen by remember { mutableStateOf(false) }
+    var clockFraming by remember { mutableStateOf(false) } // the clock panel's Photo tab is open
     // Saveable: setting a wallpaper changes the system colours, which recreates this screen while the
     // wallpaper picker is open, and the framing step must still be there to hear the result.
     var showClockApply by rememberSaveable { mutableStateOf(false) }
@@ -474,6 +475,8 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                         onDoubleTap = { x, y -> vm.tapAt(x, y); tool = Tool.TEXT },
                         onTransform = vm::transformSelected,
                         onClockMove = vm::moveClock,
+                        onClockFrame = vm::frameClock,
+                        clockFraming = clockOpen && clockFraming,
                         modifier = Modifier.padding(12.dp),
                     )
                     ui.phase == Phase.Error -> ErrorState(ui.error ?: "Something went wrong", onExit)
@@ -602,6 +605,9 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                     config = clockCfg,
                     onConfig = vm::setClock,
                     hasSubject = ui.foreground != null,
+                    onFrame = vm::frameClock,
+                    canFrame = clockCfg.aspect > 0f,
+                    onFraming = { clockFraming = it },
                     contentHeight = (panelDp.coerceAtLeast(260f) - 56f).dp,
                     onClose = { fb.select(); clockOpen = false },
                     onApply = { fb.select(); showClockApply = true },
@@ -846,6 +852,8 @@ private fun EditorCanvas(
     onDoubleTap: (Float, Float) -> Unit,
     onTransform: (Float, Float, Float, Float) -> Unit,
     onClockMove: (Float, Float, Float) -> Unit = { _, _, _ -> }, // depth clock dragged / pinched: image-pixel move and zoom
+    onClockFrame: (Float, Float, Float) -> Unit = { _, _, _ -> }, // depth clock: reframe the phone screen (frame move in image px, zoom factor)
+    clockFraming: Boolean = false, // depth clock Photo tab: every drag / pinch moves the phone-screen frame
     modifier: Modifier = Modifier,
 ) {
     val iw = source.width.toFloat()
@@ -868,6 +876,7 @@ private fun EditorCanvas(
     // Depth clock: a finger that lands on the clock moves (and pinches) the clock instead of text or the view.
     val clockNow by rememberUpdatedState(clock)
     var clockGrabbed by remember { mutableStateOf(false) }
+    val framing by rememberUpdatedState(clockFraming && clock != null && clock.aspect > 0f)
 
     fun scaleFor(size: IntSize) = min(size.width / iw, size.height / ih)
     fun toImage(size: IntSize, screen: Offset): Offset {
@@ -954,6 +963,7 @@ private fun EditorCanvas(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (erasing) return@awaitEachGesture // keep the selected layer while erasing
+                    if (framing) { clockGrabbed = false; return@awaitEachGesture } // framing: no clock or text grabs
                     val p = toImage(size, down.position)
                     val clk = clockNow
                     clockGrabbed = clk != null && com.hinterlay.app.wallpaper.ClockRenderer
@@ -978,6 +988,11 @@ private fun EditorCanvas(
                     if (clockGrabbed && !erasing) {
                         val s = scaleFor(size) * viewZoom
                         onClockMove(pan.x / s, pan.y / s, zoom)
+                    } else if (framing && !erasing) {
+                        // Depth clock: the whole photo is on show here, so the phone-screen frame follows the finger
+                        // (drag it over the part you want) and a pinch resizes the frame (spread = bigger = less zoom).
+                        val s = scaleFor(size) * viewZoom
+                        onClockFrame(pan.x / s, pan.y / s, 1f / zoom)
                     } else if (hasSelection && !erasing) {
                         val s = scaleFor(size) * viewZoom
                         onTransform(pan.x / (iw * s), pan.y / (ih * s), zoom, rotation)
