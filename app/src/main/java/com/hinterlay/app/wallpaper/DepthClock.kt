@@ -90,7 +90,31 @@ data class DepthClockConfig(
      * (designs saved before framing existed).
      */
     val aspect: Float = 0f,
+    /** Text between hour and minute when [separator] is on: ":" "." or "" (digits run together). */
+    val sep: String = ":",
+    /** Extra letter spacing of the big digits, in ems (-0.15 tight .. 0.4 airy). */
+    val spacing: Float = 0f,
+    /** Date line above the time (like a lock screen) instead of below. */
+    val dateAbove: Boolean = false,
+    /** Date in capitals. */
+    val dateUpper: Boolean = false,
+    // ---- 3D: applied to the whole clock block around its centre ----
+    /** Tilt toward/away like a page (rotation about the horizontal axis), degrees -60..60. */
+    val tiltX: Float = 0f,
+    /** Turn left/right like a door (rotation about the vertical axis), degrees -60..60. */
+    val tiltY: Float = 0f,
+    /** Flat rotation, degrees -180..180. */
+    val rotation: Float = 0f,
+    /** Horizontal skew (italic lean), -1..1. */
+    val skew: Float = 0f,
+    /** Horizontal stretch, 0.5 (narrow) .. 2 (wide). */
+    val stretch: Float = 1f,
+    /** Extruded 3D thickness of the digits, 0 = flat .. 1 = deep. */
+    val depth: Float = 0f,
 ) {
+    /** True when any 3D setting is away from flat. */
+    val has3d: Boolean get() = tiltX != 0f || tiltY != 0f || rotation != 0f || skew != 0f || stretch != 1f || depth > 0f
+
     val frame: DepthFrame get() = DepthFrame(frameX, frameY, frameZoom)
 
     /** The area the clock is placed in, in image pixels: the framed screen window, or the whole photo. */
@@ -135,6 +159,16 @@ data class DepthClockConfig(
         put("frameZoom", frameZoom.toDouble())
         put("onHome", onHome)
         put("aspect", aspect.toDouble())
+        put("sep", sep)
+        put("spacing", spacing.toDouble())
+        put("dateAbove", dateAbove)
+        put("dateUpper", dateUpper)
+        put("tiltX", tiltX.toDouble())
+        put("tiltY", tiltY.toDouble())
+        put("rotation", rotation.toDouble())
+        put("skew", skew.toDouble())
+        put("stretch", stretch.toDouble())
+        put("depth", depth.toDouble())
     }.toString()
 
     companion object {
@@ -163,6 +197,16 @@ data class DepthClockConfig(
                 frameZoom = o.optDouble("frameZoom", d.frameZoom.toDouble()).toFloat(),
                 onHome = o.optBoolean("onHome", d.onHome),
                 aspect = o.optDouble("aspect", d.aspect.toDouble()).toFloat(),
+                sep = o.optString("sep", d.sep),
+                spacing = o.optDouble("spacing", d.spacing.toDouble()).toFloat(),
+                dateAbove = o.optBoolean("dateAbove", d.dateAbove),
+                dateUpper = o.optBoolean("dateUpper", d.dateUpper),
+                tiltX = o.optDouble("tiltX", d.tiltX.toDouble()).toFloat(),
+                tiltY = o.optDouble("tiltY", d.tiltY.toDouble()).toFloat(),
+                rotation = o.optDouble("rotation", d.rotation.toDouble()).toFloat(),
+                skew = o.optDouble("skew", d.skew.toDouble()).toFloat(),
+                stretch = o.optDouble("stretch", d.stretch.toDouble()).toFloat(),
+                depth = o.optDouble("depth", d.depth.toDouble()).toFloat(),
             )
         }.getOrDefault(DepthClockConfig())
     }
@@ -271,14 +315,21 @@ object DepthClockFormat {
             // 12-hour: 0 and 12 both read as "12"; 13..23 wrap to 1..11. No leading zero, no AM/PM on the big digits.
             ((h24 % 12).let { if (it == 0) 12 else it }).toString()
         }
-        return ClockParts(hour, String.format(java.util.Locale.US, "%02d", minute), ":")
+        return ClockParts(hour, String.format(java.util.Locale.US, "%02d", minute), config.sep)
     }
 
     /** The date line (empty when hidden or the pattern is invalid). */
     fun dateText(config: DepthClockConfig, cal: Calendar): String =
         if (!config.showDate) "" else runCatching {
             java.text.SimpleDateFormat(config.dateFormat, java.util.Locale.getDefault()).format(cal.time)
+                .let { if (config.dateUpper) it.uppercase(java.util.Locale.getDefault()) else it }
         }.getOrDefault("")
+
+    /** The time as one line, as the big digits show it (stacked clocks join with a space). */
+    fun timeLine(config: DepthClockConfig, cal: Calendar): String {
+        val p = timeParts(config, cal)
+        return "${p.hour}${if (config.separator && !config.vertical) p.separator else " "}${p.minute}"
+    }
 }
 
 // ---- Renderer --------------------------------------------------------------------------------
@@ -292,39 +343,10 @@ object ClockRenderer {
 
     private class Line(val text: String, val paint: Paint, val big: Boolean)
 
-    /**
-     * @param fillSource the back-plane photo, used only by [ClockEffect.PHOTO] to fill the digits
-     *   with the image behind them. Everything else ignores it.
-     */
-    /**
-     * Where the clock block (time and date) sits, in image pixels, with the same shrink-to-fit as [draw]. Used to grab
-     * the clock with a finger.
-     */
-    fun bounds(imgW: Int, imgH: Int, config: DepthClockConfig, cal: Calendar): android.graphics.RectF {
-        val parts = DepthClockFormat.timeParts(config, cal)
-        val box = config.box(imgW, imgH)
-        val bw = box.width()
-        val bh = box.height()
-        val big = Paint().apply { typeface = Compositor.typeface(config.fontChoice, 900, false); textSize = (config.sizeRel * bw).coerceAtLeast(8f) }
-        val small = Paint().apply { typeface = Compositor.typeface(config.fontChoice, 700, false); textSize = (config.dateSizeRel * bw).coerceAtLeast(6f); letterSpacing = 0.08f }
-        val lines = ArrayList<Pair<String, Paint>>()
-        if (config.vertical) { lines.add(parts.hour to big); lines.add(parts.minute to big) }
-        else lines.add("${parts.hour}${if (config.separator) parts.separator else " "}${parts.minute}" to big)
-        val date = DepthClockFormat.dateText(config, cal)
-        if (date.isNotEmpty()) lines.add(date to small)
-        var widest = lines.maxOf { (t, p) -> p.measureText(t) }.coerceAtLeast(1f)
-        var totalH = lines.fold(0f) { acc, (_, p) -> val fm = p.fontMetrics; acc + (fm.descent - fm.ascent) }
-        val fit = kotlin.math.min(1f, kotlin.math.min(bw * 0.92f / widest, bh * 0.9f / totalH.coerceAtLeast(1f)))
-        widest *= fit; totalH *= fit
-        val cx = box.left + config.x * bw
-        val cy = box.top + config.y * bh
-        return android.graphics.RectF(cx - widest / 2f, cy - totalH / 2f, cx + widest / 2f, cy + totalH / 2f)
-    }
+    /** The laid-out clock block: lines with their paints (already shrunk to fit), centre and height. */
+    private class Layout(val lines: List<Line>, val cx: Float, val top: Float, val height: Float, val width: Float, val size: Float)
 
-    fun draw(
-        canvas: Canvas, imgW: Int, imgH: Int, config: DepthClockConfig, cal: Calendar,
-        fillSource: Bitmap? = null, fillMatrix: android.graphics.Matrix? = null,
-    ) {
+    private fun layout(imgW: Int, imgH: Int, config: DepthClockConfig, cal: Calendar): Layout {
         val parts = DepthClockFormat.timeParts(config, cal)
         // Laid out in the screen's window of the photo (or the whole photo for old designs).
         val box = config.box(imgW, imgH)
@@ -336,6 +358,7 @@ object ClockRenderer {
             textSize = size
             color = config.color
             textAlign = Paint.Align.CENTER
+            letterSpacing = config.spacing.coerceIn(-0.2f, 0.6f)
         }
         val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Compositor.typeface(config.fontChoice, 700, false)
@@ -344,7 +367,6 @@ object ClockRenderer {
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.08f
         }
-
         val lines = ArrayList<Line>()
         if (config.vertical) {
             lines.add(Line(parts.hour, big, true))
@@ -354,28 +376,106 @@ object ClockRenderer {
             lines.add(Line("${parts.hour}$sep${parts.minute}", big, true))
         }
         val date = DepthClockFormat.dateText(config, cal)
-        if (date.isNotEmpty()) lines.add(Line(date, small, false))
-
+        if (date.isNotEmpty()) {
+            if (config.dateAbove) lines.add(0, Line(date, small, false)) else lines.add(Line(date, small, false))
+        }
         // Shrink to fit: the size setting is a target, but a wide line (e.g. "03:22") must never
         // overflow the frame. Scale every line by the same factor so proportions are kept, and
-        // only ever shrink — never enlarge past the chosen size.
-        val widest = lines.maxOf { it.paint.measureText(it.text) }.coerceAtLeast(1f)
+        // only ever shrink — never enlarge past the chosen size. Stretch widens the block, so it counts.
+        val stretch = config.stretch.coerceIn(0.5f, 2f)
+        var widest = lines.maxOf { it.paint.measureText(it.text) }.coerceAtLeast(1f) * stretch
         var totalH = lines.fold(0f) { acc, l -> val fm = l.paint.fontMetrics; acc + (fm.descent - fm.ascent) }
         val fit = kotlin.math.min(1f, kotlin.math.min(bw * 0.92f / widest, bh * 0.9f / totalH.coerceAtLeast(1f)))
         if (fit < 1f) {
             lines.forEach { it.paint.textSize = it.paint.textSize * fit }
-            totalH *= fit
+            totalH *= fit; widest *= fit
         }
-
-        // Geometry of the stacked block, centred on (x, y).
-        val heights = lines.map { val fm = it.paint.fontMetrics; fm.descent - fm.ascent }
         val cx = box.left + config.x * bw
-        val blockTop = box.top + config.y * bh - totalH / 2f
+        val top = box.top + config.y * bh - totalH / 2f
+        return Layout(lines, cx, top, totalH, widest, big.textSize)
+    }
+
+    private val camera = ThreadLocal.withInitial { android.graphics.Camera() }
+
+    /**
+     * The 3D transform of the clock block around its centre ([cx], [cy]): perspective tilt about
+     * the horizontal and vertical axes, flat rotation, skew and horizontal stretch. Null when flat.
+     * The perspective is worked out at a fixed reference size, so a big and a small clock tilt the
+     * same way whatever the photo's resolution.
+     */
+    fun transform(config: DepthClockConfig, cx: Float, cy: Float, size: Float): android.graphics.Matrix? {
+        val tiltX = config.tiltX.coerceIn(-70f, 70f)
+        val tiltY = config.tiltY.coerceIn(-70f, 70f)
+        val stretch = config.stretch.coerceIn(0.5f, 2f)
+        val skew = config.skew.coerceIn(-1.5f, 1.5f)
+        if (tiltX == 0f && tiltY == 0f && config.rotation == 0f && skew == 0f && stretch == 1f) return null
+        val m = android.graphics.Matrix()
+        // Flat parts first (applied to the text closest to its own shape): stretch, then lean.
+        m.postScale(stretch, 1f)
+        m.postSkew(-skew * 0.5f, 0f)
+        m.postRotate(config.rotation)
+        if (tiltX != 0f || tiltY != 0f) {
+            val ref = 380f
+            val k = (size / ref).coerceAtLeast(0.01f)
+            val cam = android.graphics.Matrix()
+            camera.get()!!.apply {
+                save()
+                rotateX(tiltX)
+                rotateY(-tiltY)
+                getMatrix(cam)
+                restore()
+            }
+            m.postScale(1f / k, 1f / k)
+            m.postConcat(cam)
+            m.postScale(k, k)
+        }
+        m.preTranslate(-cx, -cy)
+        m.postTranslate(cx, cy)
+        return m
+    }
+
+    /**
+     * Where the clock block (time and date) sits, in image pixels, with the same shrink-to-fit and
+     * 3D transform as [draw]. Used to grab the clock with a finger.
+     */
+    fun bounds(imgW: Int, imgH: Int, config: DepthClockConfig, cal: Calendar): android.graphics.RectF {
+        val l = layout(imgW, imgH, config, cal)
+        val cy = l.top + l.height / 2f
+        val r = android.graphics.RectF(l.cx - l.width / 2f, l.top, l.cx + l.width / 2f, l.top + l.height)
+        // The stretch is already in the width; map the rest of the transform.
+        transform(config.copy(stretch = 1f), l.cx, cy, l.size)?.mapRect(r)
+        return r
+    }
+
+    /**
+     * @param fillSource the back-plane photo, used only by [ClockEffect.PHOTO] to fill the digits
+     *   with the image behind them. Everything else ignores it.
+     */
+    fun draw(
+        canvas: Canvas, imgW: Int, imgH: Int, config: DepthClockConfig, cal: Calendar,
+        fillSource: Bitmap? = null, fillMatrix: android.graphics.Matrix? = null,
+    ) {
+        val l = layout(imgW, imgH, config, cal)
+        val lines = l.lines
+        val cx = l.cx
+        val blockTop = l.top
+        val totalH = l.height
+        val big = lines.first { it.big }.paint
+        val small = lines.firstOrNull { !it.big }?.paint ?: Paint(big)
+        val heights = lines.map { val fm = it.paint.fontMetrics; fm.descent - fm.ascent }
+
+        val m = transform(config, cx, blockTop + totalH / 2f, l.size)
+        // Photo fill samples the photo in image space: undo the clock's own transform for it.
+        val fill = if (m != null && config.clockEffect == ClockEffect.PHOTO) {
+            android.graphics.Matrix().also { inv ->
+                if (m.invert(inv)) { fillMatrix?.let { inv.preConcat(it) } }
+            }
+        } else fillMatrix
 
         // Decorate the digit paints for the chosen effect (shadow/glow/gradient/photo). The big
         // digits take every effect; the date shares shadow/glow but keeps a solid fill so it stays
         // legible. Outline is drawn as a separate stroke pass below.
-        applyEffect(config.clockEffect, big, small, cx, blockTop, totalH, config.color, fillSource, fillMatrix)
+        applyEffect(config.clockEffect, big, small, cx, blockTop, totalH, config.color, fillSource, fill)
         val stroke: Paint? = if (config.clockEffect == ClockEffect.OUTLINE) {
             Paint(big).apply {
                 style = Paint.Style.STROKE
@@ -385,19 +485,40 @@ object ClockRenderer {
                 clearShadowLayer()
             }
         } else null
+        // Extruded thickness: copies of the digits stepped down-right in a darker shade, drawn
+        // under the face, so the numbers read as solid 3D blocks.
+        val depth = config.depth.coerceIn(0f, 1f)
+        val side: Paint? = if (depth > 0f) Paint(big).apply {
+            shader = null
+            clearShadowLayer()
+            color = blend(config.color, 0xFF000000.toInt(), if (luminance(config.color) < 0.2f) 0f else 0.55f)
+                .let { if (luminance(config.color) < 0.2f) blend(it, 0xFFFFFFFF.toInt(), 0.35f) else it }
+        } else null
 
+        val save = canvas.save()
+        if (m != null) canvas.concat(m)
         var top = blockTop
         for (i in lines.indices) {
-            val l = lines[i]
-            val fm = l.paint.fontMetrics
+            val line = lines[i]
+            val fm = line.paint.fontMetrics
             val baseline = top - fm.ascent
-            if (stroke != null && l.big) {
-                stroke.textSize = l.paint.textSize
-                canvas.drawText(l.text, cx, baseline, stroke)
+            if (side != null && line.big) {
+                side.textSize = line.paint.textSize
+                val reach = line.paint.textSize * 0.09f * depth
+                val steps = (reach / 1.2f).toInt().coerceIn(1, 40)
+                for (k in steps downTo 1) {
+                    val t = reach * k / steps
+                    canvas.drawText(line.text, cx + t * 0.55f, baseline + t, side)
+                }
             }
-            canvas.drawText(l.text, cx, baseline, l.paint)
+            if (stroke != null && line.big) {
+                stroke.textSize = line.paint.textSize
+                canvas.drawText(line.text, cx, baseline, stroke)
+            }
+            canvas.drawText(line.text, cx, baseline, line.paint)
             top += heights[i]
         }
+        canvas.restoreToCount(save)
     }
 
     /** Configure [big] (and, where it helps, [small]) in place for [effect]. */
