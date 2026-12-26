@@ -31,7 +31,7 @@ Name on photo, but BEHIND you 👀 Type it, pick a font, make it big.
 
 Now it's your turn: put your name (or your friend's, or your pet's) behind you in a photo and post it with #NameBehindYou. I'd love to share my favourites, and I'll always ask you first.
 
-Made with Hinterlay, the Android photo editor I build on my own. The cut-out happens on your phone, so your photo is never uploaded. Free on Google Play: link in bio
+The app is Hinterlay, the Android photo editor I build on my own. The cut-out happens on your phone, so your photo is never uploaded. Free on Google Play: link in bio
 
 Whose name are you putting up first? 👇
 
