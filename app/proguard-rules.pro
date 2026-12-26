@@ -33,3 +33,8 @@
 # R8 full mode removed the Crashlytics ones ("Could not instantiate ...CrashlyticsRegistrar: NoSuchMethodException
 # <init>"), so Crashlytics never started in release builds. Keep every registrar's constructor.
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+
+# Crash reports name the exception class. R8 merged same-shaped exceptions (our Crash$Handled became a CameraX
+# exception), which makes report titles wrong even after the mapping is applied. Keep exception names (and stop
+# merging them); unused ones can still be removed.
+-keepnames class * extends java.lang.Throwable
