@@ -321,7 +321,7 @@ fun CreationsScreen(
                                 }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                     DropdownMenuItem(
-                                        text = { Text("Share & earn ad-free") },
+                                        text = { Text(if (com.hinterlay.app.BuildConfig.CAPTURE) "Invite friends" else "Share & earn ad-free") },
                                         leadingIcon = { Icon(Icons.Outlined.Share, null) },
                                         onClick = { menu = false; context.safeStart(Referral.shareIntent(context, item.result)) },
                                     )

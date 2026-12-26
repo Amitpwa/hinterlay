@@ -1192,7 +1192,7 @@ private fun ExportSheet(project: VideoProject, onDismiss: () -> Unit, onExport: 
             val bytes = VideoExport.estimateBytes(project, settings)
             Text("Estimated file size: ${android.text.format.Formatter.formatShortFileSize(context, bytes)}", style = MaterialTheme.typography.labelLarge)
             if (!audioOnly) {
-                Text("Text behind the subject is worked out for every frame, so longer videos take a little while. A short full-screen ad plays first.",
+                Text("Text behind the subject is worked out for every frame, so longer videos take a little while." + if (com.hinterlay.app.BuildConfig.CAPTURE) "" else " A short full-screen ad plays first.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val (mark, setMark) = com.hinterlay.app.ui.components.rememberMarkToggle()
                 com.hinterlay.app.ui.components.SwitchRow(

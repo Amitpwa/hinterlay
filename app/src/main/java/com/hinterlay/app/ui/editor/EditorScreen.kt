@@ -1702,7 +1702,7 @@ private fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportFormat) -> Unit)
                 onCheckedChange = setMark,
             )
             Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!com.hinterlay.app.BuildConfig.CAPTURE) Row(verticalAlignment = Alignment.CenterVertically) { // capture build: no ad note in recordings
                 AdBadge()
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -1816,7 +1816,7 @@ private fun ExportDialog(
                         )
                         val inviteContext = LocalContext.current
                         com.hinterlay.app.ui.components.TonalButton(
-                            text = "Invite friends · get an ad-free hour",
+                            text = if (com.hinterlay.app.BuildConfig.CAPTURE) "Invite friends" else "Invite friends · get an ad-free hour",
                             icon = Icons.Outlined.PersonAdd,
                             onClick = { inviteContext.safeStart(com.hinterlay.app.data.Referral.inviteIntent(inviteContext)) },
                             modifier = Modifier.fillMaxWidth(),

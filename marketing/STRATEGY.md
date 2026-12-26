@@ -188,11 +188,13 @@ A render over 20 MB is git-ignored by name in `marketing/.gitignore`.
 | Job | When | What it does | Writes |
 |---|---|---|---|
 | `hinterlay-ig-scout` | daily 06:30 | keyword and trend check, reads the inbox, picks today's theme and hooks | `daily/<date>/brief.md`, "Recent finds" in KEYWORDS.md. No git, no emulator |
-| `hinterlay-daily-content-kit` | daily 07:00 | reads the brief, records footage, renders both cuts, writes Instagram then LinkedIn, commits and pushes `marketing-videos` | `daily/<date>/*` |
+| `hinterlay-daily-content-kit` | daily 07:00 | pulls main (one way), reads the brief, records footage, renders both cuts, writes the Instagram then the LinkedIn **draft**, commits and pushes `marketing-videos` | `daily/<date>/*` |
+| `hinterlay-content-strategist` | daily 07:45 | reviews the drafts against AdMob/Play data, competitors and the keyword bank, rewrites them into the **final** posts (re-renders when the picture needs it), keeps the decision log and the competitor watch | `daily/<date>/review.md`, final `instagram.md`/`linkedin.md`, `DECISIONS.md`, `private/competitors.md` |
 | `hinterlay-weekly-growth-review` | Sunday 20:00 | reads metrics and money, writes the review, re-ranks keywords, plans next week | `reviews/`, `private/`, KEYWORDS.md |
 
-They run only while the Claude app is open and the PC is awake; a missed run starts at the next launch. If both
-daily jobs fire at once, the kit job waits up to 20 minutes for the brief and then works without it. The prompts live
+They run only while the Claude app is open and the PC is awake; a missed run starts at the next launch. If they fire
+at once, the kit job waits up to 20 minutes for the brief, and the strategist waits up to 60 minutes for the kit.
+**Post the files only once they say "Status: FINAL"** (normally by about 08:30). The prompts live
 in `%USERPROFILE%\.claude\scheduled-tasks\<job>\SKILL.md`; pause or edit them in the app's Scheduled section.
 The revenue job (`hinterlay-daily-revenue`, 10:00) is separate and unchanged.
 
@@ -228,3 +230,14 @@ Mostly vendor blogs. Treat their numbers as starting guesses, and let our own In
   ([Google](https://support.google.com/googleplay/android-developer/answer/9859173)).
 - **Keyword demand:** Google and YouTube autocomplete, 26 Dec 2026, raw lists in KEYWORDS.md.
 - TikTok stays blocked in India; the same vertical file can also go to YouTube Shorts and Facebook Reels.
+
+## 14. Git: one way only
+
+- `marketing-videos` = **main + the capture build + `marketing/`**. It pulls main (`git merge origin/main`) to get the
+  product's newest features, and **nothing from it is ever pushed or merged into main**: main is for the product only.
+  (Owner's rule, 2026-12-26.)
+- The capture build lives only here: the debug app is `com.hinterlay.app.capture`, with no ads, consent form, rate
+  prompt or Firebase (`BuildConfig.CAPTURE`, guards in MainActivity, AdsManager, RatePrompt and AdFree). Main's history
+  holds that commit merged without its app changes, so it was re-applied after the 2026-12-26 pull. Every later pull
+  must keep the flag and its four guards; the kit job checks them before it commits a merge.
+- Never build a release from this branch.
