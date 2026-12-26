@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.editor
 
+import com.hinterlay.app.cloud.privatePhoto
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -211,6 +212,7 @@ fun WobbleDialog(planes: Wobble.Planes, onClose: () -> Unit) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                     Canvas(
                         Modifier
+                            .privatePhoto()
                             .aspectRatio(planes.width.toFloat() / planes.height)
                             .clip(RoundedCornerShape(20.dp)),
                     ) {

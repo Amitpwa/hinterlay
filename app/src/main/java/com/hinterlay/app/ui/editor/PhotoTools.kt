@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.editor
 
+import com.hinterlay.app.cloud.privatePhoto
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -542,7 +543,7 @@ private fun LookStrip(current: Look, photo: android.graphics.Bitmap?, onPick: (L
                 ) {
                     if (image != null) androidx.compose.foundation.Image(
                         bitmap = image, contentDescription = l.label, colorFilter = filter,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize().privatePhoto(),
                     )
                 }
                 Text(l.label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp), maxLines = 1,

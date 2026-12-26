@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.editor
 
+import com.hinterlay.app.cloud.privatePhoto
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -99,7 +100,7 @@ fun MagicSheet(vm: EditorViewModel, onDismiss: () -> Unit) {
                                 c.preview?.let {
                                     Image(
                                         it.asImageBitmap(), c.style.layer.text, contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(MaterialTheme.shapes.medium),
+                                        modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(MaterialTheme.shapes.medium).privatePhoto(),
                                     )
                                 }
                                 Text(c.style.layer.text, style = MaterialTheme.typography.labelLarge, maxLines = 1)

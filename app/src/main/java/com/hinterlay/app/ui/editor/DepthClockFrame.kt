@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.editor
 
+import com.hinterlay.app.cloud.privatePhoto
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
@@ -215,6 +216,7 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
                         val shape = RoundedCornerShape(28.dp)
                         Canvas(
                             Modifier
+                                .privatePhoto()
                                 .aspectRatio(aspect)
                                 .clip(shape)
                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)

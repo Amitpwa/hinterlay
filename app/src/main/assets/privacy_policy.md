@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: 14 December 2026
+Last updated: 26 December 2026
 
 Publisher: Ashutosh Pandey
 
@@ -33,7 +33,7 @@ Hinterlay is free and shows ads from Google AdMob. Google may use your advertisi
 
 ## 5. Usage data and analytics
 - Google Firebase and Google Analytics record a random install identifier, app version, Android version, language, which screens are opened and counts of actions such as exports. No photos, typed text, names, emails or phone numbers.
-- Microsoft Clarity records how menus and browsing screens are used (taps, scrolls, layout). It is switched off on every screen that can show your photos or videos: the editor, crop, camera, video editor, Library and stickers.
+- Microsoft Clarity records how the app's screens are used (taps, scrolls, layout), including the photo editor's buttons and tools. Your photo and the words you type are always blacked out in these recordings, so they are never sent. Clarity is switched off entirely on the camera, video editor, Library and stickers.
 - Both follow one switch: More, Share anonymous usage data.
 
 ## 6. Notifications and content
