@@ -20,7 +20,7 @@ Hinterlay is a photo editor for Android that puts text behind the subject of you
 |---|---|
 | **Your photos** | Processed on your device. Never uploaded, never sent to us, unless you choose to send one creation with "Share with the world" (section 9). |
 | **Accounts** | None. You do not sign up or log in. |
-| **What we receive** | Anonymous usage counts only (for example "an export happened"). You can switch this off. |
+| **What we receive** | Anonymous usage data: counts (for example "an export happened") and screen recordings with your photos and typed words hidden. You can switch this off. |
 | **Ads** | Shown by Google AdMob. You choose your ad consent. |
 | **Payments** | Handled by Google Play. We never see your payment details. |
 | **Children** | Not directed at children under 13. |
@@ -59,22 +59,22 @@ To understand which features are useful, Hinterlay uses:
 
 | Service | What it records | Notes |
 |---|---|---|
-| **Google Firebase and Google Analytics** | A random install identifier, app version, Android version, language, which screens are opened, and counts of actions such as exports or stickers made. | No photos, typed text, names, emails or phone numbers. |
-| **Microsoft Clarity** | How the app's screens are used (taps, scrolls, screen layout), including the photo editor's buttons and tools. | **Your photo and the words you type are always blacked out** in recordings, so they are never sent. Switched off entirely on the camera, video editor, Library and stickers. |
+| **Google Firebase and Google Analytics** | A random install identifier, an anonymous sign-in identifier, your advertising ID, an approximate location worked out from your IP address (city level), app version, Android version, language, which screens are opened, counts of actions such as exports or stickers made, and purchases (which item and its price). | No photos, typed text, names, emails or phone numbers. |
+| **Microsoft Clarity** | How the app's screens are used (taps, scrolls, screen layout), including the photo editor's buttons and tools, with a random identifier for this install and an approximate location from your IP address. | **Your photos, your creations and the words you type are always blacked out** in recordings, so they are never sent. Switched off entirely on the camera, video editor, Library and stickers. |
 
 Both follow one switch: **More, Share anonymous usage data**. Turn it off and they stop. You can also decline when the app first asks.
 
 ## 6. Notifications and content
 
-If you allow notifications, your device receives occasional tips and updates through Firebase Cloud Messaging. You can turn this off in **More, Tips and updates**, or in Android settings. Inspiration images and announcements shown in the app are downloaded from our server.
+If you allow notifications, your device receives occasional tips and updates through Firebase Cloud Messaging. You can turn this off in **More, Tips and updates**, or in Android settings. To make that delivery possible, the app registers with Firebase Cloud Messaging, which gives this install a random identifier. To offer updates, the app asks Google Play whether a newer version exists and reads two update settings from Firebase Remote Config, which receives basic details such as the app and Android version, language and time zone. Inspiration images and announcements shown in the app are downloaded from our server.
 
 ## 7. On-device AI and effects
 
-Caption ideas, font suggestions and colours ("Do magic"), face masks (which use an on-device face mesh), cartoon, comic, pop-art and pencil stickers, and every photo effect are produced **on your phone** from the photo you open, using Google ML Kit and the app's own code. The photo never leaves your device, and no extra models are downloaded for these features.
+Caption ideas, font suggestions and colours ("Do magic"), face masks (which use on-device face detection), cartoon, comic, pop-art and pencil stickers, and every photo effect are produced **on your phone** from the photo you open, using Google ML Kit and the app's own code. The photo never leaves your device. Google Play services downloads the ML Kit models these features use (usually once, at install), and they then run on your phone.
 
 ## 8. Purchases and support
 
-Tips and the lifetime ad-free option are processed by **Google Play**. We only receive confirmation that a purchase happened, so we can remove ads for supporters. If a PayPal donation link is shown, it opens PayPal in your browser; PayPal handles that payment under its own policy, we receive no payment details from it, and a donation unlocks nothing in the app.
+Tips and the lifetime ad-free option are processed by **Google Play**. We only receive confirmation of the purchase (which item and its price), so we can remove ads for supporters; your payment details stay with Google Play. If a PayPal donation link is shown, it opens PayPal in your browser; PayPal handles that payment under its own policy, we receive no payment details from it, and a donation unlocks nothing in the app.
 
 ## 9. Sharing and invites
 
