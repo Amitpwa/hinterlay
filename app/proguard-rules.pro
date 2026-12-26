@@ -28,3 +28,8 @@
 -keep class com.google.mlkit.** { *; }
 -keep class com.google.android.gms.internal.mlkit_vision_** { *; }
 -keep class com.google.android.gms.internal.mlkit_common.** { *; }
+
+# Firebase finds its components by class name and creates each ComponentRegistrar with its no-argument constructor.
+# R8 full mode removed the Crashlytics ones ("Could not instantiate ...CrashlyticsRegistrar: NoSuchMethodException
+# <init>"), so Crashlytics never started in release builds. Keep every registrar's constructor.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
