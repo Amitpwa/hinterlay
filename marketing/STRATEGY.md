@@ -175,7 +175,7 @@ A render over 20 MB is git-ignored by name in `marketing/.gitignore`.
 - **Owner, Sundays, about 2 minutes:** paste each reel's numbers into `marketing/metrics.md`: views, reach,
   % non-followers, average watch time, skip rate, shares, saves, comments, profile visits, follows, link taps; plus
   LinkedIn impressions, comments, profile views and followers.
-- **Weekly review job** (once the owner approves it, §12): reads metrics.md and the revenue log (AdMob by country, installs). If Play Console is open
+- **Weekly review job** (§12): reads metrics.md and the revenue log (AdMob by country, installs). If Play Console is open
   in the built-in browser, it also reads installs by UTM source, read-only. It writes `marketing/reviews/YYYY-Www.md`
   (content numbers and decisions, committed) and `marketing/private/YYYY-Www.md` (installs and money, not committed).
 - **Decision rules:**
@@ -189,7 +189,7 @@ A render over 20 MB is git-ignored by name in `marketing/.gitignore`.
 |---|---|---|---|
 | `hinterlay-ig-scout` | daily 06:30 | keyword and trend check, reads the inbox, picks today's theme and hooks | `daily/<date>/brief.md`, "Recent finds" in KEYWORDS.md. No git, no emulator |
 | `hinterlay-daily-content-kit` | daily 07:00 | reads the brief, records footage, renders both cuts, writes Instagram then LinkedIn, commits and pushes `marketing-videos` | `daily/<date>/*` |
-| `hinterlay-weekly-growth-review` (**not created yet: waiting for the owner's OK**) | Sunday 20:00 | reads metrics and money, writes the review, re-ranks keywords, plans next week | `reviews/`, `private/`, KEYWORDS.md |
+| `hinterlay-weekly-growth-review` | Sunday 20:00 | reads metrics and money, writes the review, re-ranks keywords, plans next week | `reviews/`, `private/`, KEYWORDS.md |
 
 They run only while the Claude app is open and the PC is awake; a missed run starts at the next launch. If both
 daily jobs fire at once, the kit job waits up to 20 minutes for the brief and then works without it. The prompts live
