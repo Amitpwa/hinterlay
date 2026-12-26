@@ -35,6 +35,7 @@ Hinterlay is free and shows ads from Google AdMob. Google may use your advertisi
 - Google Firebase and Google Analytics record a random install identifier, app version, Android version, language, which screens are opened and counts of actions such as exports. No photos, typed text, names, emails or phone numbers.
 - Microsoft Clarity records how the app's screens are used (taps, scrolls, layout), including the photo editor's buttons and tools. Your photo and the words you type are always blacked out in these recordings, so they are never sent. Clarity is switched off entirely on the camera, video editor, Library and stickers.
 - Both follow one switch: More, Share anonymous usage data.
+- Crash reports: if the app closes by mistake or a video export has to retry, Google Firebase Crashlytics receives what went wrong: where in the app's code it happened, the phone model, Android version, app version, free memory and storage, and technical details such as the video size, frame rate and which video encoder was used. Never your photos, videos, sounds or the words you type; file names and links are removed first. Crash reports are only used to fix the app and are not shared or used for ads. They have their own switch: More, Send crash reports (on unless you turn it off).
 
 ## 6. Notifications and content
 If you allow notifications, you receive occasional tips and updates through Firebase Cloud Messaging. Turn them off in More, Tips and updates, or in Android settings. Inspiration images and announcements are downloaded from our server.
@@ -56,7 +57,7 @@ Share with the world (optional): in Inspire you can send one creation of your ch
 - Sending starts only after an app update that turns it on and asks you to accept this policy again.
 
 ## 10. Who receives data
-We do not sell your data. Only these services receive information: Google (AdMob, Firebase, Analytics, Play), Microsoft (Clarity) and PayPal if you use the optional donate link. Each follows its own privacy policy.
+We do not sell your data. Only these services receive information: Google (AdMob, Firebase, Analytics, Crashlytics, Play), Microsoft (Clarity) and PayPal if you use the optional donate link. Each follows its own privacy policy.
 
 ## 11. Your choices and rights
 - Turn off usage data: More, Share anonymous usage data.
