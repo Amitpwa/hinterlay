@@ -1,28 +1,33 @@
 <en-US>
+• Depth clock in 3D: tilt, turn and stretch the clock, and frame your photo for the phone screen
 • Updates right inside the app: when a new version is ready, tap Update and keep editing, then restart
 • Video editor: freeze frame. Hold the picture at any moment for 1 to 5 seconds, the rest of your video makes room
 • Tidier timeline: texts and pictures that don't overlap share a row
 • Small fixes and speed-ups
 </en-US>
 <es-419>
+• Reloj con profundidad en 3D: inclina, gira y estira el reloj, y encuadra tu foto para la pantalla
 • Actualiza dentro de la app: cuando haya una versión nueva, toca Actualizar, sigue editando y luego reinicia
 • Editor de video: congelar imagen. Detén la imagen en cualquier momento de 1 a 5 segundos y el resto del video se acomoda
 • Línea de tiempo más ordenada: textos e imágenes que no se superponen comparten fila
 • Pequeñas correcciones y mejoras de velocidad
 </es-419>
 <hi-IN>
+• 3D डेप्थ क्लॉक: घड़ी को झुकाएँ, घुमाएँ और खींचें, और फ़ोटो को फ़ोन स्क्रीन के हिसाब से सेट करें
 • ऐप के अंदर ही अपडेट: नया वर्ज़न आने पर अपडेट दबाएँ, एडिट करते रहें, फिर रीस्टार्ट करें
 • वीडियो एडिटर: फ़्रीज़ फ़्रेम। किसी भी पल की तस्वीर को 1 से 5 सेकंड तक रोकें, बाकी वीडियो अपने आप जगह बना लेता है
 • साफ़ टाइमलाइन: जो टेक्स्ट और तस्वीरें आपस में नहीं टकरातीं, वे एक ही पंक्ति में रहती हैं
 • छोटे सुधार और तेज़ी
 </hi-IN>
 <id>
+• Jam kedalaman 3D: miringkan, putar dan regangkan jam, lalu atur fotomu untuk layar ponsel
 • Update langsung di dalam aplikasi: saat versi baru siap, ketuk Perbarui, lanjut mengedit, lalu mulai ulang
 • Editor video: bekukan gambar. Tahan gambar di momen mana pun selama 1 sampai 5 detik, sisa videomu menyesuaikan
 • Timeline lebih rapi: teks dan gambar yang tidak bertumpuk berbagi satu baris
 • Perbaikan kecil dan lebih cepat
 </id>
 <pt-BR>
+• Relógio com profundidade em 3D: incline, gire e estique o relógio, e enquadre a foto para a tela
 • Atualize dentro do app: quando houver uma versão nova, toque em Atualizar, continue editando e depois reinicie
 • Editor de vídeo: congelar imagem. Segure a imagem em qualquer momento por 1 a 5 segundos, o resto do vídeo se ajusta
 • Linha do tempo mais organizada: textos e imagens que não se sobrepõem dividem a mesma linha
