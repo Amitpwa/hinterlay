@@ -99,6 +99,7 @@ object AdsManager {
     private var lastExportAdAt = 0L
 
     fun initializeIfAllowed(context: Context, consent: ConsentManager) {
+        if (BuildConfig.CAPTURE) return // capture build for screen recordings: the ads SDK never starts
         if (!consent.canRequestAds) return
         if (!initStarted.compareAndSet(false, true)) return
         appContext = context.applicationContext

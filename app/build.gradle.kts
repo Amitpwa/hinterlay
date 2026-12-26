@@ -80,9 +80,14 @@ android {
     }
 
     buildTypes {
+        // Branch marketing-videos: the debug build is a separate "capture" app for screen recordings
+        // (com.hinterlay.app.capture, installs next to .debug): no ads, no consent form, no rate prompt,
+        // no Firebase. Release builds are unchanged (CAPTURE = false). Never release from this branch.
         debug {
-            applicationIdSuffix = ".debug"
-            resValue("string", "app_package", "com.hinterlay.app.debug")
+            applicationIdSuffix = ".capture"
+            versionNameSuffix = "-capture"
+            buildConfigField("boolean", "CAPTURE", "true")
+            resValue("string", "app_package", "com.hinterlay.app.capture")
             manifestPlaceholders["quickExported"] = "true" // debug only: lets adb open the lock-screen camera for testing
             manifestPlaceholders["admobAppId"] = testAppId
             buildConfigField("String", "AD_BANNER_ID", "\"$testBannerId\"")
@@ -91,6 +96,7 @@ android {
             buildConfigField("String", "AD_NATIVE_ID", "\"$testNativeId\"")
         }
         release {
+            buildConfigField("boolean", "CAPTURE", "false")
             resValue("string", "app_package", "com.hinterlay.app")
             manifestPlaceholders["quickExported"] = "false"
             isMinifyEnabled = true
@@ -178,6 +184,8 @@ dependencies {
 
 // Firebase is optional: the app builds and runs without it, and cloud features switch on once
 // app/google-services.json exists (see docs/SETUP_FIREBASE.md).
-if (file("google-services.json").exists()) {
+// Branch marketing-videos: Firebase has no app for com.hinterlay.app.capture, so the capture build goes without it.
+val captureBranch = true
+if (file("google-services.json").exists() && !captureBranch) {
     apply(plugin = "com.google.gms.google-services")
 }

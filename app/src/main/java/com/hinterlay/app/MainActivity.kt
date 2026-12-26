@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
 
         consent = ConsentManager(applicationContext)
         // Ask for consent first (EEA/UK etc.); only then initialise and request ads.
-        consent.gather(this) { AdsManager.initializeIfAllowed(applicationContext, consent) }
+        if (!BuildConfig.CAPTURE) consent.gather(this) { AdsManager.initializeIfAllowed(applicationContext, consent) }
         // Consent from a previous session lets ads start loading right away.
         AdsManager.initializeIfAllowed(applicationContext, consent)
 
