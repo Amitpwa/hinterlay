@@ -1,5 +1,9 @@
 package com.hinterlay.app.ui.screens
 
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.OpenInFull
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -135,7 +139,7 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
                 }
                 if (chunk.size == INSPIRE_AD_EVERY) {
                     item(key = "ad_$chunkIndex", span = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan.FullLine) {
-                        com.hinterlay.app.ads.NativeAdCard()
+                        com.hinterlay.app.ads.NativeAdCard(placement = "inspire_$chunkIndex")
                     }
                 }
             }
@@ -145,7 +149,12 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
     if (shareOpen) ShareSheet(onDismiss = { shareOpen = false })
     if (stylizeOpen) StylizeSheet(onDismiss = { stylizeOpen = false }, onAdded = {})
 
+    var fullView by remember { mutableStateOf<Inspiration?>(null) }
+    fullView?.let { FullPreview(it) { fullView = null } }
+
     selected?.let { item ->
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) {
                 Track.event("inspiration_used", "id" to item.id)
@@ -159,7 +168,14 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                InspirationCard(item, Modifier.fillMaxWidth().height(280.dp), large = true)
+                // The whole look at its own shape; tap to see it full screen.
+                Box {
+                    InspirationCard(item, Modifier.fillMaxWidth().aspectRatio(0.8f).clickable { fullView = item }, large = true)
+                    Surface(
+                        shape = androidx.compose.foundation.shape.CircleShape, color = Color.Black.copy(alpha = 0.45f), contentColor = Color.White,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(36.dp).clickable { fullView = item },
+                    ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.OpenInFull, "See full screen", Modifier.size(18.dp)) } }
+                }
                 Text(item.title, style = MaterialTheme.typography.titleLarge)
                 if (item.caption.isNotBlank()) {
                     Text(item.caption, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -169,18 +185,27 @@ fun InspireScreen(onUseIdea: (Preset, Uri) -> Unit) {
                         rowItems(item.tags) { tag -> AssistChip(onClick = {}, label = { Text(tag) }) }
                     }
                 }
-                item.preset.photo?.let { name ->
-                    Text(
-                        TemplateArt.credit(name),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 PrimaryButton(
                     "Use this idea on my photo",
                     icon = Icons.Outlined.AddPhotoAlternate,
                     onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 )
+                // Open this exact picture in the editor with the look on it, to change the words, fonts or anything else.
+                item.preset.photo?.let { photo ->
+                    com.hinterlay.app.ui.components.SecondaryButton(
+                        "Edit this picture",
+                        {
+                            scope.launch {
+                                val uri = templatePhotoUri(ctx, photo) ?: return@launch
+                                Track.event("inspiration_used", "id" to item.id, "on" to "template")
+                                selected = null
+                                onUseIdea(item.preset, uri)
+                            }
+                        },
+                        Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
@@ -325,3 +350,27 @@ private fun ShareSheet(onDismiss: () -> Unit) {
 
 /** One themed ad after this many looks in the Inspire grid. */
 private const val INSPIRE_AD_EVERY = 8
+
+/** Copies a template's own photo into the shared exports cache so the editor can open it like any picked photo. */
+private suspend fun templatePhotoUri(context: android.content.Context, photo: String): Uri? =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+            val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+            val file = java.io.File(dir, "inspire_$photo.webp")
+            if (!file.exists()) context.assets.open("templates/$photo.webp").use { input -> file.outputStream().use { input.copyTo(it) } }
+            androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        }.getOrNull()
+    }
+
+/** The look full screen, whole picture on black; tap or back to close. */
+@Composable
+private fun FullPreview(item: Inspiration, onClose: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(0.8f)) {
+                InspirationPicture(item, Modifier.fillMaxSize())
+            }
+            Icon(Icons.Outlined.Close, "Close", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 20.dp).size(28.dp))
+        }
+    }
+}

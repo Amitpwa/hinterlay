@@ -41,7 +41,6 @@ object AdFree {
         if (started) return
         started = true
         appContext = context.applicationContext
-        if (com.hinterlay.app.BuildConfig.CAPTURE) { _sessionActive.value = true; return } // capture build: never any ads
         _lifetime.value = prefs().getBoolean(KEY_LIFETIME, false)
         var credits = prefs().getInt(KEY_CREDITS, 0)
         val now = System.currentTimeMillis()
@@ -62,7 +61,6 @@ object AdFree {
      * should ask this rather than read [sessionActive] alone (call on resume too, for the composables).
      */
     fun active(): Boolean {
-        if (com.hinterlay.app.BuildConfig.CAPTURE) return true
         if (!started) return false
         if (_sessionActive.value && !_lifetime.value && prefs().getLong(KEY_UNTIL, 0) <= System.currentTimeMillis()) {
             _sessionActive.value = false

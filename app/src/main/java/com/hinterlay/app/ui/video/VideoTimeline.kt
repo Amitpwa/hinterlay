@@ -349,8 +349,15 @@ private class Lane(val icon: androidx.compose.ui.graphics.vector.ImageVector?, v
  * Called on every recomposition (e.g. while a bar is dragged), so the result should stay stable as things move.
  */
 private fun packRows(items: List<VideoText>): List<List<VideoText>> {
-    // TODO(human): pack items into as few rows as possible without overlaps.
-    return items.map { listOf(it) }
+    // First fit in the order the items were added, not sorted by time: dragging a bar past another never reorders
+    // them, so bars added before the dragged one keep their rows; only it (and bars added after it that it bumps
+    // into) can change row. Sorting by start time would reshuffle rows every time two starts crossed mid-drag.
+    val rows = ArrayList<MutableList<VideoText>>()
+    for (t in items) {
+        val row = rows.firstOrNull { r -> r.none { it.startMs < t.endMs && t.startMs < it.endMs } }
+        if (row != null) row.add(t) else rows.add(mutableListOf(t))
+    }
+    return rows
 }
 
 /** An empty lane's "tap to add" strip, across the whole video. */

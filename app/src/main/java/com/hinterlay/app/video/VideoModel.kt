@@ -325,9 +325,42 @@ data class VideoProject(
         }
         return out
     }
+
+    /**
+     * Makes room for [lengthMs] of new picture at timeline time [atMs] (a freeze frame): texts, pictures, effects
+     * and voice-overs that start at or after it move later by [lengthMs], so they stay with the video they were on;
+     * texts and effects running across [atMs] last [lengthMs] longer (their keys after [atMs] move with it).
+     * Voice-overs running across it are left as they are: their sound keeps playing over the inserted part.
+     * The clips themselves are not touched (the caller inserts the new clip).
+     */
+    fun withGap(atMs: Long, lengthMs: Long): VideoProject {
+        fun Animated.later() = copy(keys = keys.map { if (it.timeMs >= atMs) it.copy(timeMs = it.timeMs + lengthMs) else it })
+        fun AnimatedPos.later() = copy(keys = keys.map { if (it.timeMs >= atMs) it.copy(timeMs = it.timeMs + lengthMs) else it })
+        return copy(
+            texts = texts.map { t ->
+                when {
+                    t.startMs >= atMs -> t.shifted(lengthMs)
+                    t.endMs > atMs -> t.copy(endMs = t.endMs + lengthMs, position = t.position.later(), scale = t.scale.later(),
+                        rotation = t.rotation.later(), opacity = t.opacity.later(), bend = t.bend.later(), spacing = t.spacing.later())
+                    else -> t
+                }
+            },
+            fx = fx.map { f ->
+                when {
+                    f.startMs >= atMs -> f.copy(startMs = f.startMs + lengthMs, endMs = f.endMs + lengthMs)
+                    f.endMs > atMs -> f.copy(endMs = f.endMs + lengthMs)
+                    else -> f
+                }
+            },
+            voices = voices.map { v -> if (v.startMs >= atMs) v.copy(startMs = v.startMs + lengthMs) else v },
+            coverMs = coverMs?.let { if (it >= atMs) it + lengthMs else it },
+        )
+    }
 }
 
 const val MIN_CLIP_MS = 300L
+/** A new freeze frame holds the picture this long. */
+const val FREEZE_DEFAULT_MS = 2000L
 /** A new photo clip lasts this long; it can be stretched up to [PHOTO_MAX_MS]. */
 const val PHOTO_DEFAULT_MS = 3000L
 const val PHOTO_MAX_MS = 60_000L

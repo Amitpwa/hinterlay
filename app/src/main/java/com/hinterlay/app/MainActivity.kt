@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
 
         consent = ConsentManager(applicationContext)
         // Ask for consent first (EEA/UK etc.); only then initialise and request ads.
-        if (!BuildConfig.CAPTURE) consent.gather(this) { AdsManager.initializeIfAllowed(applicationContext, consent) }
+        consent.gather(this) { AdsManager.initializeIfAllowed(applicationContext, consent) }
         // Consent from a previous session lets ads start loading right away.
         AdsManager.initializeIfAllowed(applicationContext, consent)
 
@@ -132,6 +132,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         com.hinterlay.app.data.AdFree.active() // ends an ad-free hour that ran out while the app was away
+        // Restarts the depth lock screen if the system stopped it (or stops it if its permission was taken away).
+        com.hinterlay.app.wallpaper.DepthLock.sync(this)
         lifecycleScope.launch {
             com.hinterlay.app.update.UpdateManager.check(this@MainActivity, updateLauncher)
         }
@@ -267,7 +269,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { updateLater = true },
             title = { Text("Update ready") },
-            text = { Text("A new version of Hinterlay has downloaded. Restart now to use it â€” your creations stay safe.") },
+            text = { Text("A new version of Hinterlay has downloaded. Restart now to use it. Your creations stay safe.") },
             confirmButton = { com.hinterlay.app.ui.components.PrimaryButton(text = "Restart", onClick = { com.hinterlay.app.update.UpdateManager.completeUpdate() }) },
             dismissButton = { com.hinterlay.app.ui.components.SubtleButton("Later", onClick = { updateLater = true }) },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

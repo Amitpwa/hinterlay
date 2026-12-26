@@ -8,6 +8,9 @@ import com.google.firebase.analytics.FirebaseAnalytics
 import com.hinterlay.app.BuildConfig
 import com.microsoft.clarity.Clarity
 import com.microsoft.clarity.ClarityConfig
+import com.microsoft.clarity.models.LogLevel
+import androidx.compose.ui.Modifier
+import com.microsoft.clarity.modifiers.clarityMask
 
 /**
  * User-behaviour analytics in one place: Google Analytics (via Firebase) for events and screens, and
@@ -15,17 +18,22 @@ import com.microsoft.clarity.ClarityConfig
  *
  * Privacy rules enforced here:
  *  - everything follows the "Share anonymous usage data" switch in More;
- *  - Clarity is PAUSED on every screen that shows a user's photo (editor, crop, camera, previews), so
- *    photos are never recorded or uploaded;
+ *  - Clarity is PAUSED on screens that are mostly the user's photos or videos (camera, video editor,
+ *    Library, stickers); the photo editor IS recorded, but every surface that draws the photo (or typed
+ *    text) is marked with [privatePhoto], which Clarity replaces with a solid block before upload;
  *  - no names, emails or typed text are attached to any event.
  */
+
+/** Hides this surface from Clarity recordings (drawn as a solid block). Use on anything that shows a user's photo or typed text. */
+fun Modifier.privatePhoto(): Modifier = this.clarityMask()
+
 object Insights {
     private var clarityStarted = false
     private var photoScreen = false
 
-    /** Screens that may show a user's photo. Clarity must not run on them. */
-    // Every screen that can show the user's own photos or videos (Library shows their creations).
-    private val photoScreens = setOf("editor", "camera", "quick_camera", "video", "library", "stickers", "depthclock", "arvideo")
+    /** Screens Clarity must not run on: they are mostly the user's own photos or videos (Library shows their creations).
+     *  The photo editor is recorded instead, with its photo surfaces masked ([privatePhoto]). */
+    private val photoScreens = setOf("camera", "quick_camera", "video", "library", "stickers", "depthclock", "arvideo")
 
     fun init(app: Application) {
         if (!Cloud.analyticsEnabled) return
@@ -35,7 +43,9 @@ object Insights {
     private fun startClarity(app: Application) {
         if (clarityStarted || BuildConfig.CLARITY_PROJECT_ID.isBlank()) return
         runCatching {
-            Clarity.initialize(app, ClarityConfig(BuildConfig.CLARITY_PROJECT_ID))
+            // Debug builds log Clarity's start-up (tag "Clarity") to check the project id; release stays silent.
+            val level = if (BuildConfig.DEBUG) LogLevel.Verbose else LogLevel.None
+            Clarity.initialize(app, ClarityConfig(projectId = BuildConfig.CLARITY_PROJECT_ID, logLevel = level))
             clarityStarted = true
             Clarity.pause() // start paused; screen() resumes it on safe screens
         }

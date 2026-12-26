@@ -2,6 +2,7 @@
 
 package com.hinterlay.app.ui.editor
 
+import com.hinterlay.app.cloud.privatePhoto
 import com.hinterlay.app.ui.theme.frostedPanel
 import android.graphics.Bitmap
 import android.net.Uri
@@ -213,6 +214,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
     var toolsOpen by remember { mutableStateOf(false) }
     // Depth-clock mode: whether the clock panel is open, and a 1-second tick for the live preview.
     var clockOpen by remember { mutableStateOf(false) }
+    var clockFraming by remember { mutableStateOf(false) } // the clock panel's Photo tab is open
     // Saveable: setting a wallpaper changes the system colours, which recreates this screen while the
     // wallpaper picker is open, and the framing step must still be there to hear the result.
     var showClockApply by rememberSaveable { mutableStateOf(false) }
@@ -416,6 +418,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                 .imePadding()
         ) {
             com.hinterlay.app.ads.EditorBanner()
+            LaunchedEffect(Unit) { com.hinterlay.app.ads.AdsManager.warmUpExportAds() }
             Box(
                 Modifier
                     .weight(1f)
@@ -471,6 +474,9 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                         onTap = { x, y -> if (selectiveActive) vm.tapPoint(x / source.width, y / source.height) else vm.tapAt(x, y) },
                         onDoubleTap = { x, y -> vm.tapAt(x, y); tool = Tool.TEXT },
                         onTransform = vm::transformSelected,
+                        onClockMove = vm::moveClock,
+                        onClockFrame = vm::frameClock,
+                        clockFraming = clockOpen && clockFraming,
                         modifier = Modifier.padding(12.dp),
                     )
                     ui.phase == Phase.Error -> ErrorState(ui.error ?: "Something went wrong", onExit)
@@ -599,6 +605,9 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                     config = clockCfg,
                     onConfig = vm::setClock,
                     hasSubject = ui.foreground != null,
+                    onFrame = vm::frameClock,
+                    canFrame = clockCfg.aspect > 0f,
+                    onFraming = { clockFraming = it },
                     contentHeight = (panelDp.coerceAtLeast(260f) - 56f).dp,
                     onClose = { fb.select(); clockOpen = false },
                     onApply = { fb.select(); showClockApply = true },
@@ -842,6 +851,9 @@ private fun EditorCanvas(
     onTap: (Float, Float) -> Unit,
     onDoubleTap: (Float, Float) -> Unit,
     onTransform: (Float, Float, Float, Float) -> Unit,
+    onClockMove: (Float, Float, Float) -> Unit = { _, _, _ -> }, // depth clock dragged / pinched: image-pixel move and zoom
+    onClockFrame: (Float, Float, Float) -> Unit = { _, _, _ -> }, // depth clock: reframe the phone screen (frame move in image px, zoom factor)
+    clockFraming: Boolean = false, // depth clock Photo tab: every drag / pinch moves the phone-screen frame
     modifier: Modifier = Modifier,
 ) {
     val iw = source.width.toFloat()
@@ -861,6 +873,10 @@ private fun EditorCanvas(
     val restoring by rememberUpdatedState(restoreMode)
     var painting by remember { mutableStateOf(false) }
     var brushPos by remember { mutableStateOf<Offset?>(null) }
+    // Depth clock: a finger that lands on the clock moves (and pinches) the clock instead of text or the view.
+    val clockNow by rememberUpdatedState(clock)
+    var clockGrabbed by remember { mutableStateOf(false) }
+    val framing by rememberUpdatedState(clockFraming && clock != null && clock.aspect > 0f)
 
     fun scaleFor(size: IntSize) = min(size.width / iw, size.height / ih)
     fun toImage(size: IntSize, screen: Offset): Offset {
@@ -874,6 +890,7 @@ private fun EditorCanvas(
 
     Canvas(
         modifier
+            .privatePhoto() // the photo is hidden from Clarity recordings
             .fillMaxSize()
             // Perspective corners and curve points: runs on the Initial pass so a grabbed dot wins over move/zoom.
             .pointerInput(source) {
@@ -946,8 +963,13 @@ private fun EditorCanvas(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (erasing) return@awaitEachGesture // keep the selected layer while erasing
+                    if (framing) { clockGrabbed = false; return@awaitEachGesture } // framing: no clock or text grabs
                     val p = toImage(size, down.position)
-                    onPress(p.x, p.y)
+                    val clk = clockNow
+                    clockGrabbed = clk != null && com.hinterlay.app.wallpaper.ClockRenderer
+                        .bounds(iw.toInt(), ih.toInt(), clk, java.util.Calendar.getInstance())
+                        .apply { inset(-0.04f * iw, -0.04f * iw) }.contains(p.x, p.y)
+                    if (!clockGrabbed) onPress(p.x, p.y)
                 }
             }
             .pointerInput(source) {
@@ -963,7 +985,15 @@ private fun EditorCanvas(
             .pointerInput(source) {
                 detectTransformGestures { centroid, pan, zoom, rotation ->
                     if (cornerIdx >= 0 || painting) return@detectTransformGestures
-                    if (hasSelection && !erasing) {
+                    if (clockGrabbed && !erasing) {
+                        val s = scaleFor(size) * viewZoom
+                        onClockMove(pan.x / s, pan.y / s, zoom)
+                    } else if (framing && !erasing) {
+                        // Depth clock: the whole photo is on show here, so the phone-screen frame follows the finger
+                        // (drag it over the part you want) and a pinch resizes the frame (spread = bigger = less zoom).
+                        val s = scaleFor(size) * viewZoom
+                        onClockFrame(pan.x / s, pan.y / s, 1f / zoom)
+                    } else if (hasSelection && !erasing) {
                         val s = scaleFor(size) * viewZoom
                         onTransform(pan.x / (iw * s), pan.y / (ih * s), zoom, rotation)
                     } else {
@@ -1230,7 +1260,7 @@ private fun TextPanel(layer: TextLayer, onChange: Edit, suggestions: List<String
         value = layer.text,
         onValueChange = { v -> onChange { it.copy(text = v) } },
         label = { Text("Text") },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().privatePhoto(), // typed words never reach Clarity
         maxLines = 3,
         shape = MaterialTheme.shapes.small,
     )
@@ -1274,28 +1304,8 @@ private fun TextPanel(layer: TextLayer, onChange: Edit, suggestions: List<String
 @Composable
 private fun FontPanel(layer: TextLayer, onChange: Edit) {
     Text("Typeface", style = MaterialTheme.typography.labelLarge)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(FontChoice.picker) { font ->
-            val selected = layer.font == font
-            val family = remember(font) { FontFamily(Compositor.typeface(font, 400, false)) }
-            Surface(
-                onClick = { onChange { it.copy(font = font) } },
-                shape = MaterialTheme.shapes.medium,
-                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    if (selected) 2.dp else 1.dp,
-                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                ),
-                modifier = Modifier.size(width = 132.dp, height = 70.dp),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    // The same sample word in every font, so they can be compared at a glance.
-                    Text(com.hinterlay.app.editor.DEFAULT_TEXT, fontFamily = family, fontSize = 22.sp, maxLines = 1)
-                    Text(font.label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                }
-            }
-        }
-    }
+    // Shared picker: every tile shows this layer's own words in that font.
+    com.hinterlay.app.ui.components.FontPicker(layer.font, layer.textCase.apply(layer.text), { f -> onChange { it.copy(font = f) } })
     Text("Letter case", style = MaterialTheme.typography.labelLarge)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextCase.entries.forEach { c ->
@@ -1529,9 +1539,9 @@ private fun ColorPanel(layer: TextLayer, onChange: Edit, palette: List<Int>) {
             Spacer(Modifier.width(6.dp))
             Text("Colours from your photo", style = MaterialTheme.typography.labelLarge)
         }
-        SwatchRow(layer.color, palette) { c -> onChange { it.copy(color = c) } }
+        SwatchRow(layer.color, palette) { c -> onChange { it.copy(color = c, gradient = null) } }
     }
-    SwatchRow(layer.color) { c -> onChange { it.copy(color = c) } }
+    SwatchRow(layer.color) { c -> onChange { it.copy(color = c, gradient = null) } }
     val hsl = remember(layer.color) { FloatArray(3).also { ColorUtils.colorToHSL(layer.color, it) } }
     LabeledSlider("Hue", hsl[0], 0f..360f, "${hsl[0].roundToInt()}°") { h ->
         val lightness = if (hsl[2] in 0.15f..0.85f) hsl[2] else 0.5f

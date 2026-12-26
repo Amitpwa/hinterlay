@@ -32,6 +32,7 @@ object AdConfig {
     val BANNER_ID: String = BuildConfig.AD_BANNER_ID
     val INTERSTITIAL_ID: String = BuildConfig.AD_INTERSTITIAL_ID
     val NATIVE_ID: String = BuildConfig.AD_NATIVE_ID
+    val REWARDED_ID: String = BuildConfig.AD_REWARDED_ID
 
     /** How long the full-screen native export ad stays (the fallback when no interstitial is ready). */
     const val EXPORT_AD_SECONDS = 10
@@ -48,9 +49,17 @@ object AdConfig {
      */
     val KEYWORDS = listOf("photo editor", "photography", "camera", "graphic design", "fonts", "instagram stories", "creative apps")
 
-    fun request(): AdRequest = AdRequest.Builder().apply {
+    /**
+     * [collapsible] = "top" or "bottom" asks for a collapsible banner: it opens larger once, anchored at
+     * that edge, and folds to a normal banner with one tap. Only for the first load of a banner view.
+     */
+    fun request(collapsible: String? = null): AdRequest = AdRequest.Builder().apply {
         KEYWORDS.forEach { addKeyword(it) }
         setContentUrl("https://play.google.com/store/apps/details?id=com.hinterlay.app")
+        if (collapsible != null) {
+            addNetworkExtrasBundle(com.google.ads.mediation.admob.AdMobAdapter::class.java,
+                android.os.Bundle().apply { putString("collapsible", collapsible) })
+        }
     }.build()
 
     /**
@@ -90,7 +99,6 @@ object AdsManager {
     private var lastExportAdAt = 0L
 
     fun initializeIfAllowed(context: Context, consent: ConsentManager) {
-        if (BuildConfig.CAPTURE) return // capture build for screen recordings: the ads SDK never starts
         if (!consent.canRequestAds) return
         if (!initStarted.compareAndSet(false, true)) return
         appContext = context.applicationContext
@@ -104,9 +112,53 @@ object AdsManager {
             }
             withContext(Dispatchers.IO) { MobileAds.initialize(appContext) }
             _canRequestAds.value = true
-            loadInterstitial()
-            loadExportNative()
+            // Export ads are fetched only once an editor is open (warmUpExportAds): most visits never
+            // export, and an ad fetched at launch then thrown away counts against the app's show rate.
+            if (exportWanted) warmUpExportAds()
         }
+    }
+
+    private var exportWanted = false
+
+    /**
+     * Called when a photo or video editor opens: fetches the export interstitial and the export native
+     * ad so they are ready by the time Export is tapped (editing takes far longer than loading).
+     * Safe to call often; does nothing for ad-free users or while ads may not be requested yet.
+     */
+    fun warmUpExportAds() {
+        exportWanted = true
+        if (!_canRequestAds.value || com.hinterlay.app.data.AdFree.active()) return
+        loadInterstitial()
+        loadExportNative()
+    }
+
+    // Native ads already shown in a list card, kept by placement so a card that scrolls out of a lazy
+    // list and back in shows the same ad instead of fetching (and wasting) a new one each time.
+    private class Placed(val ad: NativeAd, val loadedAt: Long)
+    private val placed = HashMap<String, Placed>()
+
+    /**
+     * The ad for list placement [key]: the kept one while it is still fresh, otherwise a new one.
+     * Native ads may be shown for up to an hour after loading (AdMob guidance).
+     */
+    fun nativeFor(key: String, onLoaded: (NativeAd?) -> Unit) {
+        val now = SystemClock.elapsedRealtime()
+        val kept = placed[key]
+        if (kept != null) {
+            if (keepPlacedAd(now - kept.loadedAt)) { onLoaded(kept.ad); return }
+            placed.remove(key); kept.ad.destroy()
+        }
+        loadNative { ad ->
+            if (ad != null) placed[key] = Placed(ad, SystemClock.elapsedRealtime())
+            onLoaded(ad)
+        }
+    }
+
+    /** Whether a list ad that has been on show for [ageMs] is still reused rather than replaced. */
+    private fun keepPlacedAd(ageMs: Long): Boolean {
+        // Keep one ad per spot for half an hour: well inside AdMob's one-hour limit, long enough that
+        // scrolling back and forth never refetches, short enough that a long visit sees a new ad.
+        return ageMs < 30L * 60 * 1000
     }
 
     private fun backoff(retries: Int): Long = min(60_000L, 5_000L shl min(retries, 4))
@@ -210,6 +262,52 @@ object AdsManager {
 
     /** Counts a just-in-time export ad (loaded on the spot because none was ready) towards the cap. */
     fun markExportAdShown() { lastExportAdAt = SystemClock.elapsedRealtime() }
+
+    // ---- Rewarded (opt-in only: the person taps "Watch a short ad" and gets something for it) ----
+    private var rewarded: com.google.android.gms.ads.rewarded.RewardedAd? = null
+    private var rewardedLoading = false
+    private var rewardedRetries = 0
+    private val _rewardedReady = MutableStateFlow(false)
+    val rewardedReady: StateFlow<Boolean> = _rewardedReady.asStateFlow()
+
+    /** Fetches a rewarded ad if none is ready. Called when a screen that offers one opens. */
+    fun loadRewarded() {
+        if (!_canRequestAds.value || rewarded != null || rewardedLoading || AdConfig.REWARDED_ID.isBlank()) return
+        rewardedLoading = true
+        com.google.android.gms.ads.rewarded.RewardedAd.load(appContext, AdConfig.REWARDED_ID, AdConfig.request(),
+            object : com.google.android.gms.ads.rewarded.RewardedAdLoadCallback() {
+                override fun onAdLoaded(ad: com.google.android.gms.ads.rewarded.RewardedAd) {
+                    rewardedLoading = false; rewardedRetries = 0; rewarded = ad; _rewardedReady.value = true
+                }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    rewardedLoading = false
+                    Log.w(TAG, "Rewarded failed: ${error.message}")
+                    // A few spaced retries (5 s, 10 s, 20 s) so an open "Watch a short ad" button can still light up.
+                    if (rewardedRetries < 3) scope.launch { delay(backoff(rewardedRetries++)); loadRewarded() }
+                }
+            })
+    }
+
+    /**
+     * Shows the ready rewarded ad. [onReward] runs only if it was watched to the end; [onClosed] always
+     * runs (after [onReward]). Returns false when none was ready. A watched rewarded ad also counts as
+     * this export's ad, so the export interstitial doesn't follow straight after it.
+     */
+    fun showRewarded(activity: Activity, onReward: () -> Unit, onClosed: () -> Unit): Boolean {
+        val ad = rewarded ?: run { loadRewarded(); return false }
+        rewarded = null
+        _rewardedReady.value = false
+        var earned = false
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                if (earned) { lastExportAdAt = SystemClock.elapsedRealtime(); onReward() }
+                loadRewarded(); onClosed()
+            }
+            override fun onAdFailedToShowFullScreenContent(error: AdError) { loadRewarded(); onClosed() }
+        }
+        ad.show(activity) { earned = true }
+        return true
+    }
 
     /** Interstitial shown when an editing session starts. Returns false if nothing was shown. */
     fun showStartInterstitial(activity: Activity, onClosed: () -> Unit = {}): Boolean {

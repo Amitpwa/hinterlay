@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.editor
 
+import com.hinterlay.app.cloud.privatePhoto
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
@@ -10,7 +11,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import com.hinterlay.app.wallpaper.ClockRenderer
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,9 +59,12 @@ import androidx.compose.ui.window.DialogProperties
 import com.hinterlay.app.editor.EditorViewModel
 import com.hinterlay.app.ui.components.Chip
 import com.hinterlay.app.ui.components.PrimaryButton
+import com.hinterlay.app.ui.components.SwitchRow
 import com.hinterlay.app.wallpaper.DepthClockConfig
 import com.hinterlay.app.wallpaper.DepthClockStore
 import com.hinterlay.app.wallpaper.DepthClockWallpaperService
+import com.hinterlay.app.wallpaper.DepthFrame
+import com.hinterlay.app.wallpaper.DepthLock
 import com.hinterlay.app.wallpaper.DepthPlanes
 import com.hinterlay.app.wallpaper.DepthScene
 import com.hinterlay.app.wallpaper.TiltSensor
@@ -108,7 +116,16 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
 
     var planes by remember { mutableStateOf<DepthPlanes?>(null) }
     var frame by remember { mutableStateOf(config.frame) }
+    // The clock's own place and size: a finger that lands on the clock drags / pinches it; anywhere else frames the photo.
+    var clockCfg by remember { mutableStateOf(config) }
+    var clockGrabbed by remember { mutableStateOf(false) }
     var onHome by remember { mutableStateOf(config.onHome) }
+    // Depth lock screen: covers the lock screen (and the phone's clock) with this design.
+    var coverLock by remember { mutableStateOf(DepthLock.enabled(context) && DepthLock.canDraw(context)) }
+    val overlayPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        coverLock = DepthLock.canDraw(context)
+        if (!coverLock) Toast.makeText(context, "Allow \"Display over other apps\" for Hinterlay to hide the phone's clock", Toast.LENGTH_LONG).show()
+    }
     var busy by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var tick by remember { mutableIntStateOf(0) }
@@ -125,7 +142,7 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
     LaunchedEffect(Unit) { while (true) { withFrameNanos { }; if (tilt.step()) tick++ } }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
 
-    val current = config.copy(frameX = frame.cx, frameY = frame.cy, frameZoom = frame.zoom, onHome = onHome)
+    val current = clockCfg.copy(frameX = frame.cx, frameY = frame.cy, frameZoom = frame.zoom, onHome = onHome)
 
     fun report() {
         val (lock, home) = whereSet(context)
@@ -160,6 +177,7 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
                 Toast.makeText(context, "Couldn't prepare the depth clock", Toast.LENGTH_SHORT).show()
                 return@launch
             }
+            DepthLock.set(context, coverLock)
             val (lock, home) = whereSet(context)
             if (lock && (home || !onHome)) {
                 // Already our wallpaper: it picks up the new design the next time it shows.
@@ -185,7 +203,7 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
                     Column(Modifier.padding(start = 4.dp)) {
                         Text("Frame your clock", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "Drag to move, pinch to zoom. Tilt the phone to see the depth.",
+                            "Drag the clock to move it, pinch it to resize. Pinch, double-tap or use Zoom, then drag the photo to frame it.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -198,15 +216,36 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
                         val shape = RoundedCornerShape(28.dp)
                         Canvas(
                             Modifier
+                                .privatePhoto()
                                 .aspectRatio(aspect)
                                 .clip(shape)
                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                                .pointerInput(imgW, imgH) {
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        val win = frame.window(imgW, imgH, aspect)
+                                        val k = win.width() / canvasW
+                                        val at = android.graphics.PointF(win.left + down.position.x * k, win.top + down.position.y * k)
+                                        clockGrabbed = ClockRenderer.bounds(imgW, imgH, current, Calendar.getInstance())
+                                            .apply { inset(-0.04f * win.width(), -0.04f * win.width()) }.contains(at.x, at.y)
+                                    }
+                                }
+                                .pointerInput(imgW, imgH) {
+                                    // Double-tap: zoom in to 2x (or back out), so the photo can be moved without a pinch.
+                                    detectTapGestures(onDoubleTap = {
+                                        val z = if (frame.zoom < 1.9f) 2f / frame.zoom else DepthFrame.MIN_ZOOM / frame.zoom
+                                        frame = frame.moved(imgW, imgH, aspect, 0f, 0f, z)
+                                    })
+                                }
                                 .pointerInput(imgW, imgH) {
                                     detectTransformGestures { _, pan, zoom, _ ->
                                         // Screen pixels -> photo pixels: the window fills the canvas width.
                                         val win = frame.window(imgW, imgH, aspect)
                                         val k = win.width() / canvasW
-                                        frame = frame.moved(imgW, imgH, aspect, -pan.x * k, -pan.y * k, zoom)
+                                        if (clockGrabbed) {
+                                            clockCfg = clockCfg.moved(imgW, imgH, pan.x * k, pan.y * k, zoom)
+                                            vm.setClock { c -> c.copy(x = clockCfg.x, y = clockCfg.y, sizeRel = clockCfg.sizeRel) }
+                                        } else frame = frame.moved(imgW, imgH, aspect, -pan.x * k, -pan.y * k, zoom)
                                     }
                                 },
                         ) {
@@ -223,6 +262,10 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
                     }
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // The same zoom as a pinch, for one hand (and for photos that already fill the screen: zoom in, then drag).
+                    com.hinterlay.app.ui.components.LabeledSlider("Zoom", frame.zoom, DepthFrame.MIN_ZOOM..DepthFrame.MAX_ZOOM, "${"%.1f".format(frame.zoom)}×") { z ->
+                        frame = frame.moved(imgW, imgH, aspect, 0f, 0f, z / frame.zoom)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Chip(selected = !onHome, onClick = { onHome = false }, label = { Text("Lock screen") })
                         Chip(selected = onHome, onClick = { onHome = true }, label = { Text("Lock & home") })
@@ -232,10 +275,16 @@ fun DepthClockFrameScreen(vm: EditorViewModel, config: DepthClockConfig, onClose
                         else "In the next screen choose the option with the lock screen. Home then shows the photo, without the clock.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        "Your phone still draws its own clock on the lock screen; Android doesn't let apps hide it. " +
-                            "Pick the small clock style in your phone's lock-screen settings and keep yours clear of it.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    SwitchRow(
+                        title = "Hide the phone's clock",
+                        checked = coverLock,
+                        onCheckedChange = { on ->
+                            if (on && !DepthLock.canDraw(context)) {
+                                runCatching { overlayPermission.launch(DepthLock.permissionIntent(context)) }
+                            } else coverLock = on
+                        },
+                        subtitle = if (coverLock) "Your design covers the lock screen, so yours is the only clock. Swipe up on it to unlock."
+                        else "Android draws its own clock over wallpapers. Turn this on to cover the lock screen with your design.",
                     )
                     PrimaryButton(
                         if (busy) "Setting…" else "Set depth clock",

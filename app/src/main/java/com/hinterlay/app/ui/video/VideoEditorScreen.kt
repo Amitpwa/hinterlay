@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.video
 
+import com.hinterlay.app.cloud.privatePhoto
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.ClosedCaption
@@ -175,8 +176,9 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
+import androidx.compose.material.icons.outlined.PauseCircle
 
-private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, BLEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC, REVERSE, VOICE, ADD, FILTER, PHOTO, FX, FX_ADD }
+private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, BLEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC, REVERSE, VOICE, ADD, FILTER, PHOTO, FX, FX_ADD, FREEZE }
 
 /** The photo editor's perspective starting shapes (corner offsets, see TextLayer.perspective). */
 private val PerspectiveShapes = listOf(
@@ -273,6 +275,8 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
     if (selVoice != null && panel != Panel.VOICE) panel = Panel.VOICE
     if (selVoice == null && panel == Panel.VOICE) panel = Panel.NONE
     if (selClip == null && (panel == Panel.REVERSE || panel == Panel.FILTER || panel == Panel.PHOTO)) panel = Panel.NONE
+    // Freeze is for video clips; once the new still is selected the panel closes.
+    if (panel == Panel.FREEZE && (selClip == null || selClip.photo)) panel = Panel.NONE
     val recording by vm.recording.collectAsState()
     // Pictures: picked from the gallery, either whole or cut out like a sticker.
     var cutOutPick by remember { mutableStateOf(true) }
@@ -342,6 +346,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
         }
         Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().navigationBarsPadding().imePadding()) {
             com.hinterlay.app.ads.EditorBanner()
+            LaunchedEffect(Unit) { com.hinterlay.app.ads.AdsManager.warmUpExportAds() }
             // ---- Preview ----
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Box(
@@ -599,6 +604,7 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
             }
             selClip != null -> {
                 Tool("Split", Icons.Outlined.ContentCut, false) { vm.splitAtPlayhead() }
+                if (!selClip.photo) Tool("Freeze", Icons.Outlined.PauseCircle, panel == Panel.FREEZE) { onPanel(Panel.FREEZE) }
                 Tool("Filter", Icons.Outlined.Tune, panel == Panel.FILTER || selClip.adjust != com.hinterlay.app.render.PhotoAdjust()) { onPanel(Panel.FILTER) }
                 if (selClip.photo) Tool("Motion", Icons.Outlined.ZoomIn, panel == Panel.PHOTO) { onPanel(Panel.PHOTO) }
                 else {
@@ -769,7 +775,7 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
             }
             Panel.STYLE -> if (t != null) {
                 Text("Font", style = MaterialTheme.typography.labelLarge)
-                ChipRow { FontChoice.picker.forEach { f -> Chip(t.style.font == f, { vm.updateText(t.id) { it.copy(style = it.style.copy(font = f)) } }, { Text(f.label) }) } }
+                com.hinterlay.app.ui.components.FontPicker(t.style.font, t.style.textCase.apply(t.style.text), { f -> vm.updateText(t.id) { it.copy(style = it.style.copy(font = f)) } })
                 Text("Colour", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(0xFFFFFFFF, 0xFF111111, 0xFFFFD60A, 0xFFFF375F, 0xFF64D2FF, 0xFF30D158, 0xFFFF9F0A, 0xFF8E8E93).forEach { col ->
@@ -890,6 +896,19 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                     }
                 }
                 Text("Or drag the clip's right edge on the timeline (up to a minute).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Panel.FREEZE -> if (c != null && !c.photo) {
+                var freezeMs by remember { mutableStateOf(com.hinterlay.app.video.FREEZE_DEFAULT_MS) }
+                Text("Hold the picture at the playhead", style = MaterialTheme.typography.labelLarge)
+                ChipRow {
+                    listOf(1000L, 2000L, 3000L, 5000L).forEach { ms ->
+                        Chip(freezeMs == ms, { freezeMs = ms }, { Text("${ms / 1000} s") }, leadingIcon = chipIcon(Icons.Outlined.Timer))
+                    }
+                }
+                PrimaryButton(text = "Freeze here", icon = Icons.Outlined.PauseCircle, onClick = { vm.freezeAtPlayhead(freezeMs) },
+                    modifier = Modifier.fillMaxWidth())
+                Text("The frame becomes a still clip, then the video plays on. Text and effects after it move along with the video.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Panel.MOTION -> if (t != null) {
                 Text("Enter · tap to see it play", style = MaterialTheme.typography.labelLarge)
@@ -1090,7 +1109,7 @@ internal fun StickerSheet(onDismiss: () -> Unit, onPick: (java.io.File) -> Unit)
                     val f = files[i]
                     val bmp = remember(f) { android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() }
                     Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)).clickable { onPick(f) }.padding(6.dp)) {
-                        bmp?.let { Image(it, "Sticker", Modifier.fillMaxSize()) }
+                        bmp?.let { Image(it, "Sticker", Modifier.fillMaxSize().privatePhoto()) }
                     }
                 }
             }

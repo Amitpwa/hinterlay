@@ -76,7 +76,7 @@ In Play Console, your app, **Monetize, In-app products**, create four products w
 | `tip_small` | consumable | e.g. $1 |
 | `tip_medium` | consumable | e.g. $5 |
 | `tip_large` | consumable | e.g. $20 |
-| `lifetime_ad_free` | one-time (non-consumable) | $100 |
+| `lifetime_ad_free` | one-time (non-consumable) | $49.99 (was $100; local prices in docs/PRICING_PPP.md) |
 
 Product setup only works after you upload a build (step 5). Test with a licence-tester account (Settings, License testing).
 

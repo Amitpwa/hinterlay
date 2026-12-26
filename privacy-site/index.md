@@ -6,7 +6,7 @@ title: Hinterlay Privacy Policy
 
 # Hinterlay Privacy Policy
 
-**Last updated:** 14 December 2026
+**Last updated:** 26 December 2026
 **Publisher:** Ashutosh Pandey
 **Contact:** [ashutoshpandeyies@gmail.com](mailto:ashutoshpandeyies@gmail.com)
 
@@ -60,7 +60,7 @@ To understand which features are useful, Hinterlay uses:
 | Service | What it records | Notes |
 |---|---|---|
 | **Google Firebase and Google Analytics** | A random install identifier, app version, Android version, language, which screens are opened, and counts of actions such as exports or stickers made. | No photos, typed text, names, emails or phone numbers. |
-| **Microsoft Clarity** | How menus and browsing screens are used (taps, scrolls, screen layout). | **Switched off on every screen that can show your photos or videos:** the editor, crop, camera, video editor, Library and stickers. |
+| **Microsoft Clarity** | How the app's screens are used (taps, scrolls, screen layout), including the photo editor's buttons and tools. | **Your photo and the words you type are always blacked out** in recordings, so they are never sent. Switched off entirely on the camera, video editor, Library and stickers. |
 
 Both follow one switch: **More, Share anonymous usage data**. Turn it off and they stop. You can also decline when the app first asks.
 

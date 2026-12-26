@@ -55,6 +55,15 @@ data class Preset(
     val art: Art = Art.DUSK,
     /** A bundled photo (assets/templates/<name>.webp) to show the template on, instead of a drawn scene. */
     val photo: String? = null,
+    /** Horizontal centre, 0..1 of the photo width. */
+    val x: Float = 0.5f,
+    /** Text on a curve (see [TextLayer.curve]), or null for straight text. */
+    val curve: List<Float>? = null,
+    /** Second fill colour: the letters fade from [color] (top) to this (bottom). */
+    val gradient: Int? = null,
+    val align: com.hinterlay.app.editor.TextAlignChoice = com.hinterlay.app.editor.TextAlignChoice.CENTER,
+    /** More text layers that come with this template (only their text fields are used; the photo look comes from this one). */
+    val more: List<Preset> = emptyList(),
 ) {
     /** The text layer this style describes. Text goes behind the subject only when there is one. */
     fun toLayer(id: Long, hasSubject: Boolean) = TextLayer(
@@ -62,7 +71,12 @@ data class Preset(
         behindSubject = behindSubject && hasSubject, shadow = shadow ?: !behindSubject,
         material = material, perspective = perspective, rotation = rotation, y = y, sizeRel = sizeRel,
         letterSpacing = letterSpacing, strokeWidth = strokeWidth, strokeColor = strokeColor,
+        x = x, curve = curve, gradient = gradient, align = align,
     )
+
+    /** Every text layer of this template, ids counting up from [firstId]. */
+    fun toLayers(firstId: Long, hasSubject: Boolean): List<TextLayer> =
+        (listOf(this) + more).mapIndexed { i, p -> p.toLayer(firstId + i, hasSubject) }
 
     val adjust get() = PhotoAdjust(look = look, contrast = contrast, saturation = saturation, warmth = warmth, vignette = vignette)
 
@@ -166,9 +180,35 @@ private object BuiltIn {
     private val RISE = listOf(0.2f, 0f, -0.2f, 0f, 0f, 0f, 0f, 0f)
     private val SKEW = listOf(0.12f, 0f, 0.12f, 0f, -0.12f, 0f, -0.12f, 0f)
     private fun c(hex: String) = Color.parseColor(hex)
+    /** A symmetric bend for curved text: the middle sits [d] text-widths above the ends (negative = below). */
+    private fun bend(d: Float): List<Float> { val k = d / 1.05f; return listOf(-0.5f, 0.4f * k, -0.2f, -k, 0.2f, -k, 0.5f, 0.4f * k) }
 
     val inspirations = listOf(
-        // Lifestyle photos (free stock from Freepik, credited in the app and in assets/templates/CREDITS.txt). Ordered so the same photo never sits next to itself. Every one puts the
+        // Nature and food set (2026-12-24): shown first. Colours are picked from each photo; text tucks behind trees, plates and hands.
+        Inspiration("n1", "Into the woods", "Tall letters standing between the trunks, in the forest's own gold and moss.", null, listOf("Photo", "Nature"),
+            Preset("NATURE", FontChoice.BEBAS, c("#F3D98B"), gradient = c("#6F8F4A"), photo = "nature", rotation = -90f, x = 0.42f, y = 0.4f, sizeRel = 0.32f, letterSpacing = 0.08f)),
+        Inspiration("n4", "Fry day", "Ketchup-red caps behind both hands, and a line that follows the palm.", null, listOf("Photo", "Food"),
+            Preset("FRY\nDAY", FontChoice.BOWLBY, c("#D62828"), strokeWidth = 0.035f, strokeColor = Color.WHITE, photo = "fry", y = 0.33f, sizeRel = 0.28f,
+                more = listOf(Preset("every day is fry day", FontChoice.PACIFICO, Color.WHITE, photo = "fry", x = 0.66f, y = 0.86f, sizeRel = 0.07f, curve = bend(-0.12f))))),
+        Inspiration("n2", "Peace", "River-blue letters fading like water, hiding behind the pine tops.", null, listOf("Photo", "Nature"),
+            Preset("PEACE", FontChoice.ANTON, c("#3FB6C2"), gradient = c("#0D5A66"), photo = "river", x = 0.46f, y = 0.11f, sizeRel = 0.17f, letterSpacing = 0.04f)),
+        Inspiration("n5", "Healthy & happy", "Two words wrapped round the plate, tucked behind its rim.", null, listOf("Photo", "Food"),
+            Preset("HEALTHY", FontChoice.LUCKIEST, c("#2E7D32"), gradient = c("#8BC34A"), photo = "healthy", rotation = -90f, x = 0.09f, y = 0.5f, sizeRel = 0.12f, curve = bend(0.06f),
+                more = listOf(Preset("HAPPY", FontChoice.LUCKIEST, c("#2E7D32"), gradient = c("#8BC34A"), photo = "healthy", rotation = 90f, x = 0.91f, y = 0.55f, sizeRel = 0.12f, curve = bend(0.06f))))),
+        // The arcs below are true circle arcs round the tray (centre 993,653, radius 631 px in the 1080x1350 photo, fitted to
+        // its cut-out), not a bend: BIRYANI's letter bottoms tuck about a fifth under the brass rim.
+        Inspiration("n6", "Biryani", "Brass-gold letters following the round tray, tucked under its rim, and a soft note below.", null, listOf("Photo", "Food"),
+            Preset("BIRYANI", FontChoice.ANTON, c("#F6CD61"), gradient = c("#B8860B"), photo = "thali", x = 0.271f, y = 0.4837f, sizeRel = 0.24f, letterSpacing = 0.04f,
+                curve = listOf(0.1549f, 0.4971f, -0.0516f, 0.1979f, -0.0516f, -0.1979f, 0.1549f, -0.4971f),
+                more = listOf(Preset("ghar ka swaad", FontChoice.KAUSHAN, c("#F5E6C8"), photo = "thali", x = 0.7037f, y = 0.947f, sizeRel = 0.06f,
+                    curve = listOf(-0.4682f, -0.2591f, -0.182f, -0.0396f, 0.1635f, 0.0891f, 0.5236f, 0.1104f))))),
+        Inspiration("n3", "Lock screen by the river", "A big clock in river colours, standing behind the trees.", null, listOf("Photo", "Nature"),
+            Preset("6:40", FontChoice.BEBAS, c("#3FB6C2"), gradient = c("#0D5A66"), photo = "river", x = 0.47f, y = 0.14f, sizeRel = 0.3f,
+                more = listOf(Preset("Sunday morning", FontChoice.SANS, c("#EAF7F7"), photo = "river", x = 0.47f, y = 0.03f, sizeRel = 0.045f, letterSpacing = 0.05f, behindSubject = false, shadow = false)))),
+        Inspiration("n7", "Sauce boss", "Loud red caps behind the bottle, and a dip line under the hand.", null, listOf("Photo", "Food"),
+            Preset("SAUCE", FontChoice.PASSION, c("#C1121F"), strokeWidth = 0.03f, strokeColor = Color.WHITE, photo = "ketchup", y = 0.2f, sizeRel = 0.3f,
+                more = listOf(Preset("BOSS", FontChoice.PASSION, c("#C1121F"), strokeWidth = 0.03f, strokeColor = Color.WHITE, photo = "ketchup", x = 0.25f, y = 0.56f, sizeRel = 0.19f), Preset("dip it. love it.", FontChoice.KAUSHAN, Color.WHITE, photo = "ketchup", x = 0.3f, y = 0.955f, sizeRel = 0.055f, curve = bend(-0.06f))))),
+        // Lifestyle photos (free stock, credited once in More > About & credits and in assets/templates/CREDITS.txt). Ordered so the same photo never sits next to itself. Every one puts the
         // text behind the person, each in its own font; a few use perspective.
         Inspiration("p3", "Main character", "Gold letters behind the hair flip.", null, listOf("Photo", "3D"), Preset("MAIN CHARACTER", FontChoice.ANTON, material = TextMaterial.GOLD, photo = "flip", y = 0.13f, sizeRel = 0.16f, glow = 0.15f)),
         Inspiration("p7", "Work from happy", "Bold caps lying on the rug, tucked behind the laptop and the dog.", null, listOf("Photo", "3D"), Preset("WORK FROM HAPPY", FontChoice.BOWLBY, c("#FFB703"), strokeWidth = 0.035f, strokeColor = c("#1D1D1D"), photo = "wfh", perspective = FLOOR, y = 0.885f, sizeRel = 0.12f)),

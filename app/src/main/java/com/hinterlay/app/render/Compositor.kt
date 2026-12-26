@@ -129,6 +129,10 @@ object Compositor {
             .build()
 
         val fillLayout = build(fill)
+        if (layer.gradient != null && !isMat && !layer.bubble) {
+            // The layout keeps this paint, so the shader set now is used when it draws (top of the letters -> bottom).
+            fill.shader = LinearGradient(0f, 0f, 0f, fillLayout.height.toFloat(), layer.color, layer.gradient, Shader.TileMode.CLAMP)
+        }
         if (!layer.bubble || isMat) {
             return Measured(fillLayout, stroke?.let { build(it) }, width.toFloat(), fillLayout.height.toFloat())
         }
@@ -239,7 +243,13 @@ object Compositor {
         val fm = fillPaint.fontMetrics
         val v = -(fm.ascent + fm.descent) / 2f
         val h = (length - fillPaint.measureText(line)) / 2f
-        val paints = m.bubble.map { it.paint } + listOfNotNull(m.stroke?.paint, fillPaint, m.gloss?.paint)
+        // A gradient fill was set up for the straight layout (0..height); on a curve it spans the curve's own height.
+        val fillOnCurve = if (layer.gradient != null && fillPaint.shader != null) TextPaint(fillPaint).apply {
+            val top = minOf(q[1], q[3], q[5], q[7]) + fm.ascent * 0.8f
+            val bottom = maxOf(q[1], q[3], q[5], q[7]) + fm.descent
+            shader = LinearGradient(0f, top, 0f, bottom, layer.color, layer.gradient, Shader.TileMode.CLAMP)
+        } else fillPaint
+        val paints = m.bubble.map { it.paint } + listOfNotNull(m.stroke?.paint, fillOnCurve, m.gloss?.paint)
         for (p in paints) canvas.drawTextOnPath(line, path, h, v, p)
     }
 

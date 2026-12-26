@@ -250,14 +250,15 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 markClean()
                 return@launch
             }
-            val first = if (preset != null) preset.toLayer(nextId++, foreground != null)
-            else TextLayer(id = nextId++, text = DEFAULT_TEXT, behindSubject = foreground != null)
+            val added = if (preset != null) preset.toLayers(nextId, foreground != null).also { nextId += it.size }
+            else listOf(TextLayer(id = nextId++, text = DEFAULT_TEXT, behindSubject = foreground != null))
+            val first = added.first()
             _state.update {
                 it.copy(
                     phase = Phase.Ready,
                     foreground = foreground,
                     subjectFound = foreground != null,
-                    layers = listOf(fitToWidth(first, source.width)),
+                    layers = added.map { fitToWidth(it, source.width) },
                     selectedId = first.id,
                     // A template can bring a look and a few photo tools along with the text.
                     adjust = preset?.adjust ?: it.adjust,
@@ -1261,6 +1262,18 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Update the depth-clock styling (no-op when not in clock mode). */
+    /** Moves the depth clock by ([dx], [dy]) image pixels and scales it by [zoom] (a finger drag / pinch on the clock). */
+    fun moveClock(dx: Float, dy: Float, zoom: Float) {
+        val (w, h) = photoSize() ?: return
+        setClock { c -> c.moved(w, h, dx, dy, zoom) }
+    }
+
+    /** Reframes the photo on the phone screen: window moved by ([dx], [dy]) image pixels, zoomed by [k]. */
+    fun frameClock(dx: Float, dy: Float, k: Float) {
+        val (w, h) = photoSize() ?: return
+        setClock { c -> c.framed(w, h, dx, dy, k) }
+    }
+
     fun setClock(transform: (com.hinterlay.app.wallpaper.DepthClockConfig) -> com.hinterlay.app.wallpaper.DepthClockConfig) {
         _state.update { s -> s.clock?.let { s.copy(clock = transform(it)) } ?: s }
     }

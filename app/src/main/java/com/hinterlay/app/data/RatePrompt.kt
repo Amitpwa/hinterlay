@@ -72,7 +72,6 @@ object RatePrompt {
 
     /** Call when an export (photo or video) finished. Returns true if the dialog should show now (and counts it as an ask). */
     fun onExported(c: Context): Boolean {
-        if (com.hinterlay.app.BuildConfig.CAPTURE) return false // capture build: no dialogs in recordings
         val p = prefs(c)
         val exports = p.getInt(KEY_EXPORTS, 0) + 1
         p.edit().putInt(KEY_EXPORTS, exports).apply()

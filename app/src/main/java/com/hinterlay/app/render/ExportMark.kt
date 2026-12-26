@@ -42,12 +42,27 @@ object ExportMark {
         _paid.value = true
     }
 
-    /** On for everyone who hasn't paid (even if they switched it off in an older version). */
-    fun isOn(context: Context): Boolean = !isPaid(context) ||
+    /** Length of the mark-free window a watched rewarded ad gives. */
+    const val FREE_MS = 10L * 60 * 1000
+    @Volatile private var freeUntil = 0L
+
+    /** A rewarded ad was watched to the end: no mark on exports for the next [FREE_MS]. */
+    fun freeForAWhile() {
+        freeUntil = android.os.SystemClock.elapsedRealtime() + FREE_MS
+        com.hinterlay.app.cloud.Track.event("export_mark_rewarded")
+    }
+
+    fun freeNow(): Boolean = android.os.SystemClock.elapsedRealtime() < freeUntil
+
+    /** On for everyone who hasn't paid (even if they switched it off in an older version), except in a rewarded window. */
+    fun isOn(context: Context): Boolean = !freeNow() && isOnSetting(context)
+
+    private fun isOnSetting(context: Context): Boolean = !isPaid(context) ||
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(KEY, !com.hinterlay.app.data.AdFree.lifetime.value)
 
     fun setOn(context: Context, on: Boolean) {
+        if (on) freeUntil = 0L
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
         com.hinterlay.app.cloud.Track.event(if (on) "export_mark_on" else "export_mark_off")
     }

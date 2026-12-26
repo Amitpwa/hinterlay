@@ -1,0 +1,25 @@
+<en-US>
+• Depth clock in 3D: tilt, turn and stretch the clock, and frame your photo for the phone screen
+• Updates right inside the app: when a new version is ready, tap Update and keep editing, then restart
+• Small fixes and speed-ups
+</en-US>
+<es-419>
+• Reloj con profundidad en 3D: inclina, gira y estira el reloj, y encuadra tu foto para la pantalla
+• Actualiza dentro de la app: cuando haya una versión nueva, toca Actualizar, sigue editando y luego reinicia
+• Pequeñas correcciones y mejoras de velocidad
+</es-419>
+<hi-IN>
+• 3D डेप्थ क्लॉक: घड़ी को झुकाएँ, घुमाएँ और खींचें, और फ़ोटो को फ़ोन स्क्रीन के हिसाब से सेट करें
+• ऐप के अंदर ही अपडेट: नया वर्ज़न आने पर अपडेट दबाएँ, एडिट करते रहें, फिर रीस्टार्ट करें
+• छोटे सुधार और तेज़ी
+</hi-IN>
+<id>
+• Jam kedalaman 3D: miringkan, putar dan regangkan jam, lalu atur fotomu untuk layar ponsel
+• Update langsung di dalam aplikasi: saat versi baru siap, ketuk Perbarui, lanjut mengedit, lalu mulai ulang
+• Perbaikan kecil dan lebih cepat
+</id>
+<pt-BR>
+• Relógio com profundidade em 3D: incline, gire e estique o relógio, e enquadre a foto para a tela
+• Atualize dentro do app: quando houver uma versão nova, toque em Atualizar, continue editando e depois reinicie
+• Pequenas correções e melhorias de velocidade
+</pt-BR>
