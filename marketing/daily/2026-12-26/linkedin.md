@@ -1,59 +1,80 @@
-# LinkedIn: 2026-12-26 · Build log #4 (pillar A, community: #NameBehindYou)
+# 2 · LinkedIn: Build log #4 · What people type (repurposed from today's reel)
 
-Post window: Sat 26 Dec, 8:30-10:00 IST. If you're posting yesterday's kit in this slot, give this one Sun 27 Dec or a
-weekday morning (it has no date words); two posts in one morning compete with each other.
-Attach `reel.mp4` as a native video. Reply to every comment in the first hour.
+- **Post: Sun 27 Dec, 8:30-10:00 IST.** This morning's slot had passed when the kit was rebuilt (Sunday is
+  otherwise a rest day for LinkedIn).
+- **If you already posted this morning's draft** (the one about writing the Play listing around "name art", "nombres
+  en fotos"...), skip this post: it's the same lesson. That draft is in git history (`c20bde4`).
+- Attach **`reel-linkedin.mp4`** as a native video. It's the Instagram reel with a builder end card in place of
+  "Comment a name / Link in bio".
+- Reply to every comment in the first hour.
 
 ---
 
-"Puts text behind the subject."
-That's how I describe my app. It isn't how people search for it.
+Before posting my app's first Instagram reel, I typed half a sentence into Google:
 
-Many of them want something simpler: their name on a photo.
+"how to put text behind..."
 
-I build Hinterlay alone, an Android photo and video editor. When I took the Play Store listing beyond English, I
-didn't want to just translate my own sentence. I wrote each version around the words people use for the same wish:
+My app, Hinterlay, does exactly that. It finds the person in a photo or video and puts your words behind them. I build
+it alone, and I was about to write the caption in my own words: "text behind the subject".
 
-→ Hindi: name art
-→ Spanish: nombres en fotos
-→ Portuguese: nome em foto
-→ Indonesian: nama di foto
+Autocomplete showed me what people actually type:
 
-Same feature, no new code. But "text behind the subject" describes what the software does, and "your name on your
-photo" describes what the person gets.
+→ "how to put text behind a person in..." and then another editing app's name (8 of the 10 endings)
+→ "...a person in an Instagram story"
+→ "name dp" → "for instagram", "for whatsapp", "stylish", "prompt"
+→ "name art" → "maker", "photo editor"
 
-If you're writing a store page, a landing page or a CV, try this:
+Three things I didn't know an hour earlier:
 
-1. Write down how you describe it.
-2. Write down what someone would type to find it, in their own language.
-3. If the two don't match, lead with the second.
+1. People search for a result ("my name on my DP"), not for a feature ("text behind the subject").
+2. Many are already inside another app, stuck. They don't need convincing; they need the steps.
+3. They type where they'll use it: for Instagram, for WhatsApp, in a story.
 
-So this week's demo has no clever caption. It's a name: type it, pick a font, make it big. It stays behind you.
+So today's reel has no clever line. It opens with "Name art, but BEHIND you", shows three steps in the app, and asks
+people to comment a name.
 
-I'm also starting a small thing called #NameBehindYou. Put your name, a friend's or your pet's behind you in a photo
-and post it with the tag. I'd love to see them.
+If you're launching anything, try this before you write a word:
+
+1. Type the first words of the problem you solve into Google and YouTube.
+2. Read the endings. "app", "maker", "online free": they want a tool now. "how to ... in X": they're stuck in
+   another tool. "for instagram": that's where they'll use it.
+3. Put their words in your first line.
+
+It's free and takes ten minutes. It shows phrases, not volumes, so treat it as a starting point.
+
+I'm posting one short reel a day on Instagram from today: [owner: @handle]
 
 Hinterlay is free on Google Play:
 https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dlinkedin
 
-What do your users call your product, and is it what you call it?
+What did your users call your product before you named it?
 
-#BuildInPublic #ProductMarketing #AndroidDev
+#BuildInPublic #ProductMarketing #SEO
 
 ---
 
+## Hashtags (3)
+
+| Tag | Why |
+|---|---|
+| #BuildInPublic | series continuity: Build log #4 |
+| #ProductMarketing | the lesson is about positioning and wording |
+| #SEO | the method is keyword research; readers who search for it find the post |
+
 ## Notes for the owner
 
-- Alternative hook: "Same feature, four languages, zero new code: I changed the words, not the app."
+- Alternative hook: "Autocomplete is the cheapest market research I did this year."
+- **Before posting:** put in your Instagram handle, or delete that line if the account isn't ready. If you've posted
+  reels before, change "first Instagram reel" to "first daily Instagram reel".
 - Fact check:
-  - Four local phrases: `store/translations/listings.json` (each is in that language's full description) and the
-    2026-12-13 "Translated listings" note in CLAUDE.md, which says they were written around local search terms.
-  - "Many of them want ... their name on a photo" is a judgement, not a measurement: the notes hold no search volumes
-    or listing results. Soften it if you don't agree, and don't answer comments with numbers unless you've checked Play Console.
-  - "Your name, a friend's or your pet's": `store/listing.md`, "Name art and name on pic".
-  - The three steps: recorded today on the emulator with the capture build of 2.2 (no export was run).
-  - "No new code" refers to the listing change only.
-- If someone asks: the *listing* is in 5 languages, the *app itself* is still in English (localisation is an open to-do).
-- #NameBehindYou starts here: please check the tag on Instagram before posting, I couldn't see whether it's already in use.
-  STRATEGY.md suggests a repost every Saturday; the captions don't promise a schedule, so you're free to decide.
-- Video alt text: "The word NAME appears behind a woman. In the Hinterlay app, the name MAYA is typed, restyled and enlarged behind a woman on the floor, then RAHUL appears behind a man."
+  - All suggestions were fetched on 26 Dec 2026 from Google (India and US) and YouTube autocomplete; the raw lists are
+    in `marketing/KEYWORDS.md`. They vary by person, place and day, so someone who checks may see different endings.
+  - "8 of the 10 endings": Google India, "how to put text behind". 8 of the 10 end in another editing app's name; the
+    other 2 end in "an image / a person in instagram story". (In the US, all 10 end in another app's name.)
+  - "name dp" and "name art" endings: Google India lists, same day.
+  - "Finds the person in a photo or video and puts your words behind them": `store/listing.md`.
+  - "I build it alone": CLAUDE.md (solo developer).
+  - No other app is named in the post, on purpose.
+- If someone asks "which apps?", don't name them. "Mostly other video editors" is enough.
+- Video alt text: "The word NAME appears behind a woman. In the Hinterlay app, the name MAYA is typed, restyled and
+  enlarged behind a woman on the floor, then RAHUL appears behind a man. End card: Hinterlay, built by one person."

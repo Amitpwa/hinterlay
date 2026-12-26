@@ -1,3 +1,5 @@
 daily/*/footage/
 daily/*/preview_*.png
 # Renders above ~20 MB: keep reel.json, git-ignore the mp4 by name here
+# Private notes: commenters' names, installs and money (the repo is public)
+private/

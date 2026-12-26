@@ -1,23 +1,72 @@
 {
-  "out": "reel.mp4",
-  "credit": "Photos: Freepik",
-  "scenes": [
-    {"type": "depth", "seconds": 2.4, "bg": "app/src/main/assets/templates/soft.webp",
-     "fg": "app/src/main/assets/templates/soft_fg.webp", "word": "NAME", "y": 0.12, "delay": 0, "rise_s": 0.5,
-     "font": "app/src/main/assets/fonts/anton.ttf",
-     "caption": "Put your name behind you"},
-    {"type": "video", "video": "marketing/daily/2026-12-26/footage/edit.mp4", "start": 1.6, "seconds": 2.6, "speed": 1.3, "caption_pos": "bottom",
-     "caption": "1. Type your name"},
-    {"type": "video", "video": "marketing/daily/2026-12-26/footage/edit.mp4", "start": 5.3, "seconds": 2.6, "speed": 1.8, "caption_pos": "bottom",
-     "caption": "2. Pick a font and a colour"},
-    {"type": "video", "video": "marketing/daily/2026-12-26/footage/edit.mp4", "start": 10.4, "seconds": 3.0, "speed": 1.3, "caption_pos": "bottom",
-     "caption": "3. Make it big. Done."},
-    {"type": "depth", "seconds": 2.2, "bg": "app/src/main/assets/templates/campus.webp",
-     "fg": "app/src/main/assets/templates/campus_fg.webp", "word": "RAHUL", "y": 0.175, "color": "#111111",
-     "font": "app/src/main/assets/fonts/bowlby_one.ttf",
-     "caption": "Friends and pets work too"},
-    {"type": "card", "seconds": 3.0,
-     "lines": ["#NameBehindYou", "Your turn: post yours with the tag", "Hinterlay · free on Google Play", "Build log #4 · Ashutosh Pandey"],
-     "sizes": [150, 56, 48, 40]}
-  ]
+ "out": "reel.mp4",
+ "credit": "Photos: Freepik",
+ "scenes": [
+  {
+   "type": "depth",
+   "seconds": 2.4,
+   "bg": "app/src/main/assets/templates/soft.webp",
+   "fg": "app/src/main/assets/templates/soft_fg.webp",
+   "word": "NAME",
+   "y": 0.12,
+   "delay": 0,
+   "rise_s": 0.5,
+   "font": "app/src/main/assets/fonts/anton.ttf",
+   "caption": "Name art, but BEHIND you"
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-26/footage/edit.mp4",
+   "start": 1.6,
+   "seconds": 2.6,
+   "speed": 1.3,
+   "caption_pos": "bottom",
+   "caption": "1. Type a name"
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-26/footage/edit.mp4",
+   "start": 5.3,
+   "seconds": 2.6,
+   "speed": 1.8,
+   "caption_pos": "bottom",
+   "caption": "2. Pick a font and a colour"
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-26/footage/edit.mp4",
+   "start": 10.4,
+   "seconds": 3.0,
+   "speed": 1.3,
+   "caption_pos": "bottom",
+   "caption": "3. Make it big. Done."
+  },
+  {
+   "type": "depth",
+   "seconds": 2.2,
+   "bg": "app/src/main/assets/templates/campus.webp",
+   "fg": "app/src/main/assets/templates/campus_fg.webp",
+   "word": "RAHUL",
+   "y": 0.175,
+   "color": "#111111",
+   "font": "app/src/main/assets/fonts/bowlby_one.ttf",
+   "caption": "Friends and pets work too"
+  },
+  {
+   "type": "card",
+   "seconds": 2.8,
+   "lines": [
+    "COMMENT A NAME",
+    "I'll make yours next",
+    "Hinterlay · free Android app",
+    "Link in bio"
+   ],
+   "sizes": [
+    124,
+    60,
+    46,
+    40
+   ]
+  }
+ ]
 }

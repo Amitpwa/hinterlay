@@ -23,6 +23,10 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 UI_BOLD = "C:/Windows/Fonts/segoeuib.ttf"
 UI = "C:/Windows/Fonts/segoeui.ttf"
 FADE = 8  # frames of cross-fade between scenes
+# Instagram/Shorts safe area: the app draws its header over the top ~270 px and the username, caption and
+# buttons over the bottom of the frame and the right edge. Captions stay between these lines.
+CAPTION_TOP = 290      # top of a "top" caption pill
+CAPTION_BOTTOM = 600   # gap between a "bottom" caption pill and the frame's bottom edge
 
 
 def path(p):
@@ -81,7 +85,7 @@ def caption(frame, text, t, pos="top"):
     bw = max(d.textlength(l, font=f) for l in lines) + 80
     bh = lh * len(lines) + 50
     x0 = (W - bw) / 2
-    y0 = 230 if pos == "top" else H - 440 - bh
+    y0 = CAPTION_TOP if pos == "top" else H - CAPTION_BOTTOM - bh
     y0 += (1 - a) * 30
     layer = Image.new("RGBA", frame.size, (0, 0, 0, 0))
     ld = ImageDraw.Draw(layer)

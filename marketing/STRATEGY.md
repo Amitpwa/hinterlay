@@ -1,139 +1,230 @@
-# Hinterlay daily content: strategy
+# Hinterlay content strategy, v2: Instagram first, LinkedIn second
 
-Status: **draft for the owner's OK** (2026-12-23). Nothing here is posted by Claude: Claude prepares, Ashutosh posts.
+Status: **v2, 2026-12-26.** It replaces the LinkedIn-first draft of 2026-12-23 because the owner asked for "daily reels
+for Instagram to grow my audience ... repurposed for LinkedIn ... making some impact on the revenue side".
+Claude prepares; Ashutosh posts. **Nothing is ever posted, uploaded or sent by Claude.**
+Keywords live in [KEYWORDS.md](KEYWORDS.md); this file is the plan and the rules.
 
-## 1. Positioning
+## 0. The plan in one paragraph
 
-**Ashutosh Pandey: the one-person product studio.**
-"I build and ship a real AI product, alone, to 178 countries, and I show you exactly how."
+Grow an Instagram account for Hinterlay from zero by answering what people already search for: name art, name DP,
+text behind an image, a person or a video. Post one short reel a day that shows the result in the first second, using
+real app footage. Every reel ends with one ask ("comment a name"), and the names people leave become the next reels.
+The same reel, with a builder's story on top, goes to LinkedIn to build Ashutosh's name. We measure the chain from views
+to Play installs (UTM links) and AdMob. Every Sunday we keep what worked and drop what didn't.
 
-Not "app promoter". The app is the proof; the person is the product. Every post should leave a reader thinking
-*"this person can take an idea to a shipped, used product on their own."* That is what recruiters, founders,
-clients and collaborators buy.
+## 1. Goal and funnel: how posts can turn into money
 
-Three proof points we can say honestly, every time:
+```
+reel views -> profile visits -> link-in-bio taps -> Play listing (utm_source=instagram) -> installs
+  -> exports (an export can show an interstitial) -> ad revenue, tips, lifetime ad-free
+```
 
-| Proof | Source of truth |
-|---|---|
-| Solo developer: design, Android code, ML, video engine, store, ads, releases | CLAUDE.md, git history |
-| On-device AI: subject cut-out, video editing and caption ideas run on the phone, nothing uploaded | store/listing.md "Private by design" |
-| Shipped and live: on Google Play in 178 countries, listing in 5 languages, version 2.2 with a full video editor | Play Console, CLAUDE.md |
+Starting point (revenue log, 2026-12-26): last 7 days $0.04 ad earnings from 113 impressions, about 95% of them in
+India; 45 device acquisitions in 28 days; no purchases yet. What that means for content:
 
-Do **not** claim user/download/revenue numbers we haven't checked that day. If the owner wants numbers posts,
-the owner reads them from Play Console / AdMob and pastes them in; we never guess.
+1. **Installs alone barely move money; active creators do.** Content that builds a repeat habit (a name DP for every
+   friend, text behind every reel) is worth more than a one-off "wow".
+2. **Market mix matters.** AdMob pays much more per ad in the US, UK and EU than in India. That is the industry
+   pattern; our own log has too little non-India traffic to measure it yet. So we run two keyword tracks: **global
+   English** ("text behind image / person / video") and **India** ("name art", "name DP", "name editing").
+   Measure them separately (AdMob by country, Play installs by UTM).
+3. **Every shared export advertises us.** Free exports carry the small "Made with Hinterlay" mark, and the
+   #NameBehindYou series asks people to post their results.
+4. **Paid stays quiet.** Removing the mark needs one purchase (any tip or the lifetime ad-free). Posts never push it;
+   replies answer honestly when someone asks.
 
-One-line bio to use everywhere (LinkedIn headline, IG/YT bio):
+## 2. Two accounts, two jobs
+
+| | Instagram (primary) | LinkedIn (repurposed) |
+|---|---|---|
+| Account | Hinterlay app account, **Creator** type | Ashutosh Pandey, personal |
+| Audience | people who want the edit: name art, DPs, reels | founders, developers, product people, recruiters |
+| Job | reach, then installs | credibility; network and partners; some installs, often from higher-paying ad markets |
+| Voice | short, visual, "you"; the founder's "I" only in the caption | first person: decision, number, lesson |
+| Made | first, every day | second, from the same reel |
+
+LinkedIn positioning (unchanged): **Ashutosh Pandey, the one-person product studio.** "I build and ship a real AI
+product, alone, to 178 countries, and I show you how." Headline:
 > Solo product builder. I make Hinterlay: an on-device AI photo + video editor that puts text behind you. Live in 178 countries.
 
-## 2. What the research says (December 2026)
+## 3. Instagram setup (one time, by the owner)
 
-- **LinkedIn** ranks on depth: dwell time, saves and thoughtful comments beat likes; documents/carousels and
-  story-style text posts hold attention best for founders. Outbound links cut reach (one dataset: about -27%
-  impressions on personal profiles), and some sources say links in comments are hidden too.
-  Hashtags matter much less than before; 3 relevant ones are plenty.
-  -> Story-first text, a native video or carousel, **the Play link at the very end** (or "link in my profile/
-  Featured" on days we want reach), 3 hashtags, reply to every comment in the first hour.
-- **Instagram Reels**: hashtags are capped at **5** per post (Mosseri, Dec 2025). Captions, on-screen text and
-  spoken words are read and indexed, so keywords in the first caption line and on screen do the work hashtags
-  used to do. Hook in the first 1-2 s; test two hooks for the same reel.
-- **YouTube Shorts**: title is the main search surface; 3 hashtags in the description (the first ones show above
-  the title). Wednesday/Friday and 7-9 am / 7-9 pm IST are good starting windows for an Indian audience; confirm
-  with YouTube Studio after 2-3 weeks.
-- **TikTok** is still blocked in India (govt. confirmed 2026). Skip unless the owner has a non-India audience plan.
-  Same vertical file can go to IG Reels, YT Shorts and Facebook Reels; LinkedIn takes it as native video too.
-- **Build in public** works about as often as other content, but wins small unless tied to a reader problem.
-  So every build story ends with something the reader can use.
+- **Creator account, not Business.** Business accounts get a much smaller music library; Creator accounts keep the
+  trending sounds a reel needs. Both get Insights.
+- Username: @hinterlay if it's free, else @hinterlay.app or @hinterlayapp. **Name field** (searchable, separate from
+  the username): `Hinterlay: Text Behind Photo` (the Play title).
+- Bio (125 of 150 characters):
+  `Put text behind you in photos & videos ✦ name art, name DP, 3D text ✦ Free Android app, made by one person. Nothing uploaded.`
+- Link in bio: `https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dinstagram%26utm_campaign%3Dbio`
+- Profile photo: the app icon. Highlights can come later ("How to", "Your names", "Video").
+- Check Settings > Privacy that public posts may appear in search engine results. Public professional accounts are
+  eligible for Google results, so captions do SEO work twice.
+- Optional, later: a comment-keyword-to-DM tool that sends the link to anyone who comments "APP". These are
+  third-party tools approved by Meta; the owner decides, and checks the price.
 
-Sources: [Buffer: LinkedIn algorithm 2026](https://buffer.com/resources/linkedin-algorithm/),
-[Metricool: LinkedIn algorithm](https://metricool.com/linkedin-algorithm/),
-[SocialPilot: LinkedIn algorithm](https://www.socialpilot.co/es/blog/linkedin-algorithm),
-[Taplio: building in public](https://taplio.com/blog/building-in-public),
-[Lilach Bullock: LinkedIn for founders](https://www.lilachbullock.com/linkedin-content-strategy-for-founders/),
-[Social Media Today: Instagram hashtag limit](https://www.socialmediatoday.com/news/instagram-implements-new-limits-on-hashtag-use/808309/),
-[Business Today: 5 hashtags](https://www.businesstoday.in/technology/news/story/no-more-hashtag-stuffing-instagram-limits-hashtag-usage-to-just-5-per-reel-and-post-507444-2025-12-19),
-[Toptal: Instagram SEO](https://www.toptal.com/creator/post/instagram-seo),
-[Later: Reels algorithm](https://later.com/blog/instagram-reels-algorithm/),
-[FluxNote: Shorts times India](https://fluxnote.io/guides/best-time-to-post-youtube-shorts-india-2026),
-[Patrika: TikTok ban not lifted](https://www.patrika.com/en/national-news/tiktok-ban-in-india-not-lifted-says-modi-government-19886142).
-Most of these are vendor blogs; treat numbers as starting hypotheses and let our own analytics overrule them.
+## 4. The daily reel formula
 
-## 3. Content pillars (rotate through the week)
+- **0-1 s: the result, already happening** (the word rising behind someone), plus 3-6 words on screen holding the
+  day's main keyword. No logo intro, no greeting. Instagram's Insights show a skip rate for the first 3 seconds; that
+  is the number the first second has to win.
+- **1-10 s: how** (real app footage from the capture build, at most 3 steps, a short label each).
+- **Last 2-3 s: one ask.** "Comment a name" (default, because comments rank and turn into tomorrow's reel),
+  "Save this" (tips), or "Send this to a friend" (shares rank best with non-followers). One ask only.
+- **7-16 s in all**, cut so the end flows back into the start (loops count).
+- **Safe area:** nothing important above y=270 or below about y=1320 (of 1920), or in the right 120 px, where
+  Instagram draws its buttons, username and caption. `make_reel.py` puts captions there.
+- **Silent render.** The owner adds a sound from Instagram's library when posting, at low volume. Never our own
+  music, never a copyrighted file.
+- **Cover:** the clearest name-behind frame, with the keyword on it. The profile grid crops to 3:4 (the centre
+  1080x1440), so check that crop.
+- Template photos are Freepik: credit "Photos: Freepik" in the caption.
 
-| # | Pillar | Who it grows | Reel | LinkedIn |
-|---|---|---|---|---|
-| A | **The effect** (demo) | Users, reach | 10-20 s: before -> text slides behind the person. Made *in* Hinterlay. | Short post on why the depth look works + how |
-| B | **Build in public** | Founders, peers | Screen + captions: what shipped today, what broke | Story: decision, trade-off, result, lesson |
-| C | **Under the hood** (engineering) | Engineers, hiring managers | Diagram/motion of e.g. on-device ML, GPU export 4 min -> 68 s | Deep-dive carousel / text with real numbers from our notes |
-| D | **Solo-founder lessons** | Personal brand, broad | Talking-head or text reel (owner records 15 s; we write the script) | Opinion post: Play review, ads vs. privacy, going from 1.0 to 2.2 in about ten weeks |
+## 5. Caption formula (Instagram)
 
-Weekly rhythm (IST):
+1. **First line, up to about 125 characters** (shown before "more"): main keyword + promise.
+   Example: "Name art, but your name sits BEHIND you".
+2. One or two lines on how or why.
+3. The same ask as the reel.
+4. "Free Android app, link in bio."
+5. Credit line when template photos appear.
+6. **Up to 5 hashtags:** 1 series, 2 keyword, 1 broad, 1 audience (pool in KEYWORDS.md).
 
-| Day | Pillar | Notes |
+Also: alt text with the keyword (Advanced settings, where Instagram offers it), a pinned comment that repeats the ask.
+
+## 6. Growing from zero: the owner's 20 minutes a day
+
+- Post every day in the same window. Start at **19:00-21:00 IST**; move it after 3 weeks of Insights.
+- **10 minutes before posting:** search the day's keyword on Instagram and leave 5-10 real comments on recent posts
+  in the niche (photo editing, name art, typography, reels editing). No "nice pic", no links, no follow-for-follow,
+  no engagement pods.
+- **First hour after posting:** reply to every comment, ideally with a question back. Copy requested names into
+  `marketing/private/inbox.md`; the next kit uses them.
+- **Story every day (1 minute):** reshare the reel with a poll or question sticker. Once a week, a link sticker
+  (`utm_campaign%3Dstory`).
+- **Trial reels:** not useful yet, because at zero followers everyone reached is a non-follower anyway. Once Instagram
+  shows the option (professional accounts; guides say from about 1,000 followers), test each kit's alternate hook as
+  a trial reel.
+- **Collabs:** once there are 10+ good #NameBehindYou posts, invite small creators to a Collab post.
+- Be patient with the numbers: new accounts often get a few hundred views per reel. Judge a format on 3+ posts, not one.
+
+## 7. Weekly themes (Instagram first; the LinkedIn angle comes from the same reel)
+
+| Day | Instagram theme (keyword track) | LinkedIn angle |
 |---|---|---|
-| Mon | C Under the hood | LinkedIn carousel day (PDF) |
-| Tue | A The effect | template / trend demo |
-| Wed | B Build in public | changelog of the week |
-| Thu | A The effect (video editor) | |
-| Fri | D Lesson | opinion, invites comments |
-| Sat | A Community / challenge | "Your name behind you" remix |
-| Sun | B Week recap (light) | optional rest day |
+| Mon | How-to: text behind a person, photo (global) | Under the hood: how the on-device cut-out works (+ carousel PDF) |
+| Tue | Name DP / name art (India) | Build in public: what shipped, what's next |
+| Wed | Text behind video, for reels makers (global) | Engineering story with real numbers (export speed, app size) |
+| Thu | Looks: 3D text, curved text, fonts, names + date (both) | Product lesson: design, wording, store listing |
+| Fri | "Your names": names from comments (both) | Solo-founder lesson or opinion |
+| Sat | #NameBehindYou community, before/after (both) | Light: behind the scenes (optional) |
+| Sun | Recap or carousel, for saves; or rest | Rest. The weekly review runs at 20:00 |
 
-Post windows to start with: **LinkedIn 8:30-10:00 IST Tue-Thu**, **Reels/Shorts 19:00-21:00 IST**. Re-tune after 3 weeks.
+LinkedIn posts continue the "Build log #N" numbering. If `marketing/private/inbox.md` holds names on another day,
+any day can be a "your names" day.
 
-## 4. Out-of-the-box formats (series beat one-offs)
+## 8. LinkedIn: how a reel is repurposed
 
-1. **"Made in Hinterlay" reels**: every demo reel's last shot is the reel itself being edited in the app's video
-   editor (text behind the subject, effects, captions). The marketing *is* the product demo.
-2. **#NameBehindYou challenge**: people put their name huge behind themselves and tag the app; the owner reposts
-   the best (with permission) every Saturday. Gives UGC and a reason to come back.
-3. **"Shipped in public" numbered series**: "Build log #1, #2 ..." so followers binge. Real git-backed facts only.
-4. **"Delete the cloud" series**: privacy angle; things the app does without a server. Differentiates from AI apps
-   that upload your face.
-5. **Before / after engineering**: "4 minutes -> 68 seconds" (1080p export), "98 MB -> 22 MB" (app size). Numbers
-   in our notes, measured on the Moto G85 / emulator: we say which.
-6. **Ask-the-builder Friday**: answer one comment question in a reel; turns comments into content.
-7. **Hiring-manager angle once a month**: "What a solo app taught me about X" (ML on mobile, Play policy, ads, i18n).
-8. **Localised reels** for Hindi / Spanish / Portuguese / Indonesian audiences (listing already in those languages):
-   same footage, translated on-screen text.
+- Same footage; `reel-linkedin.mp4` swaps the Instagram ask for a builder end card. Upload it natively.
+- Post: hook in the first ~200 characters; the story behind today's reel (a decision, a number or a trade-off); a
+  takeaway the reader can use; Play link with `utm_source%3Dlinkedin` near the end; one question; 3 hashtags.
+- Post **8:30-10:00 IST** (weekdays are strongest) and reply to every comment in the first hour.
+- Sources disagree on links: some say a link in the body costs reach, others say a link in the first comment does
+  too. Test both over a few weeks and keep whichever does better for us.
 
-## 5. Rules for every kit
+## 9. Rules for every kit
 
-- Claim only what `store/listing.md` and CLAUDE.md support. No competitor app names.
-- Footage: own app recordings from the emulator (`adb shell screenrecord`), never the owner's phone.
-  Inspire template photos are Freepik (free licence, attribution required): credit "Photo: Freepik" on screen or in
-  the caption when one appears. Prefer the owner's own photos when they are provided.
-- **No music in our renders.** Add a trending track from the platform's licensed library when posting
-  (Instagram/YouTube audio picker). The kit suggests a mood.
-- Black/white minimal look; no purple. Plain, honest voice; first person; no hype words ("revolutionary", "game-changer").
-- Play link with a channel tag so Play Console shows which channel sends installs (same format as `Exporter.STORE_LINK`):
-  `https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dlinkedin`
-  (swap `linkedin` for `instagram` / `youtube`).
-- Hashtags: LinkedIn 3, Instagram max 5, YouTube 3 + keyword title. Each with a one-line reason.
+- Claim only what `store/listing.md` and `CLAUDE.md` support. Never invent downloads, users, revenue or ratings; use
+  an `[owner: fill in]` placeholder.
+- **No other apps' names**, even though searches are full of them.
+- Footage: our own app on the emulator, recorded from the ad-free **capture build** (`com.hinterlay.app.capture`).
+  Never the owner's phone, never the `.debug` app.
+- Black/white minimal look, no purple; plain, honest first-person voice; no hype words.
+- Don't say a reel was "made in Hinterlay" unless it was (our reels are rendered by `make_reel.py` from app footage
+  and template photos).
+- Names from comments: first names only, no handles in git. `marketing/private/` is git-ignored because the repo is
+  public.
+- Play links, with a channel tag so Play Console shows where installs come from:
 
-## 6. Daily kit layout
+| Where | Link |
+|---|---|
+| Instagram bio | `https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dinstagram%26utm_campaign%3Dbio` |
+| Instagram story sticker | `https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dinstagram%26utm_campaign%3Dstory` |
+| LinkedIn | `https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dlinkedin` |
+| YouTube Shorts | `https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dyoutube` |
+
+## 10. Daily kit layout (v2, from 2026-12-26)
 
 ```
 marketing/daily/YYYY-MM-DD/
-  reel.mp4            1080x1920, 30 fps, silent (add licensed audio when posting); git-ignored if > 20 MB
-  reel.json           storyboard the renderer reads (source of truth for the reel)
-  footage/            raw emulator recordings used (git-ignored, re-recordable)
-  reel-caption.md     on-screen script, IG caption, YT title/description, cover text, audio mood
-  linkedin.md         hook, body, CTA, first comment, alt text
-  hashtags.md         per platform, each with a one-line reason + keywords
+  brief.md             the scout's brief: theme, keyword, hooks, names from the inbox, trend notes
+  reel.mp4             Instagram reel, 1080x1920, 30 fps, silent
+  reel-linkedin.mp4    the same reel with the LinkedIn end card
+  reel.json, reel-linkedin.json   storyboards (python marketing/tools/make_reel.py <json>)
+  cover.jpg            Instagram cover (check the 3:4 crop)
+  instagram.md         1) caption + 5 hashtags, on-screen text, alt text, pinned comment, story, comment plan, time
+  linkedin.md          2) post + 3 hashtags, time, fact check, alternate hook
+  footage/             raw emulator recordings (git-ignored)
 ```
 
-Renderer: `marketing/tools/make_reel.py` (Python + Pillow + ffmpeg): title cards, captions over app footage,
-end card. Re-run `python marketing/tools/make_reel.py marketing/daily/<date>/reel.json`.
+Kits from 2026-12-23 to 2026-12-25 use the v1 layout (reel-caption.md, hashtags.md).
+A render over 20 MB is git-ignored by name in `marketing/.gitignore`.
 
-## 7. Measuring
+## 11. Measuring: the weekly loop
 
-Weekly, the owner pastes into `marketing/metrics.md`: LinkedIn impressions/comments/profile views/followers,
-IG/YT views and follows, Play Console installs by `utm_source`. We double down on the top pillar every 2 weeks.
+- **Owner, Sundays, about 2 minutes:** paste each reel's numbers into `marketing/metrics.md`: views, reach,
+  % non-followers, average watch time, skip rate, shares, saves, comments, profile visits, follows, link taps; plus
+  LinkedIn impressions, comments, profile views and followers.
+- **Weekly review job** (once the owner approves it, §12): reads metrics.md and the revenue log (AdMob by country, installs). If Play Console is open
+  in the built-in browser, it also reads installs by UTM source, read-only. It writes `marketing/reviews/YYYY-Www.md`
+  (content numbers and decisions, committed) and `marketing/private/YYYY-Www.md` (installs and money, not committed).
+- **Decision rules:**
+  - A theme earns more days when it beats the median on **shares per reach** and **profile visits per view** over 3+ posts.
+  - A keyword track earns more days when it brings **link taps and installs**, not just views.
+  - Drop a theme after 6 posts with below-median views and no installs.
 
-## 8. Daily automation
+## 12. Automation: three jobs that work in sequence
 
-A scheduled task in the Claude desktop app, `hinterlay-daily-content-kit` (set up 2026-12-23 on the owner's OK),
-runs every day at about 7:00 local time. It picks the day's topic from the rhythm in §3, renders the reel, writes
-the captions, LinkedIn post and hashtags, then commits and pushes to `ashutosh/daily-marketing-940aab`. It never
-posts anything. It runs only while the app is open and the PC is awake; a missed run happens at the next launch.
-Edit or pause it from the app's Scheduled section (prompt: `%USERPROFILE%\.claude\scheduled-tasks\hinterlay-daily-content-kit\SKILL.md`).
+| Job | When | What it does | Writes |
+|---|---|---|---|
+| `hinterlay-ig-scout` | daily 06:30 | keyword and trend check, reads the inbox, picks today's theme and hooks | `daily/<date>/brief.md`, "Recent finds" in KEYWORDS.md. No git, no emulator |
+| `hinterlay-daily-content-kit` | daily 07:00 | reads the brief, records footage, renders both cuts, writes Instagram then LinkedIn, commits and pushes `marketing-videos` | `daily/<date>/*` |
+| `hinterlay-weekly-growth-review` (**not created yet: waiting for the owner's OK**) | Sunday 20:00 | reads metrics and money, writes the review, re-ranks keywords, plans next week | `reviews/`, `private/`, KEYWORDS.md |
+
+They run only while the Claude app is open and the PC is awake; a missed run starts at the next launch. If both
+daily jobs fire at once, the kit job waits up to 20 minutes for the brief and then works without it. The prompts live
+in `%USERPROFILE%\.claude\scheduled-tasks\<job>\SKILL.md`; pause or edit them in the app's Scheduled section.
+The revenue job (`hinterlay-daily-revenue`, 10:00) is separate and unchanged.
+
+## 13. Research notes (December 2026)
+
+Mostly vendor blogs. Treat their numbers as starting guesses, and let our own Insights overrule them.
+
+- **Instagram ranking:** watch time, likes per reach and **sends per reach** weigh most; sends count a little more for
+  reaching non-followers; original content gets more distribution than reposts
+  ([Buffer](https://buffer.com/resources//instagram-algorithms/), [Later](https://later.com/instagram-algorithm/)).
+- **Instagram search and Google:** captions, on-screen text and alt text are read; keywords belong in the caption,
+  not the comments; public professional accounts can appear in Google results since July 2025
+  ([Buffer: Instagram SEO](https://buffer.com/library/instagram-search/), [Metricool](https://metricool.com/instagram-seo/),
+  [Toptal](https://www.toptal.com/creator/post/instagram-seo)).
+- **Hashtags:** 5 per post at most ([Social Media Today](https://www.socialmediatoday.com/news/instagram-implements-new-limits-on-hashtag-use/808309/)).
+- **Hooks and skip rate:** the first seconds decide distribution, and Reels Insights show a 3-second skip rate
+  ([SocialPilot](https://www.socialpilot.co/strategy/how-to-go-viral-on-instagram)).
+- **Trial reels:** shown to non-followers first, insights after about 24 hours; eligibility reported as 200 to 1,000
+  followers depending on the source ([Instagram](https://creators.instagram.com/blog/instagram-trial-reels),
+  [Buffer](https://buffer.com/resources/instagram-trial-reels/)).
+- **Creator vs Business music:** Business accounts are limited to commercially licensed tracks
+  ([Buffer](https://buffer.com/resources/instagram-account-type/), [Soundstripe](https://www.soundstripe.com/blogs/instagram-music-library)).
+- **Safe zones:** keep text in the centre, clear of the bottom and right-hand buttons; figures vary by source
+  ([Hopper HQ](https://www.hopperhq.com/blog/instagram-reel-size/), [Zeely](https://zeely.ai/blog/master-instagram-safe-zones/)).
+- **Posting time, India:** sources disagree (7:30 pm weekdays; 6-9 pm for Reels; mornings); test and use Insights
+  ([Buffer](https://buffer.com/library/best-time-to-post-on-instagram), [SocialPilot](https://www.socialpilot.co/insights/best-time-to-post-reels-on-instagram)).
+- **LinkedIn:** native video and documents do best; comment quality counts more than likes; the size of the link
+  penalty and the effect of hashtags are disputed
+  ([Metricool](https://metricool.com/linkedin-algorithm/), [SocialPilot](https://www.socialpilot.co/es/blog/linkedin-algorithm),
+  [Hootsuite](https://blog.hootsuite.com/linkedin-algorithm/)).
+- **Play Console UTM:** acquisition reports can be filtered by UTM source and campaign; store listing acquisitions
+  were replaced by click-based reports from July 2026, so check what the console shows
+  ([Google](https://support.google.com/googleplay/android-developer/answer/9859173)).
+- **Keyword demand:** Google and YouTube autocomplete, 26 Dec 2026, raw lists in KEYWORDS.md.
+- TikTok stays blocked in India; the same vertical file can also go to YouTube Shorts and Facebook Reels.
