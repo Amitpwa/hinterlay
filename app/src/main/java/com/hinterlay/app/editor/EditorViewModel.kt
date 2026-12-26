@@ -1268,6 +1268,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         setClock { c -> c.moved(w, h, dx, dy, zoom) }
     }
 
+    /** Reframes the photo on the phone screen: window moved by ([dx], [dy]) image pixels, zoomed by [k]. */
+    fun frameClock(dx: Float, dy: Float, k: Float) {
+        val (w, h) = photoSize() ?: return
+        setClock { c -> c.framed(w, h, dx, dy, k) }
+    }
+
     fun setClock(transform: (com.hinterlay.app.wallpaper.DepthClockConfig) -> com.hinterlay.app.wallpaper.DepthClockConfig) {
         _state.update { s -> s.clock?.let { s.copy(clock = transform(it)) } ?: s }
     }

@@ -121,6 +121,17 @@ data class DepthClockConfig(
     fun box(imgW: Int, imgH: Int): android.graphics.RectF =
         if (aspect > 0f) frame.window(imgW, imgH, aspect) else android.graphics.RectF(0f, 0f, imgW.toFloat(), imgH.toFloat())
 
+    /**
+     * The photo reframed on the phone screen: the visible window moved by ([dx], [dy]) image pixels
+     * and zoomed by [k], kept inside the photo. The clock sits in that window, so it stays where it
+     * is on the phone while the photo moves behind it.
+     */
+    fun framed(imgW: Int, imgH: Int, dx: Float, dy: Float, k: Float): DepthClockConfig {
+        if (aspect <= 0f) return this
+        val f = frame.moved(imgW, imgH, aspect, dx, dy, k)
+        return copy(frameX = f.cx, frameY = f.cy, frameZoom = f.zoom)
+    }
+
     /** This clock moved by ([dx], [dy]) image pixels and its size scaled by [zoom], kept inside its box. */
     fun moved(imgW: Int, imgH: Int, dx: Float, dy: Float, zoom: Float): DepthClockConfig {
         val b = box(imgW, imgH)

@@ -39,7 +39,7 @@ private val CLOCK_COLORS = listOf(
 )
 
 /** The panel's tabs, in the order people work: what it says, how it looks, where it sits, 3D, then the photo. */
-private enum class ClockTab(val label: String) { FORMAT("Format"), STYLE("Style"), POSITION("Position"), THREE_D("3D"), BACKGROUND("Background") }
+private enum class ClockTab(val label: String) { PHOTO("Photo"), FORMAT("Format"), STYLE("Style"), POSITION("Position"), THREE_D("3D"), BACKGROUND("Background") }
 
 /** Ways to write the time. Each sets the separator and stacking together. */
 private enum class TimeStyle(val sample: String) { COLON("12:45"), DOT("12.45"), SPACE("12 45"), JOINED("1245"), STACKED("12/45") }
@@ -93,15 +93,19 @@ fun ClockPanel(
     onConfig: (transform: (DepthClockConfig) -> DepthClockConfig) -> Unit,
     hasSubject: Boolean,
     contentHeight: Dp,
+    onFrame: (dx: Float, dy: Float, k: Float) -> Unit = { _, _, _ -> }, // reframe the photo on the phone screen
+    canFrame: Boolean = true, // false for designs made before framing (no screen shape saved)
+    onFraming: (Boolean) -> Unit = {}, // true while the Photo tab is open: drags on the photo move the screen frame
     onClose: () -> Unit,
     onApply: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(ClockTab.FORMAT) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(ClockTab.PHOTO) }
     // Ticks so the time samples (formats, fonts) show the real time.
     var minute by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis() / 60_000) }
     androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(5_000); minute = System.currentTimeMillis() / 60_000 } }
     val cal = androidx.compose.runtime.remember(minute) { java.util.Calendar.getInstance() }
+    androidx.compose.runtime.LaunchedEffect(tab, canFrame) { onFraming(tab == ClockTab.PHOTO && canFrame) }
 
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -121,6 +125,23 @@ fun ClockPanel(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when (tab) {
+                ClockTab.PHOTO -> {
+                    Text(
+                        if (canFrame) "The bright frame is your phone screen. Drag it over the part of the photo you want; use Zoom (or pinch the frame) to show more or less. The clock moves with it."
+                        else "This clock was made before framing existed. Make a new depth clock to frame the photo.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (canFrame) {
+                        LabeledSlider(
+                            "Zoom", config.frameZoom, com.hinterlay.app.wallpaper.DepthFrame.MIN_ZOOM..com.hinterlay.app.wallpaper.DepthFrame.MAX_ZOOM,
+                            "${"%.1f".format(config.frameZoom)}×",
+                        ) { z -> onFrame(0f, 0f, z / config.frameZoom) }
+                        com.hinterlay.app.ui.components.SubtleButton(
+                            "Fit whole photo",
+                            onClick = { onConfig { it.copy(frameX = 0.5f, frameY = 0.5f, frameZoom = com.hinterlay.app.wallpaper.DepthFrame.MIN_ZOOM) } },
+                        )
+                    }
+                }
                 ClockTab.FORMAT -> {
                     Section("Time")
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
