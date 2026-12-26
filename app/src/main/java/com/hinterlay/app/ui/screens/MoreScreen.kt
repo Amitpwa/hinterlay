@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.PrivacyTip
@@ -130,6 +131,13 @@ fun MoreScreen(
                 supportingContent = { Text("Helps improve Hinterlay. Never includes your photos.") },
                 leadingContent = { Icon(Icons.Outlined.Insights, null) },
                 trailingContent = { com.hinterlay.app.ui.components.ThemedSwitch(checked = analytics, onCheckedChange = { analytics = it; Cloud.analyticsEnabled = it; com.hinterlay.app.cloud.Insights.setEnabled(context, it) }) },
+            )
+            var crashes by remember { mutableStateOf(Cloud.crashReports) }
+            ListItem(
+                headlineContent = { Text("Send crash reports") },
+                supportingContent = { Text("If the app closes by mistake, send what went wrong so it can be fixed. Never includes your photos, videos or words.") },
+                leadingContent = { Icon(Icons.Outlined.BugReport, null) },
+                trailingContent = { com.hinterlay.app.ui.components.ThemedSwitch(checked = crashes, onCheckedChange = { crashes = it; Cloud.crashReports = it }) },
             )
             if (consent.isPrivacyOptionsRequired) {
                 Row("Ad choices", "Review your advertising consent", Icons.Outlined.Tune) {

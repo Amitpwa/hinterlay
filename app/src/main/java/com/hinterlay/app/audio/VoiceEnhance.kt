@@ -42,6 +42,12 @@ internal object NeuralDenoise {
     @Volatile private var model = 0L
     @Volatile private var failed = false
 
+    /** Crashlytics check only (cloud/Crash.testCrash, test builds): processes with a bogus state, so RNNoise crashes inside libhlaudio. */
+    fun testNativeCrash(context: Context) {
+        if (model(context) == 0L) return
+        nativeProcess(8L, FloatArray(FRAME), 1, FloatArray(1))
+    }
+
     /** The loaded network, or 0 when it can't be used (then the chain runs without it). Kept for the process. */
     fun model(context: Context): Long {
         if (model != 0L || failed) return model

@@ -29,7 +29,7 @@ object Cloud {
     /** Set once the user has accepted the privacy policy. Nothing is collected before that. */
     var privacyAccepted: Boolean
         get() = prefs().getBoolean("privacy_accepted", false)
-        set(value) { prefs().edit().putBoolean("privacy_accepted", value).apply() }
+        set(value) { prefs().edit().putBoolean("privacy_accepted", value).apply(); Crash.apply(appContext) }
 
     /** Usage statistics (More > Share anonymous usage data). On by default once the policy is accepted. */
     var analyticsEnabled: Boolean
@@ -39,10 +39,19 @@ object Cloud {
             if (available) FirebaseAnalytics.getInstance(appContext).setAnalyticsCollectionEnabled(analyticsEnabled)
         }
 
+    /** Crash reports (More > Send crash reports). On by default once the policy is accepted; separate from usage data. */
+    var crashReports: Boolean
+        get() = privacyAccepted && prefs().getBoolean("crash_reports", true)
+        set(value) {
+            prefs().edit().putBoolean("crash_reports", value).apply()
+            Crash.apply(appContext)
+        }
+
     fun init(context: Context) {
         appContext = context.applicationContext
         available = FirebaseApp.getApps(appContext).isNotEmpty()
         Push.init(appContext) // settings screens read this even when Firebase isn't configured
+        Crash.apply(appContext)
         if (!available) return
         FirebaseAnalytics.getInstance(appContext).setAnalyticsCollectionEnabled(analyticsEnabled)
         if (analyticsEnabled) UserStats.recordOpen(appContext)

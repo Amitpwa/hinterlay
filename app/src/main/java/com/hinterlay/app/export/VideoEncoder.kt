@@ -39,6 +39,10 @@ object VideoEncoder {
      * the platform's order (hardware first), so one that refuses (busy, or no 1080x1920) doesn't end the export; the
      * platform default if none says so. [surface]: called between configure and start (to take the input surface).
      */
+    /** Name of the H.264 encoder opened last (for crash reports: which hardware made the video). */
+    @Volatile var lastEncoder: String = ""
+        private set
+
     private fun openAvcEncoder(format: MediaFormat, surface: ((MediaCodec) -> Unit)? = null): MediaCodec {
         val w = format.getInteger(MediaFormat.KEY_WIDTH); val h = format.getInteger(MediaFormat.KEY_HEIGHT)
         val names = runCatching {
@@ -54,6 +58,7 @@ object VideoEncoder {
                 c = if (name != null) MediaCodec.createByCodecName(name) else MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
                 c.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 surface?.invoke(c)
+                lastEncoder = c.name
                 return c
             } catch (e: Exception) {
                 android.util.Log.w("VideoEncoder", "encoder ${name ?: c?.name} refused ${w}x$h: ${e.message}")

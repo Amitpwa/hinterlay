@@ -97,6 +97,9 @@ class MainActivity : ComponentActivity() {
         BillingManager.start(applicationContext)
         Cloud.init(applicationContext)
         Insights.init(application)
+        if (com.hinterlay.app.BuildConfig.CRASH_TEST) intent?.getStringExtra("hinterlay_test_crash")?.let { kind ->
+            android.os.Handler(mainLooper).postDelayed({ com.hinterlay.app.cloud.Crash.testCrash(applicationContext, kind) }, 3000)
+        }
         ContentRepo.start()
         Notifier.ensureChannel(applicationContext)
         com.hinterlay.app.cloud.DailyIdeas.ensureScheduled(applicationContext)

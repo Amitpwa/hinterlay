@@ -54,6 +54,8 @@ class ClipFrames(
             // The hardware decoder failed: open a fresh one next time (a few tries), else keep to the slow reader.
             runCatching { s.close() }; stream = null
             if (++reopens <= 2) streamTried = false
+            else com.hinterlay.app.cloud.Crash.nonFatal("video decode: gave up on the hardware decoder",
+                IllegalStateException("decoder failed ${reopens} times; using the slow reader"), "reopens" to reopens, "maxDim" to maxDim)
         }
         return got ?: slowFrameAt(sourceMs)
     }
