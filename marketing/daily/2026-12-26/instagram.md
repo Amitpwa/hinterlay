@@ -1,124 +1,142 @@
-# 1 · Instagram: Sat 26 Dec 2026 · Name art behind you (#NameBehindYou)
+# 1 · Instagram: Sat 26 Dec 2026 · 2027 behind you (New Year DP)
+
+Status: **FINAL** · rewritten by the strategist on 26 Dec 2026 from the kit's draft (why: `review.md`). Post this version.
 
 Make and post this first; `linkedin.md` is the same reel, repurposed.
 
 - **Post: today, 19:00-21:00 IST, as a Reel.**
-- File: `reel.mp4` (1080x1920, 30 fps, 15.6 s, silent). Cover: `cover.jpg`.
-- Main keyword: **name art**. Supporting: "name DP", "name on photo". Track: India (reads fine everywhere).
+- File: `reel.mp4` (1080x1920, 30 fps, 14.9 s, silent). Cover: `cover.jpg`. Extra for the story: `story.jpg`.
+- Main keyword: **New Year photo editing** (Google India suggests "happy new year 2027 photo editing").
+  Supporting: "new year DP", "2027", "name". Track: India first; reads fine everywhere.
+- Seasonal: New Year week (DECISIONS.md D-001). The usual Saturday theme (#NameBehindYou) continues through the
+  comment offer in the caption.
 - **First post ever on the account?** Do STRATEGY.md §3 first: Creator account, name field, bio, link in bio.
 
 ## Before you tap Share (about 2 minutes)
 
-1. **Sound:** pick one from Instagram's library (a Creator account sees the trending ones): upbeat and light, with a
-   clear hit at 0:00 as NAME rises and a lift at about 0:08 as the name grows. Optional voice line, because spoken
-   words are indexed too: "Here's how to put your name behind you."
-2. **Cover:** Edit cover > add from camera roll > `cover.jpg`. The grid preview should show the whole word.
+1. **Sound:** a bright, celebratory track from Instagram's library (look in the Creator account's "Trending" list;
+   New Year tracks are likely there this week). Line up a beat or hit with **0:00.6**, the moment the gold 2027 appears. Keep it at
+   low volume. Optional voice line, because spoken words are indexed too: "Put 2027 behind you. Four steps."
+2. **Cover:** Edit cover > add from camera roll > `cover.jpg`. The grid preview shows the caption and the whole 2027.
 3. **Caption:** paste the block below as is (the hashtags are in it).
 4. **Alt text:** Advanced settings > Accessibility, if Instagram offers it for reels.
-5. Share, then post the pinned comment and the story.
+5. Share, then post the pinned comment and the two story frames.
 
 ## Caption (paste as is)
 
 ```
-Name art, but your name sits BEHIND you 👀
+Your New Year DP, with 2027 BEHIND you ✨
 
-Type a name, pick a font and a colour, make it big. The person stays in front, the name goes behind. Works for a name DP, a friend's birthday post or your pet.
+New Year photo editing in 4 steps:
+1. Type 2027 (or your name)
+2. Pick a bold font
+3. Tap Gold balloon
+4. Make it big. Done.
 
-Want yours? Comment a name 👇 and I'll put it behind someone in the next reel.
+The app finds you in the photo and puts the text behind you, right on your phone. No AI prompt, nothing uploaded.
 
-Free Android app: link in bio. It runs on your phone, so your photos are never uploaded.
+Send this to the friend who changes their DP every New Year 🎆
+Want your name behind you? Comment it 👇 I'll make a few in this week's reels.
 
-Photos: Freepik
+Free Android app: link in bio.
 
-#namebehindyou #nameart #namedp #photoediting #androidapps
+#happynewyear2027 #newyear2027 #newyeardp #photoediting #namebehindyou
 ```
 
 ## On-screen text (already in the video)
 
 | Time | Picture | Text on screen |
 |---|---|---|
-| 0.0-2.4 | NAME rises behind a woman | Name art, but BEHIND you |
-| 2.4-5.0 | App: MAYA typed behind a woman with headphones | 1. Type a name |
-| 5.0-7.6 | App: Bebas Neue picked, then black | 2. Pick a font and a colour |
-| 7.6-10.6 | App: size slider up to 40 | 3. Make it big. Done. |
-| 10.6-12.8 | RAHUL behind a man on the grass | Friends and pets work too |
-| 12.8-15.6 | Black end card | COMMENT A NAME · I'll make yours next · Hinterlay · free Android app · Link in bio |
+| 0.0-0.6 | The plain photo: woman in a yellow dress, hair flying | Your New Year photo |
+| 0.6-2.7 | Cut: giant gold balloon 2027 behind her head (the app's real Story export) | with 2027 BEHIND you |
+| 2.7-5.5 | App: 2027 typed, digits appear on the photo | 1. Type 2027 |
+| 5.5-7.2 | App: Fun fonts, Titan One picked | 2. Pick a bold font |
+| 7.2-9.5 | App: Effects > 3D look > Gold balloon | 3. Tap Gold balloon |
+| 9.5-12.1 | App: Size slider up, the digits grow behind her head | 4. Make it big. Done. |
+| 12.1-14.9 | Black end card | YOUR 2027 DP · Send this to a friend who needs one · Hinterlay · free Android app · Link in bio |
 
-All captions sit between y=270 and y=1320, clear of Instagram's header, caption and buttons.
+Captions sit at y=290 (top) and the app steps show only the photo being edited, at y=420-1433 of 1920: clear of
+Instagram's header, caption and buttons.
 
 ## Pinned comment (post it yourself right after sharing, then pin it)
 
 ```
-Comment a name 👇 I'll put it behind someone in the next reel. (Free Android app, link in bio)
+Comment your name 👇 I'll put a few behind someone in this week's reels. (Free Android app, link in bio)
 ```
 
 ## Story (1 minute, right after the reel)
 
-Share the reel to your story and add a **poll sticker**: "Your name: in front of you or BEHIND you?"
-(options "In front" / "Behind"). No link sticker today; once a week is enough (`utm_campaign%3Dstory`, STRATEGY.md §9).
+1. Share the reel to your story with a **poll sticker**: "2027: in front of you or BEHIND you?" ("In front" / "Behind").
+2. Second frame: post `story.jpg` (the real export, already 9:16) with an **Add Yours** sticker: "Your 2027 DP 👇".
+No link sticker today (Wednesdays only, STRATEGY.md §9).
 
 ## Alt text
 
 ```
-The word NAME rises behind a woman with long hair. In the Hinterlay app, the name MAYA is typed, given a bold font and enlarged behind a woman sitting on the floor with her dog. RAHUL appears behind a man sitting on grass. End card: Comment a name.
+A woman in a yellow dress flips her hair; giant gold balloon numbers 2027 appear behind her head. Screen recording of the Hinterlay app: 2027 is typed, a bold font is picked, the Gold balloon 3D look is applied, and the number grows behind her. End card: Your 2027 DP, send this to a friend who needs one.
 ```
 
 ## Hashtags (5)
 
 | Tag | Role | Why |
 |---|---|---|
-| #namebehindyou | series | our tag, on every post; it collects people's results |
-| #nameart | keyword | Google India suggests "name art maker" and "name art photo editor" |
-| #namedp | keyword | "name dp for instagram", "name dp for whatsapp" are suggested searches |
+| #happynewyear2027 | keyword (seasonal) | Google India: "happy new year 2027" → "photo editing", "images", "wallpaper" |
+| #newyear2027 | keyword (seasonal) | Google India: "new year 2027 photo" → "edit", "frame", "photo editing" |
+| #newyeardp | keyword | "new year dp" → "for whatsapp", "dp photo" are suggested searches |
 | #photoediting | broad | the category |
-| #androidapps | audience | finds Android users and tells iPhone users early |
+| #namebehindyou | series | our tag on every post; it collects people's results |
 
-Not used: #textbehindimage (saved for Monday's how-to), #viral / #fyp (say nothing), #christmas (nothing seasonal here).
+Not used: #androidapps (the caption already says Android; the seasonal tags carry discovery this week),
+#nameart (back on 2 January), #viral / #fyp (say nothing). Hashtag sizes not checked (Instagram search needs a login).
 
 ## Comment plan (first hour: reply to every comment)
 
-- **Someone writes a name:** reply "Done ✓ it's going into one of the next reels" and copy the first name into
-  `marketing/private/inbox.md` (no handles). Paste names before 06:30 and the next morning's kit uses them.
+- **Someone writes a name:** reply "Done ✓ it's going into one of this week's reels" and copy the first name into
+  `marketing/private/inbox.md` (no handles). Names pasted before 06:00 go into the next morning's kit.
+- "Can I put my name instead?" → "Yes, type any word: your name, 2027, or both."
 - "Which app?" → "Hinterlay, free on Android, link in bio."
 - "iPhone?" → "Android only for now." Don't promise a date.
 - "Does it work on video?" → "Yes, the video editor keeps the text behind you as you move."
 - "Is it free?" → "Free with ads; there's an optional one-time purchase to remove them."
 - "Can I remove the 'Made with Hinterlay' mark?" → "Yes, any one-time purchase in the app turns it off."
-- Someone posts theirs with #NameBehindYou: like it, comment, and ask "OK if I share this with credit?"
-  Repost only after a clear yes.
+- "Is it AI?" → "It finds the person on your phone; there's no prompt to write and nothing is uploaded."
+- Someone posts theirs with #NameBehindYou: like it, comment, and ask "OK if I share this with credit?" Repost only
+  after a clear yes.
 - Spam or abuse: hide it, don't argue.
 
-## Alternate hook (keep for a trial reel later, or a quiet day)
+## Alternate hook (keep for a trial reel or a later day this week)
 
-First frame: **"Stop putting your name ON the photo"**. Caption first line: "Stop putting your name ON the photo. Put it
-behind you." Same footage.
+First frame: **"Stop putting 2027 ON your photo"**, then the same cut to 2027 behind her. Caption first line: "Stop
+putting 2027 ON your photo. Put it behind you." Needs a re-render with that first caption.
 
 ## Also on YouTube Shorts (optional, same file)
 
-Title (45 characters): `Name Art: Put Your Name Behind You in 3 Steps`
+Title (49 characters): `New Year 2027 Photo Editing: Put 2027 Behind You`
 
 ```
-Name art, but your name sits behind you: type it, pick a font and a colour, make it big.
+New Year photo editing in 4 steps: type 2027, pick a bold font, tap Gold balloon, make it big.
 Hinterlay finds the person on your phone and puts the text behind them. Free on Google Play:
 https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dyoutube
-Comment a name for the next one. Photos: Freepik
+Comment your name for the next one.
 
-#NameArt #PhotoEditing #NameBehindYou
+#NewYear2027 #PhotoEditing #NameBehindYou
 ```
 
 ## Fact check
 
-- "Runs on your phone, so your photos are never uploaded": `store/listing.md` ("The subject cut-out, video editing
-  and caption ideas run on your phone. Your photos and videos are never uploaded").
-- "Name DP": the crop tool has a square 1:1 ratio (`ui/editor/CropOverlay.kt`), so the result can be saved square.
-- "Your pet": listing ("Text behind image: people, pets, cars, buildings and food").
+- "Finds you in the photo and puts the text behind you, right on your phone ... nothing uploaded": `store/listing.md`
+  ("The subject cut-out, video editing and caption ideas run on your phone. Your photos and videos are never
+  uploaded").
+- "No AI prompt": there is no prompt anywhere in the flow; the steps on screen are the whole edit.
+- "Gold balloon": Effects tab > 3D look, the tile is labelled "Gold balloon" in the recording.
+- "Your name": any text can be typed in the Text tab (the recording replaces the template's words with 2027).
 - "Keeps the text behind you as you move": listing ("your words stay behind you as you move").
-- Mark removal: CLAUDE.md, 2026-12-19 (the mark turns off after any completed tip or the lifetime purchase).
-- "Free with ads ... one-time purchase": listing ("Hinterlay is free with ads. Go ad-free for life with a one-time
-  purchase").
-- The three steps are a real screen recording: capture build (the 2.2 interface), emulator, recorded this morning,
-  slightly sped up. NAME and RAHUL are Inspire template photos composed by `make_reel.py`. So "the steps are
-  recorded in the app" is true; "this reel was made in the app" is not.
-- MAYA and RAHUL are example names, not the people in the photos.
-- Keywords: Google/YouTube autocomplete on 26 Dec (KEYWORDS.md). Hashtag sizes not checked (Instagram search
-  needs a login).
+- Mark removal and "free with ads, one-time purchase": CLAUDE.md (2026-12-19) and the listing.
+- Footage: a real screen recording of the **capture build** (the 2.6 interface, ads off so recordings stay clean),
+  emulator, recorded today, the first step slightly sped up. The free app itself shows ads (a banner in the editor,
+  a full-screen ad on export); the reel claims nothing about ads and the comment plan says "free with ads".
+- The 0.6-2.7 s picture is the app's own Story export of that edit (1080x1920, with the "Made with Hinterlay" mark).
+  The 0-0.6 s picture is the same Inspire template photo before the edit, placed where the export puts it. The edit
+  started from the "Flip it" template, so the after picture also carries that template's warm look.
+- No photo credit line, on the owner's instruction (2026-12-26).
+- Keywords: Google and YouTube autocomplete fetched on 26 Dec (India and US); raw lists in KEYWORDS.md.

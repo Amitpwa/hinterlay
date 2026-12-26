@@ -10,12 +10,20 @@ Scene types (paths are relative to the repo root):
   screen  : {"image": app screenshot or video still, "caption": "...", "seconds": 2}
   video   : {"video": app screen recording (mp4), "caption": "...", "start": 0, "seconds": 4,
              "speed": 1}   start is in source seconds; seconds is the output length; speed 3 = 3x faster
+            Optional "crop": [x, y, w, h] of the source, shown "width" px wide (default 960) with rounded
+            corners at "place_y" (default 420) over a blurred copy of the first frame: keeps the part that
+            matters (the photo being edited) inside Instagram's safe area. Convert screenrecord output to
+            constant frame rate first (ffmpeg -vf fps=30): it writes no frames while the screen is still.
+  still   : {"image": full-bleed picture (e.g. an app export at 1080x1920), "caption": "...", "seconds": 2,
+             "push": 0.04, "before": picture shown first, "before_s": 0.6, "before_caption": "..."}
+            With "before", the scene opens on that picture and cuts to "image" (a reveal hook).
   card    : {"lines": ["big", "small", ...], "seconds": 2.5}   black end/title card
-Top-level: {"out": "reel.mp4", "credit": "Photo: Freepik", "scenes": [...]}
+Top-level: {"out": "reel.mp4", "scenes": [...]}   ("credit": optional small corner text; the owner asked
+for no photo credit, so leave it out)
 
 No audio track on purpose: add a licensed track from the platform's own library when posting.
 """
-import json, os, subprocess, sys, math
+import io, json, os, subprocess, sys, math
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H, FPS = 1080, 1920, 30
@@ -174,19 +182,65 @@ class Screen:
 
 class Video:
     def __init__(self, s):
-        self.s = s
-        n = int(round(s["seconds"] * FPS))
-        cmd = ["ffmpeg", "-v", "error", "-ss", str(s.get("start", 0)), "-i", path(s["video"]),
-               "-vf", f"setpts=PTS/{float(s.get('speed', 1))},fps={FPS},"
-                      f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}",
-               "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgba", "-"]
-        raw = subprocess.run(cmd, capture_output=True, check=True).stdout
-        self.frames = [Image.frombuffer("RGBA", (W, H), raw[k * W * H * 4:(k + 1) * W * H * 4])
-                       for k in range(len(raw) // (W * H * 4))]
+        self.s, self.frames = s, None  # decoded on first use and freed when the scene ends (memory)
+
+    def _load(self, n):
+        s = self.s
+        src = ["ffmpeg", "-v", "error", "-ss", str(s.get("start", 0)), "-i", path(s["video"])]
+        speed = f"setpts=PTS/{float(s.get('speed', 1))},fps={FPS}"
+        crop = s.get("crop")
+        if crop:
+            x, y, w, h = crop
+            fw = int(s.get("width", 960))
+            self.size = (fw, round(h * fw / w))
+            vf = f"{speed},crop={w}:{h}:{x}:{y},scale={self.size[0]}:{self.size[1]}"
+            first = subprocess.run(src + ["-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+                                   capture_output=True, check=True).stdout
+            bg = cover(Image.open(io.BytesIO(first)).convert("RGBA")).filter(ImageFilter.GaussianBlur(40))
+            self.bg = Image.alpha_composite(bg, Image.new("RGBA", (W, H), (0, 0, 0, 110)))
+            self.mask = Image.new("L", self.size, 0)
+            ImageDraw.Draw(self.mask).rounded_rectangle((0, 0, self.size[0] - 1, self.size[1] - 1), radius=44, fill=255)
+        else:
+            self.size = (W, H)
+            vf = f"{speed},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}"
+        raw = subprocess.run(src + ["-vf", vf, "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
+                             capture_output=True, check=True).stdout
+        fsz = self.size[0] * self.size[1] * 4
+        self.frames = [raw[k * fsz:(k + 1) * fsz] for k in range(len(raw) // fsz)]
 
     def frame(self, i, n):
-        img = self.frames[min(i, len(self.frames) - 1)].copy()
+        if self.frames is None:
+            self._load(n)
+        img = Image.frombuffer("RGBA", self.size, self.frames[min(i, len(self.frames) - 1)], "raw", "RGBA", 0, 1).copy()
+        if self.s.get("crop"):
+            out = self.bg.copy()
+            x, y = (W - self.size[0]) // 2, int(self.s.get("place_y", 420))
+            out.paste(img, (x, y), self.mask)
+            ImageDraw.Draw(out).rounded_rectangle((x, y, x + self.size[0] - 1, y + self.size[1] - 1), radius=44,
+                                                  outline=(255, 255, 255, 80), width=3)
+            img = out
+        if i == n - 1:
+            self.frames = None
         return caption(img, self.s.get("caption"), i / FPS, self.s.get("caption_pos", "top"))
+
+
+class Still:
+    """Full-bleed picture with a slow push-in. With "before", that picture shows first and cuts to "image"."""
+
+    def __init__(self, s):
+        self.s = s
+        self.img = cover(Image.open(path(s["image"])).convert("RGBA"))
+        self.before = cover(Image.open(path(s["before"])).convert("RGBA")) if s.get("before") else None
+        self.cut = float(s.get("before_s", 0.6)) if self.before is not None else 0.0
+
+    def frame(self, i, n):
+        t, pos = i / FPS, self.s.get("caption_pos", "top")
+        if t < self.cut:
+            return caption(zoom(self.before, 1 + 0.015 * t / self.cut), self.s.get("before_caption"), t, pos)
+        t2, dur = t - self.cut, max(n / FPS - self.cut, 0.1)
+        settle = 1 + 0.05 * (1 - ease_out(t2 / 0.35)) if self.before is not None else 1.0  # small pop after the cut
+        z = settle * (1 + float(self.s.get("push", 0.04)) * t2 / dur)
+        return caption(zoom(self.img, z), self.s.get("caption"), t2, pos)
 
 
 class Card:
@@ -212,7 +266,7 @@ class Card:
         return img
 
 
-KINDS = {"depth": Depth, "screen": Screen, "video": Video, "card": Card}
+KINDS = {"depth": Depth, "screen": Screen, "video": Video, "still": Still, "card": Card}
 
 
 def render(board_path, preview=False):

@@ -63,6 +63,9 @@ One main keyword and one supporting phrase per post. Never a list of keywords.
 | #videoediting | broad | video days |
 | #reelsediting | broad | video days |
 | #androidapps | audience | any |
+| #happynewyear2027 | keyword (seasonal) | until 2 Jan 2027 (DECISIONS.md D-001) |
+| #newyear2027 | keyword (seasonal) | until 2 Jan 2027 |
+| #newyeardp | keyword (seasonal, India) | until 2 Jan 2027 |
 
 Tag sizes are **not checked** (Instagram search needs a login). Each weekly review should note which tags show our
 reels in their "Recent" tab, and drop tags that never do.
@@ -82,6 +85,20 @@ video encoding, ML Kit. Hashtags: **#BuildInPublic** plus 2 rotating from #Produ
 ## Recent finds (the scout adds one dated line per find; the weekly review tidies them)
 
 - 2026-12-26: first refresh; see the tiers above and the raw lists below.
+- 2026-12-26 (strategist): New Year week. "happy new year 2027" → "photo editing", "images", "wallpaper", "design";
+  "new year photo editing" → **"prompt" first**, then "app", "online free", "ai"; "happy new year name" → "edit",
+  "style", "design", "stylish", "art"; "new year dp" → "for whatsapp", "photo", "captions". Seasonal main keyword
+  until 2 Jan: "New Year photo editing" (D-001). People look for AI prompts: answer "no prompt, nothing uploaded".
+
+## Raw autocomplete, 2026-12-26, seasonal: New Year (complete lists, in Google's order)
+
+- Google India "happy new year 2027": (bare), wishes, images, wishes in english, wallpaper, video, photo editing, drawing, design, greeting card.
+- Google India "new year photo editing": prompt, (bare), 2026, background 2026, background, gujarati, background 2025, app, online free, ai.
+- Google India "new year dp": (bare), for whatsapp 2026, 2026, for whatsapp, islamic, dpz, for whatsapp 2025, girl, photo, captions.
+- Google India "happy new year name": (bare), edit, style, rangoli, design, style rangoli, logo, stylish, 2026, art.
+- Earlier the same day (scout, shorter notes): "new year 2027 photo" → prompt, edit, frame, photo editing; "2027 text"
+  → png, design, logo, text effect; "new year reels" → 2027 in black screen, ideas, template, for instagram; YouTube
+  India: "new year photo editing 2027", "... kaise kare", "trending photo editing", "new year reels 2027".
 
 ## Raw autocomplete, 2026-12-26 (other apps' names replaced with [app])
 

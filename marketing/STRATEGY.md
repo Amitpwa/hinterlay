@@ -9,7 +9,9 @@ Keywords live in [KEYWORDS.md](KEYWORDS.md); this file is the plan and the rules
 
 Grow an Instagram account for Hinterlay from zero by answering what people already search for: name art, name DP,
 text behind an image, a person or a video. Post one short reel a day that shows the result in the first second, using
-real app footage. Every reel ends with one ask ("comment a name"), and the names people leave become the next reels.
+real app footage. Every reel ends with one ask (by default "send this to a friend"; the caption invites people to comment a name), and
+the names people leave become the next reels. A strategist job reviews every draft against data and competitors
+before it goes out ([DECISIONS.md](DECISIONS.md)).
 The same reel, with a builder's story on top, goes to LinkedIn to build Ashutosh's name. We measure the chain from views
 to Play installs (UTM links) and AdMob. Every Sunday we keep what worked and drop what didn't.
 
@@ -20,8 +22,9 @@ reel views -> profile visits -> link-in-bio taps -> Play listing (utm_source=ins
   -> exports (an export can show an interstitial) -> ad revenue, tips, lifetime ad-free
 ```
 
-Starting point (revenue log, 2026-12-26): last 7 days $0.04 ad earnings from 113 impressions, about 95% of them in
-India; 45 device acquisitions in 28 days; no purchases yet. What that means for content:
+Starting point (revenue log, 2026-12-26; the numbers stay in `marketing/private/` because this repo is public): ad
+earnings are still cents a week, almost all from India; installs are in the dozens a month; no purchases yet. What
+that means for content:
 
 1. **Installs alone barely move money; active creators do.** Content that builds a repeat habit (a name DP for every
    friend, text behind every reel) is worth more than a one-off "wow".
@@ -69,8 +72,9 @@ product, alone, to 178 countries, and I show you how." Headline:
   day's main keyword. No logo intro, no greeting. Instagram's Insights show a skip rate for the first 3 seconds; that
   is the number the first second has to win.
 - **1-10 s: how** (real app footage from the capture build, at most 3 steps, a short label each).
-- **Last 2-3 s: one ask.** "Comment a name" (default, because comments rank and turn into tomorrow's reel),
-  "Save this" (tips), or "Send this to a friend" (shares rank best with non-followers). One ask only.
+- **Last 2-3 s: one ask.** "Send this to a friend" (default since 26 Dec: sends count most for reaching
+  non-followers, DECISIONS.md D-002), "Save this" (tips) or "Comment a name" (names days). The caption and the pinned
+  comment carry the comment offer, so names keep arriving. One ask on screen.
 - **7-16 s in all**, cut so the end flows back into the start (loops count).
 - **Safe area:** nothing important above y=270 or below about y=1320 (of 1920), or in the right 120 px, where
   Instagram draws its buttons, username and caption. `make_reel.py` puts captions there.
@@ -78,17 +82,16 @@ product, alone, to 178 countries, and I show you how." Headline:
   music, never a copyrighted file.
 - **Cover:** the clearest name-behind frame, with the keyword on it. The profile grid crops to 3:4 (the centre
   1080x1440), so check that crop.
-- Template photos are Freepik: credit "Photos: Freepik" in the caption.
+- No photo credit line in reels, captions or descriptions (owner's instruction, 2026-12-26; DECISIONS.md D-004).
 
 ## 5. Caption formula (Instagram)
 
 1. **First line, up to about 125 characters** (shown before "more"): main keyword + promise.
    Example: "Name art, but your name sits BEHIND you".
 2. One or two lines on how or why.
-3. The same ask as the reel.
+3. The ask: the reel's own, plus the comment offer when the reel asks for sends (D-002).
 4. "Free Android app, link in bio."
-5. Credit line when template photos appear.
-6. **Up to 5 hashtags:** 1 series, 2 keyword, 1 broad, 1 audience (pool in KEYWORDS.md).
+5. **Up to 5 hashtags:** 1 series, 2 keyword, 1 broad, 1 audience (pool in KEYWORDS.md).
 
 Also: alt text with the keyword (Advanced settings, where Instagram offers it), a pinned comment that repeats the ask.
 
@@ -120,8 +123,9 @@ Also: alt text with the keyword (Advanced settings, where Instagram offers it), 
 | Sat | #NameBehindYou community, before/after (both) | Light: behind the scenes (optional) |
 | Sun | Recap or carousel, for saves; or rest | Rest. The weekly review runs at 20:00 |
 
-LinkedIn posts continue the "Build log #N" numbering. If `marketing/private/inbox.md` holds names on another day,
-any day can be a "your names" day.
+Seasonal weeks override the themes (New Year: 26 Dec-1 Jan, DECISIONS.md D-001); the weekday still picks the format.
+No series numbers in LinkedIn posts while no numbered post is live (D-006). If `marketing/private/inbox.md` holds
+names on another day, any day can be a "your names" day.
 
 ## 8. LinkedIn: how a reel is repurposed
 
@@ -164,10 +168,13 @@ marketing/daily/YYYY-MM-DD/
   cover.jpg            Instagram cover (check the 3:4 crop)
   instagram.md         1) caption + 5 hashtags, on-screen text, alt text, pinned comment, story, comment plan, time
   linkedin.md          2) post + 3 hashtags, time, fact check, alternate hook
+  review.md            the strategist's scores, what changed and why, data and competitor notes
+  story.jpg            optional: an app export (9:16) for the story
   footage/             raw emulator recordings (git-ignored)
 ```
 
-Kits from 2026-12-23 to 2026-12-25 use the v1 layout (reel-caption.md, hashtags.md).
+instagram.md and linkedin.md start as `Status: DRAFT` (kit job) and become `Status: FINAL` (strategist). **Post only
+FINAL files.** Kits from 2026-12-23 to 2026-12-25 use the v1 layout (reel-caption.md, hashtags.md).
 A render over 20 MB is git-ignored by name in `marketing/.gitignore`.
 
 ## 11. Measuring: the weekly loop
@@ -183,18 +190,19 @@ A render over 20 MB is git-ignored by name in `marketing/.gitignore`.
   - A keyword track earns more days when it brings **link taps and installs**, not just views.
   - Drop a theme after 6 posts with below-median views and no installs.
 
-## 12. Automation: three jobs that work in sequence
+## 12. Automation: four jobs that work in sequence
 
 | Job | When | What it does | Writes |
 |---|---|---|---|
-| `hinterlay-ig-scout` | daily 06:30 | keyword and trend check, reads the inbox, picks today's theme and hooks | `daily/<date>/brief.md`, "Recent finds" in KEYWORDS.md. No git, no emulator |
+| `hinterlay-ig-scout` | daily 06:15 | keyword and trend check, reads the inbox, picks today's theme and hooks | `daily/<date>/brief.md`, "Recent finds" in KEYWORDS.md. No git, no emulator |
 | `hinterlay-daily-content-kit` | daily 07:00 | pulls main (one way), reads the brief, records footage, renders both cuts, writes the Instagram then the LinkedIn **draft**, commits and pushes `marketing-videos` | `daily/<date>/*` |
 | `hinterlay-content-strategist` | daily 07:45 | reviews the drafts against AdMob/Play data, competitors and the keyword bank, rewrites them into the **final** posts (re-renders when the picture needs it), keeps the decision log and the competitor watch | `daily/<date>/review.md`, final `instagram.md`/`linkedin.md`, `DECISIONS.md`, `private/competitors.md` |
 | `hinterlay-weekly-growth-review` | Sunday 20:00 | reads metrics and money, writes the review, re-ranks keywords, plans next week | `reviews/`, `private/`, KEYWORDS.md |
 
 They run only while the Claude app is open and the PC is awake; a missed run starts at the next launch. If they fire
 at once, the kit job waits up to 20 minutes for the brief, and the strategist waits up to 60 minutes for the kit.
-**Post the files only once they say "Status: FINAL"** (normally by about 08:30). The prompts live
+**Post the files only once they say "Status: FINAL"** (normally by about 08:30). Every job reads the active decisions
+in `DECISIONS.md`; when a decision and the newest weekly review disagree, the later-dated one wins. The prompts live
 in `%USERPROFILE%\.claude\scheduled-tasks\<job>\SKILL.md`; pause or edit them in the app's Scheduled section.
 The revenue job (`hinterlay-daily-revenue`, 10:00) is separate and unchanged.
 
@@ -239,5 +247,7 @@ Mostly vendor blogs. Treat their numbers as starting guesses, and let our own In
 - The capture build lives only here: the debug app is `com.hinterlay.app.capture`, with no ads, consent form, rate
   prompt or Firebase (`BuildConfig.CAPTURE`, guards in MainActivity, AdsManager, RatePrompt and AdFree). Main's history
   holds that commit merged without its app changes, so it was re-applied after the 2026-12-26 pull. Every later pull
-  must keep the flag and its four guards; the kit job checks them before it commits a merge.
+  must keep the flag and its four guards. The kit job checks them after each merge; if they are gone it re-applies
+  the app side of the two capture commits (`git diff 502e608^ 58cba17 -- app/`, then `git apply --3way`), and if that
+  fails it undoes the merge for the day and says so.
 - Never build a release from this branch.

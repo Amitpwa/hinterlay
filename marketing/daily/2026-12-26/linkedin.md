@@ -1,53 +1,42 @@
-# 2 · LinkedIn: Build log #4 · What people type (repurposed from today's reel)
+# 2 · LinkedIn: Sun 27 Dec 2026 · The reel I remade after checking what people type
 
-- **Post: Sun 27 Dec, 8:30-10:00 IST.** This morning's slot had passed when the kit was rebuilt (Sunday is
-  otherwise a rest day for LinkedIn).
-- **If you already posted this morning's draft** (the one about writing the Play listing around "name art", "nombres
-  en fotos"...), skip this post: it's the same lesson. That draft is in git history (`c20bde4`).
-- Attach **`reel-linkedin.mp4`** as a native video. It's the Instagram reel with a builder end card in place of
-  "Comment a name / Link in bio".
+Status: **FINAL** · rewritten by the strategist on 26 Dec 2026 from the kit's draft (why: `review.md`). Post this version.
+
+- **Post: Sun 27 Dec, 8:30-10:00 IST.** Saturday's slot had passed; Sunday is otherwise a LinkedIn rest day, so
+  nothing clashes. If you post on another day, change "Yesterday" in the first line to "On Saturday".
+- Attach **`reel-linkedin.mp4`** as a native video: the Instagram reel with a builder end card in place of the ask.
+- This replaces the earlier "Build log #4" draft about name art. If you already posted that one, skip this post.
 - Reply to every comment in the first hour.
 
 ---
 
-Before posting my app's first Instagram reel, I typed half a sentence into Google:
+Yesterday my app's reel was ready to go: "Name art, but BEHIND you."
 
-"how to put text behind..."
+Then I checked what people are typing this week, and remade it.
 
-My app, Hinterlay, does exactly that. It finds the person in a photo or video and puts your words behind them. I build
-it alone, and I was about to write the caption in my own words: "text behind the subject".
+Google India, 26 December:
+"happy new year 2027" → wishes, images, wallpaper, video, photo editing, design, greeting card
+"new year photo editing" → prompt, 2026, background, app, online free, ai
 
-Autocomplete showed me what people actually type:
+Two things stood out.
 
-→ "how to put text behind a person in..." and then another editing app's name (8 of the 10 endings)
-→ "...a person in an Instagram story"
-→ "name dp" → "for instagram", "for whatsapp", "stylish", "prompt"
-→ "name art" → "maker", "photo editor"
+1. For one week a year, a seasonal search beats my evergreen keyword. People will still search "name art" on
+2 January. "New Year photo editing" will be gone.
 
-Three things I didn't know an hour earlier:
+2. The very first suggestion for "new year photo editing" is "prompt". People are trying to make these photos with
+AI prompts. My app, Hinterlay, needs no prompt and no upload. It finds the person on the phone and puts the text behind them. So the reel shows four real steps:
+type 2027, pick a font, tap Gold balloon, make it big.
 
-1. People search for a result ("my name on my DP"), not for a feature ("text behind the subject").
-2. Many are already inside another app, stuck. They don't need convincing; they need the steps.
-3. They type where they'll use it: for Instagram, for WhatsApp, in a story.
+I also looked at the name-art apps people in India already use. Millions of installs between them, and none of the
+ones I checked puts the name behind the person. That's the gap I'm building in.
 
-So today's reel has no clever line. It opens with "Name art, but BEHIND you", shows three steps in the app, and asks
-people to comment a name.
-
-If you're launching anything, try this before you write a word:
-
-1. Type the first words of the problem you solve into Google and YouTube.
-2. Read the endings. "app", "maker", "online free": they want a tool now. "how to ... in X": they're stuck in
-   another tool. "for instagram": that's where they'll use it.
-3. Put their words in your first line.
-
-It's free and takes ten minutes. It shows phrases, not volumes, so treat it as a starting point.
-
-I'm posting one short reel a day on Instagram from today: [owner: @handle]
+If you market anything: re-run autocomplete in the week you post, not once a quarter. The endings tell you what
+people are trying to do right now.
 
 Hinterlay is free on Google Play:
 https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dlinkedin
 
-What did your users call your product before you named it?
+What's a search phrase that changed what you built or posted?
 
 #BuildInPublic #ProductMarketing #SEO
 
@@ -57,24 +46,29 @@ What did your users call your product before you named it?
 
 | Tag | Why |
 |---|---|
-| #BuildInPublic | series continuity: Build log #4 |
-| #ProductMarketing | the lesson is about positioning and wording |
-| #SEO | the method is keyword research; readers who search for it find the post |
+| #BuildInPublic | the builder story: a decision made on data, shown in public |
+| #ProductMarketing | the lesson is about timing and wording |
+| #SEO | the method is keyword research; people who search for it find the post |
 
 ## Notes for the owner
 
-- Alternative hook: "Autocomplete is the cheapest market research I did this year."
-- **Before posting:** put in your Instagram handle, or delete that line if the account isn't ready. If you've posted
-  reels before, change "first Instagram reel" to "first daily Instagram reel".
+- Alternative hook: "Google autocomplete picked my reel this week."
+- No series number on purpose: no "Build log" post is live yet, so "#4" would point readers to posts they can't
+  find (DECISIONS.md D-006).
+- If someone asks "which apps?", don't name them. "The big name-art apps on Play" is enough.
 - Fact check:
-  - All suggestions were fetched on 26 Dec 2026 from Google (India and US) and YouTube autocomplete; the raw lists are
-    in `marketing/KEYWORDS.md`. They vary by person, place and day, so someone who checks may see different endings.
-  - "8 of the 10 endings": Google India, "how to put text behind". 8 of the 10 end in another editing app's name; the
-    other 2 end in "an image / a person in instagram story". (In the US, all 10 end in another app's name.)
-  - "name dp" and "name art" endings: Google India lists, same day.
-  - "Finds the person in a photo or video and puts your words behind them": `store/listing.md`.
-  - "I build it alone": CLAUDE.md (solo developer).
-  - No other app is named in the post, on purpose.
-- If someone asks "which apps?", don't name them. "Mostly other video editors" is enough.
-- Video alt text: "The word NAME appears behind a woman. In the Hinterlay app, the name MAYA is typed, restyled and
-  enlarged behind a woman on the floor, then RAHUL appears behind a man. End card: Hinterlay, built by one person."
+  - Both autocomplete lines: Google India, fetched 26 Dec 2026. Each is a selection of the endings, kept in Google's
+    order; "prompt" really is the first suggestion for "new year photo editing". Full lists in `marketing/KEYWORDS.md`
+    (left out: "wishes in english", "drawing"; "gujarati" and the 2025/2026 background variants). Suggestions vary by
+    person, place and day, so someone who checks may see others.
+  - "Millions of installs between them": the four biggest name-art apps found on Play show 5M+, 1M+, 1M+ and 1M+
+    installs (public listing pages, 26 Dec). "None of the ones I checked puts the name behind the person": none of
+    their listings mention finding the person or putting text behind them (details in `marketing/private/`).
+  - "Finds the person on the phone ... no upload": `store/listing.md` ("The subject cut-out ... run on your phone.
+    Your photos and videos are never uploaded").
+  - "No prompt": the app has no prompt box in this flow; the four steps are the whole edit.
+  - The four steps: a real screen recording of the app (capture build, emulator, 26 Dec).
+  - No other app is named, on purpose.
+- Video alt text: "A woman in a yellow dress flips her hair as giant gold balloon numbers 2027 appear behind her
+  head. In the Hinterlay app, 2027 is typed, a bold font is picked, the Gold balloon look is applied and the number
+  grows behind her. End card: Hinterlay, built by one person, free on Google Play."

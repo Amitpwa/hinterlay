@@ -1,56 +1,79 @@
 {
  "out": "reel-linkedin.mp4",
- "credit": "Photos: Freepik",
  "scenes": [
   {
-   "type": "depth",
-   "seconds": 2.4,
-   "bg": "app/src/main/assets/templates/soft.webp",
-   "fg": "app/src/main/assets/templates/soft_fg.webp",
-   "word": "NAME",
-   "y": 0.12,
-   "delay": 0,
-   "rise_s": 0.5,
-   "font": "app/src/main/assets/fonts/anton.ttf",
-   "caption": "Name art, but BEHIND you"
+   "type": "still",
+   "seconds": 2.7,
+   "image": "marketing/daily/2026-12-26/footage/ny_story.jpg",
+   "before": "marketing/daily/2026-12-26/footage/ny_before.jpg",
+   "before_s": 0.6,
+   "before_caption": "Your New Year photo",
+   "caption": "with 2027 BEHIND you",
+   "push": 0.04
   },
   {
    "type": "video",
-   "video": "marketing/daily/2026-12-26/footage/edit.mp4",
-   "start": 1.6,
+   "video": "marketing/daily/2026-12-26/footage/ny_take_cfr.mp4",
+   "start": 4.62,
+   "seconds": 2.8,
+   "speed": 1.5,
+   "caption": "1. Type 2027",
+   "crop": [
+    0,
+    240,
+    1080,
+    1140
+   ],
+   "width": 960,
+   "place_y": 420
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-26/footage/ny_take_cfr.mp4",
+   "start": 29.7,
+   "seconds": 1.7,
+   "speed": 1,
+   "caption": "2. Pick a bold font",
+   "crop": [
+    0,
+    240,
+    1080,
+    1140
+   ],
+   "width": 960,
+   "place_y": 420
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-26/footage/ny_take_cfr.mp4",
+   "start": 63.1,
+   "seconds": 2.3,
+   "speed": 1,
+   "caption": "3. Tap Gold balloon",
+   "crop": [
+    0,
+    240,
+    1080,
+    1140
+   ],
+   "width": 960,
+   "place_y": 420
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-26/footage/ny_take_cfr.mp4",
+   "start": 108.2,
    "seconds": 2.6,
-   "speed": 1.3,
-   "caption_pos": "bottom",
-   "caption": "1. Type a name"
-  },
-  {
-   "type": "video",
-   "video": "marketing/daily/2026-12-26/footage/edit.mp4",
-   "start": 5.3,
-   "seconds": 2.6,
-   "speed": 1.8,
-   "caption_pos": "bottom",
-   "caption": "2. Pick a font and a colour"
-  },
-  {
-   "type": "video",
-   "video": "marketing/daily/2026-12-26/footage/edit.mp4",
-   "start": 10.4,
-   "seconds": 3.0,
-   "speed": 1.3,
-   "caption_pos": "bottom",
-   "caption": "3. Make it big. Done."
-  },
-  {
-   "type": "depth",
-   "seconds": 2.2,
-   "bg": "app/src/main/assets/templates/campus.webp",
-   "fg": "app/src/main/assets/templates/campus_fg.webp",
-   "word": "RAHUL",
-   "y": 0.175,
-   "color": "#111111",
-   "font": "app/src/main/assets/fonts/bowlby_one.ttf",
-   "caption": "Friends and pets work too"
+   "speed": 1.1,
+   "caption": "4. Make it big. Done.",
+   "crop": [
+    0,
+    240,
+    1080,
+    1140
+   ],
+   "width": 960,
+   "place_y": 420
   },
   {
    "type": "card",
@@ -59,13 +82,13 @@
     "HINTERLAY",
     "Built by one person · runs on the phone",
     "Free on Google Play",
-    "Build log #4 · Ashutosh Pandey"
+    "Made by Ashutosh Pandey"
    ],
    "sizes": [
-    140,
-    50,
-    44,
-    38
+    130,
+    52,
+    46,
+    40
    ]
   }
  ]
