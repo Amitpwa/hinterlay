@@ -124,6 +124,7 @@ Also worth knowing (not a policy sentence, but a promise in the code): `Cloud.kt
 
 - "Share with the world" turned on: add Photos (collected, optional, App functionality), Personal info: Email address (optional) and Name (credit), and the deletion answer becomes Yes (the policy already offers removal by email).
 - Any new SDK (Crashlytics, another ad network, Facebook SDK for Instagram sharing) or new permission.
+- **Crashlytics has since landed on main** (f99643f, 50f560d, a91db31, 26 Dec 2026 evening): off until the privacy policy is accepted, its own switch More > Send crash reports, manifest `firebase_crashlytics_collection_enabled=false`. Not audited in this draft. It sends crash logs, diagnostics (device model, Android and app version, free memory and storage) and a Crashlytics installation id to Google (Firebase), and main's policy says they are not shared or used for ads. All three types are already ticked in 3.2 (Required, because AdMob collects crash logs for everyone), so the listing summary stays the same. Before submitting, check the purposes for Crash logs and Diagnostics against the Crashlytics section of Firebase's data disclosure page (section 7).
 - Clarity's masking changes (3.3).
 
 ## 7. Sources (read 26 Dec 2026)
