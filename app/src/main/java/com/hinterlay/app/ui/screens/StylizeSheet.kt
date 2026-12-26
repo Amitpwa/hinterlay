@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.screens
 
+import com.hinterlay.app.cloud.privatePhoto
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -156,14 +157,14 @@ fun StylizeSheet(onDismiss: () -> Unit, onAdded: () -> Unit) {
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(150.dp, 190.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                        Image(photo!!.asImageBitmap(), "Your photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(190.dp))
+                        Image(photo!!.asImageBitmap(), "Your photo", contentScale = ContentScale.Crop, modifier = Modifier.privatePhoto().fillMaxWidth().height(190.dp))
                     }
                     Box(
                         Modifier.size(150.dp, 190.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh),
                         contentAlignment = Alignment.Center,
                     ) {
                         val r = preview
-                        if (r != null) Image(r.asImageBitmap(), "Sticker preview", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().height(190.dp).padding(6.dp))
+                        if (r != null) Image(r.asImageBitmap(), "Sticker preview", contentScale = ContentScale.Fit, modifier = Modifier.privatePhoto().fillMaxWidth().height(190.dp).padding(6.dp))
                         else Text(if (busy) "Drawing…" else "Your sticker", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

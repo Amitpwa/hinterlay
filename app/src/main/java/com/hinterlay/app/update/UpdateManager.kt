@@ -29,8 +29,9 @@ enum class UpdateMode { NONE, FLEXIBLE, IMMEDIATE }
 /**
  * The owner's update rules, set in Firebase Console > Remote Config (no server, no new release):
  *  - `update_min_version`: version codes below this MUST update (full-screen Play prompt, app blocked).
- *  - `update_recommended_version`: version codes below this get the soft prompt (background download).
- * Both default to 0, which means "never ask".
+ *  - `update_recommended_version`: read only by builds before 2.6 (they soft-prompt only below it; set it high,
+ *    e.g. 999999, so they always do). From 2.6 on, any newer version on Play gets the soft prompt.
+ * `update_min_version` defaults to 0 = never force.
  */
 data class UpdateRules(val minVersion: Long, val recommendedVersion: Long)
 
@@ -44,9 +45,8 @@ fun decideUpdate(current: Long, available: Long, rules: UpdateRules, stalenessDa
     // Nothing newer on Play: nothing to do (this also covers a minimum raised before the release is live).
     if (available <= current) return UpdateMode.NONE
     return when {
-        current < rules.minVersion -> UpdateMode.IMMEDIATE        // below the minimum: must update
-        current < rules.recommendedVersion -> UpdateMode.FLEXIBLE // below the recommended: soft prompt
-        else -> UpdateMode.NONE                                   // rules 0/0 (or Firebase unreachable): never ask
+        current < rules.minVersion -> UpdateMode.IMMEDIATE // below the minimum: must update
+        else -> UpdateMode.FLEXIBLE // anything newer on Play: soft prompt (at most once a day, see check)
     }
 }
 

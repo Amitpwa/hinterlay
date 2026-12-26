@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.video
 
+import com.hinterlay.app.cloud.privatePhoto
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.ClosedCaption
@@ -1108,7 +1109,7 @@ internal fun StickerSheet(onDismiss: () -> Unit, onPick: (java.io.File) -> Unit)
                     val f = files[i]
                     val bmp = remember(f) { android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() }
                     Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)).clickable { onPick(f) }.padding(6.dp)) {
-                        bmp?.let { Image(it, "Sticker", Modifier.fillMaxSize()) }
+                        bmp?.let { Image(it, "Sticker", Modifier.fillMaxSize().privatePhoto()) }
                     }
                 }
             }

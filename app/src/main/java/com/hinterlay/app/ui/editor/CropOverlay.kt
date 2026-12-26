@@ -1,5 +1,6 @@
 package com.hinterlay.app.ui.editor
 
+import com.hinterlay.app.cloud.privatePhoto
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -136,7 +137,7 @@ fun CropOverlay(
                 },
             ) {
                 androidx.compose.foundation.Image(
-                    image, null, modifier = Modifier.fillMaxSize(),
+                    image, null, modifier = Modifier.fillMaxSize().privatePhoto(),
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 )
                 Canvas(Modifier.fillMaxSize()) {

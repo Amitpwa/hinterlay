@@ -2,6 +2,7 @@
 
 package com.hinterlay.app.ui.editor
 
+import com.hinterlay.app.cloud.privatePhoto
 import com.hinterlay.app.ui.theme.frostedPanel
 import android.graphics.Bitmap
 import android.net.Uri
@@ -880,6 +881,7 @@ private fun EditorCanvas(
 
     Canvas(
         modifier
+            .privatePhoto() // the photo is hidden from Clarity recordings
             .fillMaxSize()
             // Perspective corners and curve points: runs on the Initial pass so a grabbed dot wins over move/zoom.
             .pointerInput(source) {
@@ -1243,7 +1245,7 @@ private fun TextPanel(layer: TextLayer, onChange: Edit, suggestions: List<String
         value = layer.text,
         onValueChange = { v -> onChange { it.copy(text = v) } },
         label = { Text("Text") },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().privatePhoto(), // typed words never reach Clarity
         maxLines = 3,
         shape = MaterialTheme.shapes.small,
     )
