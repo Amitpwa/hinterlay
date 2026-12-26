@@ -77,7 +77,9 @@ Options:
 - **A (recommended): mask both** in the next build. Add `.privatePhoto()` to the `Image` in `CreationThumb` and to the chip label `Text`. Two one-line changes. Then Photos and Other user-generated content stay unticked, and the policy line "your photo and the words you type are always blacked out" becomes true.
 - **B: declare them.** Tick Photos and videos: Photos, and App activity: Other user-generated content: collected, Optional, Analytics, and probably shared (Clarity as controller). For a photo app that promises photos never leave the phone, "shares photos" on the listing would hurt more than the two lines of code.
 
-Strictly, builds already on phones keep recording these until users update (the in-app update prompt helps).
+Builds already on phones keep the gaps until users update. **Stopgap that needs no release:** in the Clarity dashboard, set Settings > Masking to **Strict**. Clarity's FAQ says masking "defaults to strict until settings are fetched", so the mode comes from the project settings every installed version downloads at start-up (the same way the Wi-Fi / cellular setting reached every version on 24 Dec). Strict hides all text and images, so recordings show only layout and taps. Switch back once the masked build is out. Not tested on a device.
+
+Order that keeps the listing honest: (1) Clarity to Strict today, (2) update the Data safety form today without Photos, (3) ship option A in the next build.
 
 ### 3.4 What the listing would then show (with option A)
 
@@ -107,7 +109,7 @@ Also worth knowing (not a policy sentence, but a promise in the code): `Cloud.kt
 
 - App content > Advertising ID: must be "Yes", used for Advertising and Analytics. The shipped manifest has the AD_ID permission.
 - Firebase console > Project settings > Integrations / Analytics data sharing: if "Google products and services" sharing is on, consider marking Analytics data as shared as well. The AdMob–Firebase link has the same question.
-- Clarity dashboard > Settings > Masking: note which mode is set. "Strict" would hide all text and images, at the cost of less useful recordings.
+- Clarity dashboard > Settings > Masking: note which mode is set, and use Strict until the masked build is out (3.3).
 
 ## 6. When this must be redone
 
