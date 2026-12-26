@@ -269,7 +269,7 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { updateLater = true },
             title = { Text("Update ready") },
-            text = { Text("A new version of Hinterlay has downloaded. Restart now to use it â€” your creations stay safe.") },
+            text = { Text("A new version of Hinterlay has downloaded. Restart now to use it. Your creations stay safe.") },
             confirmButton = { com.hinterlay.app.ui.components.PrimaryButton(text = "Restart", onClick = { com.hinterlay.app.update.UpdateManager.completeUpdate() }) },
             dismissButton = { com.hinterlay.app.ui.components.SubtleButton("Later", onClick = { updateLater = true }) },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
