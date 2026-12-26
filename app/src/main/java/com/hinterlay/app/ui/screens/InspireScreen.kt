@@ -59,6 +59,7 @@ import coil3.compose.AsyncImage
 import com.hinterlay.app.cloud.ContentRepo
 import com.hinterlay.app.cloud.Inspiration
 import com.hinterlay.app.cloud.Preset
+import com.hinterlay.app.cloud.privatePhoto
 import com.hinterlay.app.cloud.Track
 import com.hinterlay.app.render.Compositor
 import com.hinterlay.app.ui.components.PrimaryButton
@@ -312,12 +313,12 @@ private fun ShareSheet(onDismiss: () -> Unit) {
                         )
                     }
                 }
-                androidx.compose.material3.OutlinedTextField(caption, { caption = it.take(200) }, label = { Text("A line about it (optional)") }, modifier = Modifier.fillMaxWidth())
-                androidx.compose.material3.OutlinedTextField(handle, { handle = it.take(40) }, label = { Text("Name to credit (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                androidx.compose.material3.OutlinedTextField(caption, { caption = it.take(200) }, label = { Text("A line about it (optional)") }, modifier = Modifier.fillMaxWidth().privatePhoto())
+                androidx.compose.material3.OutlinedTextField(handle, { handle = it.take(40) }, label = { Text("Name to credit (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth().privatePhoto())
                 com.hinterlay.app.ui.components.SwitchRow("This photo is mine to share", own, { own = it }, subtitle = "I took it, or I have permission, and nobody in it objects.")
                 com.hinterlay.app.ui.components.SwitchRow("Hinterlay may feature it", allow, { allow = it }, subtitle = "Show it in the app with my credit. I can ask for it to be removed.")
                 com.hinterlay.app.ui.components.SwitchRow("Contact me about earning from my styles", contact, { contact = it }, subtitle = "Optional. We only use your email for this.")
-                if (contact) androidx.compose.material3.OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (contact) androidx.compose.material3.OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth().privatePhoto())
                 Text(
                     "Only the picked image and its text style are sent, and only when you tap Send. Your other photos are never uploaded.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

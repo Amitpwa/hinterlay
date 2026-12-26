@@ -180,7 +180,7 @@ fun StylizeSheet(onDismiss: () -> Unit, onAdded: () -> Unit) {
                 } else {
                     androidx.compose.material3.OutlinedTextField(
                         word, { word = it.take(24); added = false }, label = { Text("Add a word (optional)") },
-                        singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        singleLine = true, modifier = Modifier.fillMaxWidth().privatePhoto(), // typed words never reach Clarity
                     )
                     PrimaryButton(
                         if (added) "Added to your stickers" else "Add to my stickers",

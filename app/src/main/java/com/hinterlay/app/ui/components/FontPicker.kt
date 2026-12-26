@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hinterlay.app.editor.FontCategory
+import com.hinterlay.app.cloud.privatePhoto
 import com.hinterlay.app.editor.FontChoice
 import com.hinterlay.app.render.Compositor
 
@@ -89,7 +90,7 @@ private fun FontTile(font: FontChoice, words: String, selected: Boolean, onClick
                 words, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                 style = TextStyle(fontFamily = family, color = ink),
                 autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 24.sp, stepSize = 1.sp),
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f, fill = false).privatePhoto(), // the user's own words: hidden from Clarity
             )
             Text(font.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
