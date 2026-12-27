@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.hinterlay.app.cloud.privatePhoto
 import com.hinterlay.app.data.HistoryItem
 import com.hinterlay.app.data.HistoryStore
 import com.hinterlay.app.data.Referral
@@ -89,7 +90,7 @@ fun CreationThumb(item: HistoryItem, modifier: Modifier = Modifier) {
         thumb = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(item.thumb.path)?.asImageBitmap() }
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().privatePhoto()) } // hidden from Clarity
     }
 }
 
@@ -405,7 +406,7 @@ private fun FileThumb(file: java.io.File, modifier: Modifier) {
     var thumb by remember(file.path) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(file.path, file.lastModified()) { thumb = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.path)?.asImageBitmap() } }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().privatePhoto()) } // hidden from Clarity
     }
 }
 
