@@ -6,7 +6,7 @@ title: Hinterlay Privacy Policy
 
 # Hinterlay Privacy Policy
 
-**Last updated:** 26 December 2026
+**Last updated:** 27 December 2026
 **Publisher:** Ashutosh Pandey
 **Contact:** [ashutoshpandeyies@gmail.com](mailto:ashutoshpandeyies@gmail.com)
 

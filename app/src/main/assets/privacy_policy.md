@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 
 Publisher: Ashutosh Pandey
 
