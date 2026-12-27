@@ -37,7 +37,7 @@ Hinterlay edits photos you choose with Android's photo picker, or take with the 
 - **Microphone.** Used only when you tap Voice in the video editor, to record a voice-over for your video. The recording and its noise reduction stay **on your phone** and are never uploaded.
 - **Approximate location.** Used only if you tap the **Place** stamp, to print the name of your city or area on a photo. Your coordinates are turned into a place name by Android's built-in geocoder (which may use Google's location service). We do not save or receive your location.
 
-Both permissions are optional. The app works without them.
+All three permissions are optional. The app works without them.
 
 ## 3. Saved creations
 
