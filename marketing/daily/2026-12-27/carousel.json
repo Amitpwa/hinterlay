@@ -1,0 +1,97 @@
+{
+ "out": "carousel",
+ "slides": [
+  {
+   "type": "depth",
+   "bg": "app/src/main/assets/templates/soft.webp",
+   "fg": "app/src/main/assets/templates/soft_fg.webp",
+   "word": "2027",
+   "font": "app/src/main/assets/fonts/anton.ttf",
+   "color": "#ffffff",
+   "y": 0.1,
+   "title": "6 font styles for 2027",
+   "note": "One from each font group in the app. Swipe →"
+  },
+  {
+   "type": "depth",
+   "bg": "app/src/main/assets/templates/campus.webp",
+   "fg": "app/src/main/assets/templates/campus_fg.webp",
+   "word": "2027",
+   "font": "app/src/main/assets/fonts/bebas_neue.ttf",
+   "color": "#111111",
+   "y": 0.08,
+   "title": "1. Bebas Neue",
+   "note": "Bold · tall and clean, fills the frame"
+  },
+  {
+   "type": "depth",
+   "bg": "app/src/main/assets/templates/wfh.webp",
+   "fg": "app/src/main/assets/templates/wfh_fg.webp",
+   "word": "2027",
+   "font": "app/src/main/assets/fonts/outfit_extrabold.ttf",
+   "color": "#111111",
+   "y": 0.16,
+   "title": "2. Outfit",
+   "note": "Modern · round and simple"
+  },
+  {
+   "type": "depth",
+   "bg": "app/src/main/assets/templates/chill.webp",
+   "fg": "app/src/main/assets/templates/chill_fg.webp",
+   "word": "2027",
+   "font": "app/src/main/assets/fonts/abril_fatface.ttf",
+   "color": "#ffffff",
+   "y": 0.06,
+   "title": "3. Abril Fatface",
+   "note": "Serif · the magazine cover look"
+  },
+  {
+   "type": "depth",
+   "bg": "app/src/main/assets/templates/slow.webp",
+   "fg": "app/src/main/assets/templates/slow_fg.webp",
+   "word": "2027",
+   "font": "app/src/main/assets/fonts/pacifico.ttf",
+   "color": "#111111",
+   "y": 0.12,
+   "title": "4. Pacifico",
+   "note": "Script · soft, handwritten"
+  },
+  {
+   "type": "depth",
+   "bg": "app/src/main/assets/templates/boss.webp",
+   "fg": "app/src/main/assets/templates/boss_fg.webp",
+   "word": "2027",
+   "font": "app/src/main/assets/fonts/luckiest_guy.ttf",
+   "color": "#111111",
+   "y": 0.14,
+   "title": "5. Luckiest Guy",
+   "note": "Fun · loud, for party photos"
+  },
+  {
+   "type": "depth",
+   "bg": "app/src/main/assets/templates/ride.webp",
+   "fg": "app/src/main/assets/templates/ride_fg.webp",
+   "word": "2027",
+   "font": "app/src/main/assets/fonts/monoton.ttf",
+   "color": "#ffffff",
+   "y": 0.16,
+   "title": "6. Monoton",
+   "note": "Retro · neon-sign lines"
+  },
+  {
+   "type": "card",
+   "lines": [
+    "SAVE THIS",
+    "for your New Year photo",
+    "Hinterlay · free Android app",
+    "Link in bio"
+   ],
+   "sizes": [
+    190,
+    60,
+    50,
+    50
+   ]
+  }
+ ]
+}

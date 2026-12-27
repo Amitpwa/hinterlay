@@ -89,6 +89,9 @@ video encoding, ML Kit. Hashtags: **#BuildInPublic** plus 2 rotating from #Produ
   "new year photo editing" → **"prompt" first**, then "app", "online free", "ai"; "happy new year name" → "edit",
   "style", "design", "stylish", "art"; "new year dp" → "for whatsapp", "photo", "captions". Seasonal main keyword
   until 2 Jan: "New Year photo editing" (D-001). People look for AI prompts: answer "no prompt, nothing uploaded".
+- 2026-12-27 (kit job, the scout was late): Google India "2027 font" → "font style" first, then (bare), "png", **"font style
+  name"**, "trends"; "new year fonts" → "free download", "new year font style". People want font **names**: used for the
+  Sunday carousel "6 font styles for 2027".
 
 ## Raw autocomplete, 2026-12-26, seasonal: New Year (complete lists, in Google's order)
 
