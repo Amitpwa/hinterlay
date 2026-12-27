@@ -533,6 +533,8 @@ object VideoExport {
         val gpuAllowed = !(com.hinterlay.app.BuildConfig.DEBUG && File(context.cacheDir, "force_cpu").exists())
         val ok = try { run(useGpu = gpuAllowed) } catch (e: VideoEncoder.GpuFailed) {
             android.util.Log.w("VideoExport", "GPU export failed (${e.message}); making it on the CPU")
+            com.hinterlay.app.cloud.Crash.nonFatal("video export: GPU path failed, retried on the CPU", e,
+                "width" to w, "height" to h, "fps" to fps, "frames" to frames, "path" to "gpu", "encoder" to VideoEncoder.lastEncoder)
             run(useGpu = false)
         }
         val took = android.os.SystemClock.elapsedRealtime() - t0

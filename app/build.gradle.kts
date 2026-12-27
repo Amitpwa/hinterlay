@@ -73,6 +73,9 @@ android {
         // Community sharing uploads a creation only when this is true (and Firebase is set up). Keep false until the privacy policy says so.
         buildConfigField("boolean", "COMMUNITY_SHARING", "${prop("COMMUNITY_SHARING", "false")}")
         buildConfigField("String", "PAYPAL_DONATE_URL", "\"${prop("PAYPAL_DONATE_URL", "")}\"")
+        // Test only: -Phinterlay.crashtest=true builds an app that crashes on purpose when started with
+        // --es hinterlay_test_crash java|native (to check Crashlytics). Never ship a build made with it.
+        buildConfigField("boolean", "CRASH_TEST", prop("hinterlay.crashtest", "false"))
         buildConfigField(
             "String", "PRIVACY_POLICY_URL",
             "\"${prop("PRIVACY_POLICY_URL", "https://example.com/hinterlay/privacy")}\""
@@ -158,6 +161,8 @@ dependencies {
     implementation(libs.firebase.messaging)
     implementation(libs.firebase.storage)
     implementation(libs.firebase.config) // remote min/recommended version for in-app updates
+    implementation(libs.firebase.crashlytics)     // crash reports, only after consent (cloud/Crash.kt)
+    implementation(libs.firebase.crashlytics.ndk) // native crashes too (libhlaudio)
     implementation(libs.play.app.update)  // Play In-App Updates (forced and flexible)
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
@@ -188,4 +193,25 @@ dependencies {
 val captureBranch = true
 if (file("google-services.json").exists() && !captureBranch) {
     apply(plugin = "com.google.gms.google-services")
+    // Crashlytics: release builds upload their R8 mapping file and the native symbols of libhlaudio, so crash stacks
+    // come back readable in the Firebase console. Debug builds upload nothing (and never collect: see cloud/Crash.kt).
+    apply(plugin = "com.google.firebase.crashlytics")
+    android.buildTypes.getByName("release") {
+        (this as org.gradle.api.plugins.ExtensionAware).extensions
+            .configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension>("firebaseCrashlytics") {
+                mappingFileUploadEnabled = true
+                nativeSymbolUploadEnabled = true
+            }
+    }
+    android.buildTypes.getByName("debug") {
+        (this as org.gradle.api.plugins.ExtensionAware).extensions
+            .configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension>("firebaseCrashlytics") {
+                mappingFileUploadEnabled = false
+                nativeSymbolUploadEnabled = false
+            }
+    }
+    // Native symbols are not uploaded by the normal build: run the upload after every release APK/bundle.
+    tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach {
+        finalizedBy("uploadCrashlyticsSymbolFileRelease")
+    }
 }

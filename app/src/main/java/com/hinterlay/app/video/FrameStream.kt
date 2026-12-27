@@ -180,7 +180,11 @@ class FrameStream private constructor(
 
     private fun fail(e: Exception) {
         Log.w(TAG, "decode failed (${e.javaClass.simpleName}): ${e.message}")
-        if (e is IllegalStateException) broken = true // CodecException is one: the decoder won't recover
+        if (e is IllegalStateException) { // CodecException is one: the decoder won't recover
+            if (!broken) com.hinterlay.app.cloud.Crash.nonFatal("video decode: hardware decoder failed", e,
+                "decoder" to runCatching { codec.name }.getOrDefault(""), "width" to width, "height" to height)
+            broken = true
+        }
     }
 
     private fun seek(targetUs: Long) {

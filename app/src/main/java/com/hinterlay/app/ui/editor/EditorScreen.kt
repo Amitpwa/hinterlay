@@ -1193,6 +1193,7 @@ private fun LayerStrip(
                 label = {
                     Text(
                         layer.text.ifBlank { "Empty" }.replace('\n', ' ').take(14),
+                        modifier = Modifier.privatePhoto(), // the layer's words never reach Clarity
                         maxLines = 1,
                     )
                 },

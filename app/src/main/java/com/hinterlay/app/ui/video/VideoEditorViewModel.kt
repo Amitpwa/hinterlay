@@ -889,7 +889,13 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
             proxies.pause()
             renderLock.withLock { renderer?.close(); renderer = null; buffers = arrayOfNulls(2) } // dropped, never recycled: may be on screen
             val res = runCatching { VideoExport.export(ctx, p, settings, proxies) { _export.value = ExportUi.Running(it) } }
-                .onFailure { android.util.Log.e("VideoExport", "export $settings failed", it) }.getOrNull()
+                .onFailure {
+                    android.util.Log.e("VideoExport", "export $settings failed", it)
+                    com.hinterlay.app.cloud.Crash.nonFatal("video export failed", it,
+                        "shortSide" to settings.shortSide, "fps" to settings.fps, "bitrate" to (settings.bitrate ?: 0),
+                        "audioOnly" to settings.audioOnly, "clips" to p.clips.size, "durationMs" to p.durationMs,
+                        "encoder" to com.hinterlay.app.export.VideoEncoder.lastEncoder)
+                }.getOrNull()
             proxies.resume()
             // The finished video goes to Library and this draft leaves Drafts (it comes back if edited further).
             // Sound only (.m4a) stays out of Library and keeps the draft.
