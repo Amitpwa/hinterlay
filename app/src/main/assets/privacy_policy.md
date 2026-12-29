@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 
 Publisher: Ashutosh Pandey
 
@@ -20,7 +20,7 @@ Hinterlay edits photos you choose with Android's photo picker, or take with the 
 - Camera: used only while the camera screen is open, to take a photo you choose to edit. Face masks use on-device face detection; faces are not stored, identified or uploaded.
 - Microphone: used only when you tap Voice in the video editor, to record a voice-over for your video. The recording and its noise reduction stay on your phone; they are never uploaded.
 - Approximate location: used only if you tap the Place stamp, to print your city or area on a photo. Android's built-in geocoder turns your coordinates into a place name (it may use Google's location service). We do not save or receive your location.
-- Both permissions are optional.
+- All three permissions are optional.
 
 ## 3. Saved creations
 Your history (edited photos, text settings and previews) is stored in the app's private storage on your device. Delete any item from Library, or clear the app's data, to remove it. Nothing is synced to us.
