@@ -36,12 +36,14 @@ How this file works:
 
 ### D-003 · 2026-12-26 · Positioning: lines we use, claims we never make
 - **Use:** "Your name, behind you" (the big name-art apps put a name on a photo, none we checked puts it behind the
-  person); "No AI prompt, nothing uploaded" (people search for AI prompts for these photos); "Free with ads, or pay
+  person); "No AI prompt, the cut-out runs on your phone" (people search for AI prompts for these photos); "Free with ads, or pay
   once" (subscription complaints dominate the low ratings of big editors); "Gold, 3D, and it goes behind you"; for
   video: "stays behind you as you move".
 - **Never:** "first", "only", "no watermark", "ad-free" without the purchase, "no data collected" or "no tracking"
   (privacy lines stay about photos and videos), Hindi font support or full-resolution export until checked in the app,
-  other apps' names.
+  other apps' names, "made by one person" (owner, 29 Dec), "nothing uploaded" or "never uploaded" (29 Dec: live
+  builds send usage data, and until versionCode 20 Clarity can capture creation thumbnails; say "the cut-out runs on
+  your phone").
 - **Evidence:** competitor research of 26 Dec (`private/competitors.md`, "Gaps and openings" and "Avoid");
   `store/listing.md` for every claim.
 - **Review:** monthly, or when the competitor file changes.

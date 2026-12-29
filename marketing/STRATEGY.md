@@ -57,15 +57,15 @@ product, alone, to 178 countries, and I show you how." Headline:
   trending sounds a reel needs. Both get Insights.
 - Username: **@hinterlay** (live, confirmed 2026-12-29). **Name field** (searchable, separate from the username):
   `Hinterlay: Text Behind Photo` (the Play title).
-- Bio (126 of 150 characters, chosen 2026-12-29; type the line breaks in the app):
+- Bio (138 of 150 characters, chosen 2026-12-29; type the line breaks in the app):
   ```
   Your name goes behind you, not on top.
   Photos & reels · name art · 3D text
-  No AI prompt. Made by one person.
+  No AI prompt. The cut-out runs on your phone.
   Free on Android ↓
   ```
-  No "nothing uploaded" in the bio: live builds send usage data and, until versionCode 20, Clarity can capture
-  creation thumbnails, so privacy lines stay about the cut-out running on the phone (D-003).
+  Not in the bio: "made by one person" (owner) and "nothing uploaded" (live builds send usage data and, until
+  versionCode 20, Clarity can capture creation thumbnails). See D-003.
 - Link in bio: `https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dinstagram%26utm_campaign%3Dbio`
 - Profile photo: the app icon. Highlights can come later ("How to", "Your names", "Video").
 - Check Settings > Privacy that public posts may appear in search engine results. Public professional accounts are

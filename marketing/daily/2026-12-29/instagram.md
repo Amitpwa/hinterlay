@@ -29,7 +29,7 @@ New year DP in 3 steps:
 2. Pick a bold font
 3. The app finds you in the photo and puts the name behind you
 
-It runs on your phone. No AI prompt, nothing uploaded. Crop it 1:1 and it's ready for WhatsApp or Instagram.
+It runs on your phone, no AI prompt needed. Crop it 1:1 and it's ready for WhatsApp or Instagram.
 
 Send this to the friend, bhai or didi who needs a new DP for 2027 🎆
 Want yours made? Comment your name 👇 I'll make a few in this week's reels.
@@ -88,7 +88,7 @@ on 2 January), #viral / #fyp (say nothing). Hashtag sizes not checked (Instagram
 - "Two names?" → "Yes, type both, or add a second text."
 - "Hindi names?" → "I need to check how Hindi names look before I promise anything. Which name?" (open question in
   DECISIONS.md: don't claim support.)
-- "Is it AI?" → "It finds the person on your phone; there's no prompt to write and nothing is uploaded."
+- "Is it AI?" → "It finds the person right on your phone; there's no prompt to write."
 - "iPhone?" → "Android only for now."
 - "Is it free?" → "Free with ads; there's an optional one-time purchase to remove them."
 - "Was this reel made in the app?" → "The effect is what the app does; I put the reel together from its template photos."
@@ -105,7 +105,7 @@ Title (42 characters): `Name DP for 2027: Put Your Name Behind You`
 
 ```
 A new year name DP in 3 steps: type any name, pick a bold font, and it goes behind the person in your photo.
-Hinterlay finds the person on your phone; nothing is uploaded. Free on Google Play:
+Hinterlay finds the person right on your phone, no AI prompt needed. Free on Google Play:
 https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dyoutube
 Comment your name for the next one.
 
@@ -123,7 +123,7 @@ Comment your name for the next one.
 
 ## Fact check
 
-- "Finds you in the photo and puts the name behind you", "on your phone", "nothing uploaded": `store/listing.md`.
+- "Finds you in the photo and puts the name behind you", "on your phone": `store/listing.md`.
 - "No AI prompt": there is no prompt in this flow (type, pick a font); allowed line in D-003.
 - "Type any name", "pick a bold font": the editor's Text and Font tabs; Bold is a group in the font picker
   (`editor/Model.kt`, `FontCategory.BOLD`).

@@ -64,7 +64,7 @@ Show it as a reveal: the plain photo for about half a second, then a cut to the 
   DPs are shown as circles: keep the face and the letters inside the centre circle, and check they read when small.
 - **Ask:** on screen, "Send this to a friend who needs one" (D-002). The caption and pinned comment carry "Comment your
   name".
-- **Caption lines that are safe:** "No AI prompt, nothing uploaded" ("prompt" is still a suggested ending); "for
+- **Caption lines that are safe:** "No AI prompt, the cut-out runs on your phone" ("prompt" is still a suggested ending); "for
   WhatsApp and Instagram" as places to use the picture (the user sets it as their DP themselves).
 - **LinkedIn angle** (§7, build in public): what shipped and what's next. Honest material: 2.6 (depth clock in 3D, in-app
   update prompt) was sent to Play review on 26 Dec; crash reporting is built for the next version. Check whether 2.6 is
