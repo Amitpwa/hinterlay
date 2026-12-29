@@ -92,6 +92,8 @@ video encoding, ML Kit. Hashtags: **#BuildInPublic** plus 2 rotating from #Produ
 - 2026-12-27 (kit job, the scout was late): Google India "2027 font" → "font style" first, then (bare), "png", **"font style
   name"**, "trends"; "new year fonts" → "free download", "new year font style". People want font **names**: used for the
   Sunday carousel "6 font styles for 2027".
+- 2026-12-29 (scout): YouTube India "name dp" → **"name dp kaise banaye"** (Hindi for "how to make a name DP"; also spelt "banaen").
+- 2026-12-29 (scout): YouTube India "name dp" → "name dp editing", "name dp photo editing".
 
 ## Raw autocomplete, 2026-12-26, seasonal: New Year (complete lists, in Google's order)
 

@@ -1,0 +1,74 @@
+{
+ "out": "reel-linkedin.mp4",
+ "scenes": [
+  {
+   "type": "still",
+   "seconds": 2.9,
+   "before": "marketing/daily/2026-12-29/hero_before.jpg",
+   "image": "marketing/daily/2026-12-29/hero.jpg",
+   "before_s": 0.5,
+   "before_caption": "Your name DP",
+   "caption": "but BEHIND you",
+   "caption_pos": "bottom",
+   "push": 0.05
+  },
+  {
+   "type": "depth",
+   "seconds": 2.1,
+   "bg": "app/src/main/assets/templates/campus.webp",
+   "fg": "app/src/main/assets/templates/campus_fg.webp",
+   "word": "BHAI",
+   "font": "app/src/main/assets/fonts/anton.ttf",
+   "y": 0.142,
+   "delay": 0.1,
+   "rise_s": 0.6,
+   "color": "#111111",
+   "caption": "1. Type any name",
+   "caption_pos": "bottom"
+  },
+  {
+   "type": "depth",
+   "seconds": 2.1,
+   "bg": "app/src/main/assets/templates/ride.webp",
+   "fg": "app/src/main/assets/templates/ride_fg.webp",
+   "word": "BESTIE",
+   "font": "app/src/main/assets/fonts/bowlby_one.ttf",
+   "y": 0.2,
+   "delay": 0.1,
+   "rise_s": 0.6,
+   "color": "#111111",
+   "caption": "2. Pick a bold font",
+   "caption_pos": "bottom"
+  },
+  {
+   "type": "depth",
+   "seconds": 2.3,
+   "bg": "app/src/main/assets/templates/chill.webp",
+   "fg": "app/src/main/assets/templates/chill_fg.webp",
+   "word": "DIDI",
+   "font": "app/src/main/assets/fonts/lilita_one.ttf",
+   "y": 0.142,
+   "delay": 0.1,
+   "rise_s": 0.6,
+   "color": "#ffffff",
+   "caption": "3. It goes behind them",
+   "caption_pos": "bottom"
+  },
+  {
+   "type": "card",
+   "seconds": 2.8,
+   "lines": [
+    "HINTERLAY",
+    "Built by one person · runs on the phone",
+    "Free on Google Play",
+    "Made by Ashutosh Pandey"
+   ],
+   "sizes": [
+    170,
+    52,
+    46,
+    40
+   ]
+  }
+ ]
+}
