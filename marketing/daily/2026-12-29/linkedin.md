@@ -15,7 +15,7 @@ My own phone had crashed the night before, exporting a 1080p video.
 To be fair to the dashboard, it may simply not have caught up yet. But I only found that crash because it was my phone,
 and I could plug it in and read the log. If it had been yours, I'd probably never have known.
 
-I build Hinterlay alone. It puts your name, or any text, behind you in photos and videos. There's no QA team, so the
+I build Hinterlay. It puts your name, or any text, behind you in photos and videos. There's no QA team, so the
 next version gets crash reporting.
 
 Adding it took one more lesson. In the release build, the crash reporter never started. The step that shrinks the
@@ -71,4 +71,4 @@ When did you last test the thing that's supposed to tell you something broke?
   - "The next version": versionCode 20, not released. If it's live when you post, change that line.
 - If asked which service: Firebase Crashlytics. Don't say "no data collected" (D-003).
 - Video alt text: "2027 and the word NAME appear in huge letters behind a woman laughing at her laptop, then BHAI, BESTIE
-  and DIDI behind three other people. End card: Hinterlay, built by one person, free on Google Play."
+  and DIDI behind three other people. End card: Hinterlay, the cut-out runs on the phone, free on Google Play."

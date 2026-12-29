@@ -41,7 +41,8 @@ How this file works:
   video: "stays behind you as you move".
 - **Never:** "first", "only", "no watermark", "ad-free" without the purchase, "no data collected" or "no tracking"
   (privacy lines stay about photos and videos), Hindi font support or full-resolution export until checked in the app,
-  other apps' names, "made by one person" (owner, 29 Dec), "nothing uploaded" or "never uploaded" (29 Dec: live
+  other apps' names, the maker described as one person in any words ("made/built by one person", "one-person", "one
+  developer", "solo", "alone"; owner, 29 Dec; the byline "Made by Ashutosh Pandey" is fine), "nothing uploaded" or "never uploaded" (29 Dec: live
   builds send usage data, and until versionCode 20 Clarity can capture creation thumbnails; say "the cut-out runs on
   your phone").
 - **Evidence:** competitor research of 26 Dec (`private/competitors.md`, "Gaps and openings" and "Avoid");

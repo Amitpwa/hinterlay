@@ -47,9 +47,9 @@ that means for content:
 | Voice | short, visual, "you"; the founder's "I" only in the caption | first person: decision, number, lesson |
 | Made | first, every day | second, from the same reel |
 
-LinkedIn positioning (unchanged): **Ashutosh Pandey, the one-person product studio.** "I build and ship a real AI
-product, alone, to 178 countries, and I show you how." Headline:
-> Solo product builder. I make Hinterlay: an on-device AI photo + video editor that puts text behind you. Live in 178 countries.
+LinkedIn positioning (29 Dec: never "one person", "solo" or "alone", owner's instruction): **Ashutosh Pandey, the
+product builder behind Hinterlay.** "I build and ship a real AI product to 178 countries, and I show you how." Headline:
+> Product builder. I make Hinterlay: an on-device AI photo + video editor that puts text behind you. Live in 178 countries.
 
 ## 3. Instagram setup (one time, by the owner)
 
@@ -126,7 +126,7 @@ Also: alt text with the keyword (Advanced settings, where Instagram offers it), 
 | Tue | Name DP / name art (India) | Build in public: what shipped, what's next |
 | Wed | Text behind video, for reels makers (global) | Engineering story with real numbers (export speed, app size) |
 | Thu | Looks: 3D text, curved text, fonts, names + date (both) | Product lesson: design, wording, store listing |
-| Fri | "Your names": names from comments (both) | Solo-founder lesson or opinion |
+| Fri | "Your names": names from comments (both) | Founder lesson or opinion |
 | Sat | #NameBehindYou community, before/after (both) | Light: behind the scenes (optional) |
 | Sun | Recap or carousel, for saves; or rest | Rest. The weekly review runs at 20:00 |
 

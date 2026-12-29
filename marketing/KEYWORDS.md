@@ -72,7 +72,7 @@ reels in their "Recent" tab, and drop tags that never do.
 
 ## LinkedIn words (for the builder story)
 
-on-device AI, Android, solo developer, build in public, product marketing, keyword research, Play Store listing (ASO),
+on-device AI, Android, build in public, product marketing, keyword research, Play Store listing (ASO),
 video encoding, ML Kit. Hashtags: **#BuildInPublic** plus 2 rotating from #ProductMarketing, #AndroidDev, #OnDeviceAI,
 #SEO, #MobileDev, #IndieHacker.
 
