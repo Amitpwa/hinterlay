@@ -94,6 +94,9 @@ video encoding, ML Kit. Hashtags: **#BuildInPublic** plus 2 rotating from #Produ
   Sunday carousel "6 font styles for 2027".
 - 2026-12-29 (scout): YouTube India "name dp" → **"name dp kaise banaye"** (Hindi for "how to make a name DP"; also spelt "banaen").
 - 2026-12-29 (scout): YouTube India "name dp" → "name dp editing", "name dp photo editing".
+- 2026-12-30 (scout): Google India "new year video editing" → **"app"**, **"online free"**, "new year video editor" (seasonal, until 2 Jan).
+- 2026-12-30 (scout): YouTube India "new year reels" → "2027", **"editing"**, "reel ideas", "reel template" (seasonal).
+- 2026-12-30 (scout): Google India "happy new year 2027 video" → **"status"** (most other endings are "download": ready-made videos, not our use).
 
 ## Raw autocomplete, 2026-12-26, seasonal: New Year (complete lists, in Google's order)
 

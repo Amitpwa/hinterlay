@@ -1,0 +1,78 @@
+{
+ "out": "reel-linkedin.mp4",
+ "scenes": [
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-30/footage/hook.mp4",
+   "start": 0,
+   "seconds": 3.0,
+   "speed": 1,
+   "caption": "Text behind video: 2027 behind you",
+   "caption_pos": "bottom"
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-30/footage/rec1_cfr.mp4",
+   "start": 25.0,
+   "seconds": 1.4,
+   "speed": 1,
+   "caption": "1. Add a photo or clip",
+   "crop": [
+    0,
+    300,
+    1080,
+    1160
+   ],
+   "width": 900,
+   "place_y": 410
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-30/footage/rec1_cfr.mp4",
+   "start": 62.3,
+   "seconds": 2.2,
+   "speed": 2.2,
+   "caption": "2. Type 2027",
+   "crop": [
+    0,
+    300,
+    1080,
+    1110
+   ],
+   "width": 900,
+   "place_y": 420
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-30/footage/rec1_cfr.mp4",
+   "start": 129.9,
+   "seconds": 2.6,
+   "speed": 1,
+   "caption": "3. Go gold. Make it big.",
+   "crop": [
+    240,
+    305,
+    600,
+    600
+   ],
+   "width": 860,
+   "place_y": 420
+  },
+  {
+   "type": "card",
+   "seconds": 2.8,
+   "lines": [
+    "HINTERLAY",
+    "The cut-out runs on the phone",
+    "Free on Google Play",
+    "Made by Ashutosh Pandey"
+   ],
+   "sizes": [
+    150,
+    56,
+    46,
+    40
+   ]
+  }
+ ]
+}
