@@ -1,6 +1,6 @@
 # 1 · Instagram: Wed 30 Dec 2026 · Text behind video: 2027 behind you
 
-Status: DRAFT · the strategist reviews it at 07:45; post only the FINAL version.
+Status: **FINAL** · reviewed by the strategist on 30 Dec 2026 (why: review.md). Post this version.
 
 - **Post: today, 19:00-21:00 IST, as a Reel.**
 - File: `reel.mp4` (1080x1920, 30 fps, 12.0 s, silent, 1.6 MB). Cover: `cover.jpg`.
@@ -11,6 +11,13 @@ Status: DRAFT · the strategist reviews it at 07:45; post only the FINAL version
   touched.
 - **Every scene is real app footage** (video editor, capture build, emulator), but two things miss the brief. See "What
   differs from the brief".
+- **Strategist: light edits only, the picture is unchanged.** The caption gained "or status" in the send line and one
+  comment reply was added. Two limits stay and are scored in `review.md`: no person moves in the footage, and the first
+  picture (this photo with a gold 2027 behind her) is the same as the 26 Dec reel's. If the 26 Dec reel is on your grid,
+  this one is still fine to post: it is made in the video editor, the 2027 rises in, and the keyword is different.
+- **The one thing that would lift the next video reel: a 5-10 second clip of a person walking or turning**, filmed by
+  you (so there is no licence question). Put it in `marketing/private/clips/` and the next video day uses it
+  (DECISIONS.md D-007).
 
 ## Before you tap Share
 
@@ -34,7 +41,7 @@ New Year video editing in 3 steps:
 
 The app finds you and keeps the text behind you. With a clip, it stays behind you as you move. No AI prompt, the cut-out runs on your phone.
 
-Send this to the friend who is posting a New Year reel tomorrow 🎆
+Send this to the friend who is posting a New Year reel or status tomorrow 🎆
 Want your name behind you? Comment it 👇 I'll make a few in this week's reels.
 
 Free Android app: link in bio.
@@ -96,6 +103,8 @@ Hashtag sizes not checked (Instagram search needs a login).
 - "Which app?" → "Hinterlay, free on Android, link in bio."
 - "Does it work on a real video?" → "Yes. Add your clip instead of a photo and the text stays behind you as you move."
 - "Is this a video or a photo?" → "A photo with a slow zoom, made in the video editor. Clips work the same way."
+- "Didn't you post this already?" → "Same photo, yes. That one was a still made in the photo editor; this one is a video
+  made in the video editor."
 - "Is it AI?" → "It finds the person right on your phone; there's no prompt to write."
 - "Is it free?" → "Free with ads; there's an optional one-time purchase to remove them."
 - "Watermark?" → "Free exports carry a small 'Made with Hinterlay' mark in the corner. One purchase of any kind lets you

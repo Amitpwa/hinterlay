@@ -151,6 +151,9 @@ names on another day, any day can be a "your names" day.
 - Footage: our own app on the emulator, recorded from the ad-free **capture build** (`com.hinterlay.app.capture`).
   Never the owner's phone, never the `.debug` app.
 - Black/white minimal look, no purple; plain, honest first-person voice; no hype words.
+- Video days ("text behind video") need a clip of a person moving, filmed by the owner, in
+  `marketing/private/clips/`. No downloaded stock, no test clips. Without one: a photo clip with animated text, and
+  "as you move" stays off the screen (DECISIONS.md D-007).
 - Don't say a reel was "made in Hinterlay" unless it was (our reels are rendered by `make_reel.py` from app footage
   and template photos).
 - Names from comments: first names only, no handles in git. `marketing/private/` is git-ignored because the repo is

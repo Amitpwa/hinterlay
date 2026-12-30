@@ -70,6 +70,20 @@ How this file works:
 - **Evidence:** `metrics.md` has no posted reel or post yet; a "#4" sends readers looking for #1-#3.
 - **Review:** when five LinkedIn posts are live.
 
+### D-007 · 2026-12-30 · Video-day reels need a person who moves
+- **Decision:** a "text behind video" reel shows a person moving (walking or turning) with the text staying behind
+  them, from a clip the owner films and puts in `marketing/private/clips/`. Until there is one, video days use a
+  photo clip with text that animates in, the line "stays behind you as you move" stays in the caption and is never
+  put on screen, and the kit does not use downloaded stock or the emulator's test clips. Also: the same photo with
+  the same word and look is not the first picture of two reels within 7 days.
+- **Evidence:** the 30 Dec reel is real video-editor footage, but nobody moves in it, and its first picture matches
+  the 26 Dec reel's. A Play search for "text behind video" (India and US, 30 Dec) returns text-on-video editors; the
+  one Android app found that claims a moving subject is far down the list, and the biggest editor's own guide still
+  teaches a by-hand method (`private/competitors.md`, watch log of 30 Dec). Movement is the difference we can show.
+- **Working if:** video-day reels with a moving person beat the photo-clip ones on average watch time and shares per
+  reach (3+ posts each).
+- **Review:** Wed 6 Jan 2027 (is there a clip?), then the weekly review of 10 Jan.
+
 ## Open questions (settle with data or with the owner)
 
 - **Hindi names:** many apps get requests for Hindi and other Indian-script fonts. Does the editor render a Devanagari
