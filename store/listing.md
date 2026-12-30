@@ -26,7 +26,7 @@ HOW TO PUT TEXT BEHIND A PHOTO
 
 VIDEO EDITOR AND REELS MAKER
 • Text behind the subject in videos too: your words stay behind you as you move
-• Video maker: join clips and photos, trim, split, speed, reverse and 15 transitions
+• Video maker: join clips and photos, trim, split, speed, reverse and 14 transitions
 • 23 video effects: colour pop, spotlight, outline, blur behind, shake, zoom, VHS, old film, glitch, snow, hearts, confetti, mirror and more
 • Add music to video, record a voice-over with noise reduction, or use text to speech
 • Text on video with keyframe animation, curved and perspective text, stickers and pictures
@@ -38,12 +38,12 @@ TEXT ON PHOTO, DONE RIGHT
 • Name art and name on pic: write any name huge behind a friend, a couple or a pet
 • Curved text: bend words into an arch, a smile or a wave, or drag the points to draw your own curve
 • 3D text: gold, chrome, ice, holo and balloon letters
-• 30 stylish fonts: bold, script, retro, comic and serif, plus outline, shadow and neon-style glow
+• 56 stylish fonts: bold, script, retro, comic and serif, plus outline, shadow and neon-style glow
 • Perspective text that lies on the floor or runs along a wall
 • Erase brush to hide part of a word behind a hand or hair
 
 TEMPLATES AND IDEAS
-• Inspire: ready-made looks on real photos (Boss mode, Main character, Plot twist, Soft life and more). Tap one and use it on your own picture
+• Inspire: ready-made looks on real photos (Glow up, Main character, Plot twist, Soft life and more). Tap one and use it on your own picture
 • Do magic: smart caption ideas that match your photo
 • Quotes on photos, birthday wishes, travel captions, day and date stamps
 
