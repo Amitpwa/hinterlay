@@ -137,6 +137,8 @@ class MainActivity : ComponentActivity() {
         com.hinterlay.app.data.AdFree.active() // ends an ad-free hour that ran out while the app was away
         // Restarts the depth lock screen if the system stopped it (or stops it if its permission was taken away).
         com.hinterlay.app.wallpaper.DepthLock.sync(this)
+        // Ads consent that couldn't be fetched earlier (offline at launch, say) is tried again.
+        consent.resume(this) { AdsManager.initializeIfAllowed(applicationContext, consent) }
         lifecycleScope.launch {
             com.hinterlay.app.update.UpdateManager.check(this@MainActivity, updateLauncher)
         }
