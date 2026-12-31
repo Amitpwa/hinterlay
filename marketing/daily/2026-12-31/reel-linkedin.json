@@ -1,0 +1,86 @@
+{
+ "out": "reel-linkedin.mp4",
+ "scenes": [
+  {
+   "type": "still",
+   "seconds": 2.7,
+   "image": "marketing/daily/2026-12-31/footage/hero_story.jpg",
+   "before": "marketing/daily/2026-12-31/footage/hero_before.jpg",
+   "before_s": 0.5,
+   "before_caption": "Your New Year photo",
+   "caption": "3D text for 2027. Behind you.",
+   "push": 0.04
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-31/footage/rec1_cfr.mp4",
+   "start": 12.3,
+   "seconds": 2.2,
+   "speed": 1,
+   "caption": "1. Type 2027. Make it big.",
+   "crop": [
+    128,
+    328,
+    824,
+    1030
+   ],
+   "width": 860,
+   "place_y": 430
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-31/footage/rec1_cfr.mp4",
+   "start": 30.0,
+   "seconds": 3.0,
+   "speed": 2.6,
+   "caption": "2. Tap a 3D look",
+   "crop": [
+    128,
+    328,
+    824,
+    1030
+   ],
+   "width": 860,
+   "place_y": 430
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2026-12-31/footage/rec1_cfr.mp4",
+   "start": 51.7,
+   "seconds": 2.3,
+   "speed": 2.6,
+   "caption": "Chrome. Ice.",
+   "crop": [
+    128,
+    328,
+    824,
+    1030
+   ],
+   "width": 860,
+   "place_y": 430
+  },
+  {
+   "type": "still",
+   "seconds": 1.3,
+   "image": "marketing/daily/2026-12-31/footage/hero_story.jpg",
+   "caption": "Or holo. Export.",
+   "push": 0.02
+  },
+  {
+   "type": "card",
+   "seconds": 2.6,
+   "lines": [
+    "HINTERLAY",
+    "The cut-out runs on the phone",
+    "Free on Google Play",
+    "Made by Ashutosh Pandey"
+   ],
+   "sizes": [
+    122,
+    56,
+    46,
+    40
+   ]
+  }
+ ]
+}
