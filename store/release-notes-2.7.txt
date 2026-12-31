@@ -3,33 +3,33 @@
 • Crash reports help us fix problems faster. They never include your photos, videos or words, and you can turn them off in More
 • More privacy: your photos, creations and typed words stay hidden from usage data, which starts only after you agree
 • The update-ready message now shows its text correctly
-• Small fixes
+• Fixed a crash when erasing again after Undo
 </en-US>
 <es-419>
 • Nuevos estilos 2027 en Inspire: pon el año nuevo, o tu nombre, detrás de ti
 • Los informes de errores nos ayudan a corregir fallos más rápido. Nunca incluyen tus fotos, videos ni textos, y puedes desactivarlos en More
 • Más privacidad: tus fotos, creaciones y textos quedan ocultos en los datos de uso, que solo empiezan cuando aceptas
 • El aviso de actualización lista ahora muestra bien su texto
-• Pequeñas correcciones
+• Corregimos un cierre inesperado al borrar de nuevo después de Deshacer
 </es-419>
 <hi-IN>
 • Inspire में नए 2027 लुक: नया साल या अपना नाम अपने पीछे लगाएं
 • क्रैश रिपोर्ट से हम दिक्कतें जल्दी ठीक कर पाते हैं। इनमें आपकी फ़ोटो, वीडियो या लिखे शब्द कभी नहीं जाते, और आप इन्हें More में बंद कर सकते हैं
 • ज़्यादा प्राइवेसी: इस्तेमाल के डेटा में आपकी फ़ोटो, क्रिएशन और लिखे शब्द छिपे रहते हैं, और यह डेटा आपकी मंज़ूरी के बाद ही शुरू होता है
 • "अपडेट तैयार है" संदेश अब सही दिखता है
-• छोटे सुधार
+• Undo के बाद दोबारा मिटाने पर ऐप बंद होने की दिक्कत ठीक की गई
 </hi-IN>
 <id>
 • Gaya 2027 baru di Inspire: taruh tahun baru, atau namamu, di belakangmu
 • Laporan error membantu kami memperbaiki masalah lebih cepat. Tidak pernah berisi foto, video, atau tulisanmu, dan bisa dimatikan di More
 • Privasi lebih baik: foto, kreasi, dan tulisanmu tetap tersembunyi dari data penggunaan, yang baru dimulai setelah kamu setuju
 • Pesan pembaruan siap kini tampil dengan benar
-• Perbaikan kecil
+• Memperbaiki aplikasi yang tertutup saat menghapus lagi setelah Undo
 </id>
 <pt-BR>
 • Novos visuais 2027 no Inspire: coloque o ano novo, ou seu nome, atrás de você
 • Relatórios de falhas nos ajudam a corrigir problemas mais rápido. Nunca incluem suas fotos, vídeos ou textos, e você pode desativá-los em More
 • Mais privacidade: suas fotos, criações e textos ficam ocultos nos dados de uso, que só começam depois que você aceita
 • A mensagem de atualização pronta agora mostra o texto corretamente
-• Pequenas correções
+• Corrigimos um fechamento inesperado ao apagar de novo depois de Desfazer
 </pt-BR>

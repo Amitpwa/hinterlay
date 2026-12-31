@@ -1006,7 +1006,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         if (s.foreground == null) return
         if (subjectUndo.isEmpty()) com.hinterlay.app.cloud.Track.event("erase_used", "target" to "subject")
-        subjectUndo.addLast(s.subjectMask?.copy(Bitmap.Config.ARGB_8888, false))
+        // Mutable: Undo makes this copy the live mask, and the next stroke draws into it.
+        subjectUndo.addLast(s.subjectMask?.copy(Bitmap.Config.ARGB_8888, true))
         if (subjectUndo.size > 12) subjectUndo.removeFirst()?.recycle()
         prepareStroke(s.subjectMask, forSubject = true)
     }
