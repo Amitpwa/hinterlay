@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
@@ -181,7 +182,7 @@ private fun Modifier.gridBackground(): Modifier = composed {
         .nestedScroll(scroll)
 }
 
-private enum class Screen { Home, Stickers, Support, Privacy, Onboarding, Camera, ArVideo, Video }
+private enum class Screen { Home, Stickers, Support, Privacy, Onboarding, Camera, ArVideo, Video, Studio }
 private enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     Create("Create", Icons.Outlined.Home, Icons.Filled.Home),
     Inspire("Inspire", Icons.Outlined.AutoAwesome, Icons.Filled.AutoAwesome),
@@ -252,6 +253,7 @@ private fun HinterlayRoot(
             action == "wallpaper" -> { screen = Screen.Home; tab = Tab.Library }
             action == "stickers" -> screen = Screen.Stickers
             action == "video" -> { videoDraft = null; screen = Screen.Video } // always a new video
+            action == "studio" -> screen = Screen.Studio
             action == "arvideo" && com.hinterlay.app.ui.ar.ArFeature.INCLUDED -> screen = Screen.ArVideo
             action == "clock" -> { editor.pendingClock = true; screen = Screen.Home; tab = Tab.Create; pickRequest = true }
             action == "support" -> screen = Screen.Support
@@ -372,6 +374,7 @@ private fun HinterlayRoot(
         Screen.Privacy -> PrivacyScreen(onBack = { screen = Screen.Home })
         Screen.ArVideo -> com.hinterlay.app.ui.ar.ArFeature.Screen(onBack = { screen = Screen.Home })
         Screen.Support -> SupportScreen(onBack = { screen = Screen.Home })
+        Screen.Studio -> com.hinterlay.app.ui.studio.StudioScreen(onBack = { screen = Screen.Home })
         Screen.Video -> androidx.compose.runtime.key(videoDraft) {
             com.hinterlay.app.ui.video.VideoEditorScreen(draftId = videoDraft, onBack = { screen = Screen.Home })
         }
@@ -458,6 +461,7 @@ private fun HinterlayRoot(
                     com.hinterlay.app.ui.components.RadialAction("Camera", Icons.Outlined.PhotoCamera) { route("camera") },
                     com.hinterlay.app.ui.components.RadialAction("Stickers", Icons.Outlined.EmojiEmotions) { route("stickers") },
                     com.hinterlay.app.ui.components.RadialAction("Video", Icons.Outlined.Movie) { route("video") },
+                    com.hinterlay.app.ui.components.RadialAction("Design", Icons.Outlined.Category) { route("studio") },
                     if (com.hinterlay.app.ui.ar.ArFeature.INCLUDED) com.hinterlay.app.ui.components.RadialAction("AR video", Icons.Outlined.Videocam, enabled = arSupported) { route("arvideo") } else null,
                 ),
                 anchor = cameraCentre,
