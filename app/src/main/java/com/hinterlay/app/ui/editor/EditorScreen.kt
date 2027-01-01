@@ -190,7 +190,12 @@ private val Swatches = listOf(
 ).map { it.toInt() }
 
 @Composable
-fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
+fun EditorScreen(
+    uri: Uri, vm: EditorViewModel,
+    /** Another photo shared into the app: it opens once this edit is saved or let go. */
+    incoming: Uri?, onKeepEditing: () -> Unit,
+    onExit: () -> Unit,
+) {
     val context = LocalContext.current
     val fb = com.hinterlay.app.fx.rememberFeedback()
     val ui by vm.state.collectAsStateWithLifecycle()
@@ -319,6 +324,8 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
     // Leaving asks only when there is something to lose: nothing changed since opening, saving or exporting means no question.
     val leave: () -> Unit = { if (vm.hasUnsavedEdits()) confirmExit = true else onExit() }
     BackHandler { leave() }
+    LaunchedEffect(incoming) { if (incoming != null) leave() }
+    val stay: () -> Unit = { confirmExit = false; onKeepEditing() }
     // Back inside a tool cancels it; Back on the tool grid closes the grid. (Registered after the one above, so it wins while tools are open.)
     BackHandler(enabled = toolsOpen) {
         if (inTool) { vm.cancelTool(); inTool = false } else toolsOpen = false
@@ -738,7 +745,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
         )
     }
 
-    if (magicOpen) MagicSheet(vm, onDismiss = { magicOpen = false })
+    if (magicOpen || ui.instant) MagicSheet(vm, instant = ui.instant, onDismiss = { used -> magicOpen = false; vm.instantDone(used) })
     if (showRate) com.hinterlay.app.data.RateDialog(onDismiss = { showRate = false })
 
     if (showPushAsk) {
@@ -786,8 +793,8 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
 
     if (confirmExit) {
         AlertDialog(
-            onDismissRequest = { if (!savingDraft) confirmExit = false },
-            title = { Text("Leave the editor?") },
+            onDismissRequest = { if (!savingDraft) stay() },
+            title = { Text(if (incoming != null) "Open the new photo?" else "Leave the editor?") },
             text = { Text("You have changes that aren't saved. Save keeps this edit in your Library so you can finish it later. Photos you already exported stay in your gallery.") },
             confirmButton = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -805,7 +812,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    com.hinterlay.app.ui.components.TonalButton("Keep editing", onClick = { confirmExit = false }, modifier = Modifier.fillMaxWidth())
+                    com.hinterlay.app.ui.components.TonalButton("Keep editing", onClick = stay, modifier = Modifier.fillMaxWidth())
                     SubtleButton("Discard changes", onClick = { confirmExit = false; onExit() }, modifier = Modifier.fillMaxWidth())
                 }
             },

@@ -86,6 +86,8 @@ class MainActivity : ComponentActivity() {
         androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
     ) { result -> com.hinterlay.app.update.UpdateManager.onFlowResult(this, result.resultCode) }
     private val pendingAction = mutableStateOf<String?>(null)
+    // A photo shared into the app while it is already open, until the editor has taken it.
+    private val pendingShare = mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge() // Required look on Android 15+ (target SDK 35+).
@@ -110,9 +112,7 @@ class MainActivity : ComponentActivity() {
         // Consent from a previous session lets ads start loading right away.
         AdsManager.initializeIfAllowed(applicationContext, consent)
 
-        val shared: Uri? = if (intent?.action == Intent.ACTION_SEND) {
-            IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-        } else null
+        val shared = sharedPhoto(intent)
         // Only on a fresh start: a recreated activity (rotation, or a new wallpaper changing the
         // system colours) still carries its launch intent, and must not run its action again.
         if (savedInstanceState == null) pendingAction.value = intent?.getStringExtra(Notifier.EXTRA_ACTION)
@@ -126,6 +126,8 @@ class MainActivity : ComponentActivity() {
                     consent = consent,
                     pendingAction = pendingAction.value,
                     onActionHandled = { pendingAction.value = null },
+                    pendingShare = pendingShare.value,
+                    onShareHandled = { pendingShare.value = null },
                 )
             }
         }
@@ -134,6 +136,8 @@ class MainActivity : ComponentActivity() {
     // Every time the app comes to the front: is a (forced or soft) update waiting on Google Play?
     override fun onResume() {
         super.onResume()
+        ContentRepo.refreshSeasons(this)
+        ContentRepo.rehearseDate(intent?.getStringExtra("hinterlay_test_date"))
         com.hinterlay.app.data.AdFree.active() // ends an ad-free hour that ran out while the app was away
         // Restarts the depth lock screen if the system stopped it (or stops it if its permission was taken away).
         com.hinterlay.app.wallpaper.DepthLock.sync(this)
@@ -144,11 +148,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // A notification tapped while the app is already open.
+    // A notification tapped, or a photo shared into the app, while it is already open.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         pendingAction.value = intent.getStringExtra(Notifier.EXTRA_ACTION)
+        sharedPhoto(intent)?.let { pendingShare.value = it }
     }
+
+    private fun sharedPhoto(intent: Intent?): Uri? =
+        if (intent?.action == Intent.ACTION_SEND) IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) else null
 }
 
 /**
@@ -182,7 +190,10 @@ private enum class Tab(val label: String, val icon: ImageVector, val selectedIco
 }
 
 @Composable
-private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingAction: String?, onActionHandled: () -> Unit) {
+private fun HinterlayRoot(
+    initialUri: Uri?, consent: ConsentManager, pendingAction: String?, onActionHandled: () -> Unit,
+    pendingShare: Uri?, onShareHandled: () -> Unit,
+) {
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("hinterlay_ui", Context.MODE_PRIVATE)
     var screen by rememberSaveable {
@@ -257,6 +268,19 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
         }
     }
 
+    // Counts the photos opened by sharing, so sharing the same photo again still starts a fresh editor.
+    var shareCount by rememberSaveable { mutableStateOf(0) }
+    val openShared: (Uri) -> Unit = { photo ->
+        editor.reset()
+        editor.pendingPreset = null // a look picked earlier but never used doesn't belong to this photo
+        if (screen != Screen.Onboarding) { screen = Screen.Home; tab = Tab.Create }
+        editingUri = photo
+        shareCount++
+        onShareHandled()
+    }
+    // With an edit open, the editor first asks what to do with unsaved changes (see EditorScreen's incoming).
+    LaunchedEffect(pendingShare) { if (pendingShare != null && editingUri == null) openShared(pendingShare) }
+
     val screenName = when {
         editingUri != null -> "editor"
         screen == Screen.Camera -> "camera"
@@ -283,10 +307,15 @@ private fun HinterlayRoot(initialUri: Uri?, consent: ConsentManager, pendingActi
 
     val uri = editingUri
     if (uri != null) {
-        EditorScreen(uri = uri, vm = editor, onExit = {
-            editor.reset()
-            editingUri = null
-        })
+        androidx.compose.runtime.key(shareCount) {
+            EditorScreen(uri = uri, vm = editor, incoming = pendingShare, onKeepEditing = onShareHandled, onExit = {
+                if (pendingShare != null) openShared(pendingShare)
+                else {
+                    editor.reset()
+                    editingUri = null
+                }
+            })
+        }
         return
     }
 
