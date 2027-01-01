@@ -1,0 +1,14 @@
+{"out": "reel.mp4", "linkedin": "linkedin-4x5.mp4", "bpm": 120, "scenes": [
+ {"type": "hook", "seconds": 1.5, "video": "marketing/trends/2027-01-02/r2-word-grows-video/footage/result.mp4", "video_start": 0.3, "title": "Word behind you, growing", "sub": "the travel trend, on video"},
+ {"type": "versus", "seconds": 2.5, "theirs_label": "In other apps",
+  "theirs": ["Add the text", "Keyframe the size", "Duplicate the clip", "Overlay it on top", "Remove the background", "Line it up"],
+  "ours_label": "In Hinterlay", "ours": ["Text", "Font", "Grow"]},
+ {"type": "rec", "video": "marketing/trends/2027-01-02/r2-word-grows-video/footage/rec_editor.mp4", "start": 24.4, "end": 27.0, "seconds": 1, "crop": [0, 260, 1080, 1740], "step": 1, "total": 3, "label": "add text", "taps": [24.8]},
+ {"type": "rec", "video": "marketing/trends/2027-01-02/r2-word-grows-video/footage/rec_editor.mp4", "start": 48.2, "end": 56.0, "seconds": 2, "crop": [0, 260, 1080, 1740], "step": 1, "total": 3, "label": "type a word", "taps": [48.6]},
+ {"type": "rec", "video": "marketing/trends/2027-01-02/r2-word-grows-video/footage/rec_editor.mp4", "start": 76.8, "end": 80.0, "seconds": 1.5, "crop": [0, 260, 1080, 1740], "step": 2, "total": 3, "label": "font", "taps": [77.5]},
+ {"type": "rec", "video": "marketing/trends/2027-01-02/r2-word-grows-video/footage/rec_editor.mp4", "start": 130.8, "end": 134.5, "seconds": 1.5, "crop": [0, 260, 1080, 1740], "step": 3, "total": 3, "label": "size at the start", "taps": [131.6]},
+ {"type": "rec", "video": "marketing/trends/2027-01-02/r2-word-grows-video/footage/rec_editor.mp4", "start": 151.5, "end": 157.5, "seconds": 1.5, "crop": [0, 260, 1080, 1740], "step": 3, "total": 3, "label": "bigger at the end", "taps": [152.2]},
+ {"type": "rec", "video": "marketing/trends/2027-01-02/r2-word-grows-video/footage/rec_export.mp4", "start": 1.8, "end": 16.5, "seconds": 2.5, "crop": [0, 260, 1080, 1740], "step": 3, "total": 3, "label": "export", "taps": [2.2, 3.9]},
+ {"type": "result", "seconds": 3, "video": "marketing/trends/2027-01-02/r2-word-grows-video/footage/result.mp4", "video_start": 1.0, "caption": "Save this for your next reel"},
+ {"type": "end", "seconds": 2.5, "title": "Free on Google Play", "ask": "Send this to a friend who edits"}
+]}
