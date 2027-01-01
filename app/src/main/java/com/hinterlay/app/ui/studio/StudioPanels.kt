@@ -489,11 +489,12 @@ fun ExportSheet(vm: StudioViewModel, frame: Frame, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf<String?>(null) }
     val svg = format == com.hinterlay.app.studio.ExportFormat.SVG
+    val (mark, setMark) = com.hinterlay.app.ui.components.rememberMarkToggle()
     fun run(share: Boolean) {
         val go = {
             busy = true
             scope.launch {
-                val file = vm.export(scale, format)
+                val file = vm.export(scale, format, mark)
                 if (file == null) { busy = false; done = "Couldn't make the file. Please try again."; return@launch }
                 if (share) context.startActivity(vm.shareIntent(file, format))
                 else done = vm.saveOut(file, format)?.let { "Saved to $it." } ?: "Couldn't save the file."
@@ -518,6 +519,12 @@ fun ExportSheet(vm: StudioViewModel, frame: Frame, onDismiss: () -> Unit) {
                 }
                 Text("${(frame.w * scale).roundToInt()} × ${(frame.h * scale).roundToInt()} px", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            com.hinterlay.app.ui.components.SwitchRow(
+                title = "Made with Hinterlay mark",
+                subtitle = "A small corner mark that helps friends find the app",
+                checked = mark,
+                onCheckedChange = setMark,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(if (busy) "Making…" else if (svg) "Save to Downloads" else "Save to gallery", onClick = { run(false) }, enabled = !busy)
                 SecondaryButton("Share", onClick = { run(true) }, enabled = !busy)

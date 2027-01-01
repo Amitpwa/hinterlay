@@ -443,15 +443,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Export --------------------------------------------------------------------------------------
 
     /** Renders the current frame into a file in the cache: PNG keeps see-through parts, JPG is on white, SVG stays vector. */
-    suspend fun export(scale: Float, format: ExportFormat): File? = withContext(Dispatchers.Default) {
+    suspend fun export(scale: Float, format: ExportFormat, mark: Boolean = false): File? = withContext(Dispatchers.Default) {
         runCatching {
             val f = _ui.value.frame
             val dir = File(ctx.cacheDir, "exports").apply { mkdirs() }
             val safe = f.name.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifEmpty { "Design" }.replace(' ', '_')
             val out = File(dir, "${safe}_${System.currentTimeMillis()}.${format.ext}")
-            if (format == ExportFormat.SVG) StudioSvg.save(f, out)
+            if (format == ExportFormat.SVG) StudioSvg.save(f, out, if (mark) ctx else null)
             else {
-                val bmp = StudioRender.renderFrame(f, scale)
+                val drawn = StudioRender.renderFrame(f, scale)
+                val bmp = if (mark) com.hinterlay.app.render.ExportMark.apply(ctx, drawn) else drawn
                 out.outputStream().use {
                     if (format == ExportFormat.PNG) bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
                     else {
@@ -462,7 +463,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
-            com.hinterlay.app.cloud.Track.event("design_exported", "format" to format.ext, "scale" to scale.toString())
+            com.hinterlay.app.cloud.Track.event("design_exported", "format" to format.ext, "scale" to scale.toString(), "mark" to mark.toString())
             out
         }.getOrNull()
     }
