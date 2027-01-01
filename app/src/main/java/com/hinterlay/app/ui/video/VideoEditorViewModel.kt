@@ -363,7 +363,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
      * (background removed on the phone), so it looks like a sticker. Stickers from the WhatsApp pack keep
      * their transparency as they are.
      */
-    fun addPicture(uri: Uri?, file: java.io.File?, cutOut: Boolean, label: String) {
+    fun addPicture(uri: Uri?, file: java.io.File?, cutOut: Boolean, label: String, design: String? = null) {
         viewModelScope.launch {
             _busy.value = if (cutOut) "Cutting out the subject…" else "Adding…"
             val saved = withContext(Dispatchers.Default) { com.hinterlay.app.render.PictureImport.prepare(ctx, uri, file, cutOut, "video/media") }
@@ -374,7 +374,7 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
             val start = _playhead.value.coerceAtMost((p.durationMs - 500).coerceAtLeast(0))
             val style = TextLayer(id = id, text = label, sizeRel = 0.5f, y = 0.4f, behindSubject = true)
             val t = VideoText(id, style, start, (start + 3000).coerceAtMost(p.durationMs.coerceAtLeast(start + 1000)),
-                enter = TextAnim.POP, image = f.path, imageAspect = aspect)
+                enter = TextAnim.POP, image = f.path, imageAspect = aspect, design = design)
             edit { it.copy(texts = it.texts + t) }
             _selection.value = Selection.Text(id)
         }

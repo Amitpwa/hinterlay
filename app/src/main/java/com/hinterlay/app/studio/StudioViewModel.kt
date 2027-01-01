@@ -109,17 +109,37 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         saveJob?.cancel()
         saveJob = viewModelScope.launch(Dispatchers.IO) {
             delay(700)
-            val d = _ui.value.doc
-            StudioStore.save(ctx, d)
-            d.frames.forEach { f ->
-                runCatching { StudioStore.saveThumb(ctx, d.id, f.id, StudioRender.renderFrame(f, 360f / max(f.w, f.h))) }
-            }
+            saveNow(_ui.value.doc)
         }
+    }
+
+    /** The document and a thumbnail per frame (the thumbnails are what My designs and Library show). */
+    private fun saveNow(d: StudioDoc) {
+        StudioStore.save(ctx, d)
+        d.frames.forEach { f ->
+            runCatching { StudioStore.saveThumb(ctx, d.id, f.id, StudioRender.renderFrame(f, 360f / max(f.w, f.h))) }
+        }
+    }
+
+    /** Switches to another saved document (from Library), keeping the one open now. */
+    /** Opens a design from the Library. [ref] is "docId" or "docId/frameId" (the frame that was tapped). */
+    fun open(ref: String) {
+        val docId = ref.substringBefore('/')
+        val frameId = ref.substringAfter('/', "").toLongOrNull()
+        if (docId != _ui.value.doc.id) {
+            val d = StudioStore.load(ctx, docId) ?: return
+            saveJob?.cancel()
+            saveNow(_ui.value.doc)
+            undo.clear(); redo.clear()
+            _ui.value = StudioUi(d, d.frames.first().id)
+        }
+        if (frameId != null && _ui.value.doc.frames.any { it.id == frameId }) selectFrame(frameId)
     }
 
     override fun onCleared() {
         // Save right away when leaving, so nothing typed in the last moment is lost.
-        StudioStore.save(ctx, _ui.value.doc)
+        saveJob?.cancel()
+        saveNow(_ui.value.doc)
     }
 
     // ---- Frames --------------------------------------------------------------------------------------
@@ -133,6 +153,18 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             d.copy(frames = d.frames + Frame(newId, "Design ${d.frames.size + 1}", p.w, p.h, background = if (p == FramePreset.Sticker) null else Fill(color = 0xFFFFFFFF.toInt())), nextId = d.nextId + 1)
         }
         selectFrame(newId)
+    }
+
+    /** A new frame made from a ready-made design (every part stays editable). */
+    fun addStarter(kind: Starters.Kind) {
+        var newId = 0L
+        commit { d ->
+            newId = d.nextId
+            val (frame, next) = Starters.build(kind, d.nextId)
+            d.copy(frames = d.frames + frame, nextId = next)
+        }
+        selectFrame(newId)
+        com.hinterlay.app.cloud.Track.event("starter_used", "kind" to kind.name)
     }
 
     private fun updateFrame(f: (Frame) -> Frame) = commit { d ->
@@ -443,15 +475,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Export --------------------------------------------------------------------------------------
 
     /** Renders the current frame into a file in the cache: PNG keeps see-through parts, JPG is on white, SVG stays vector. */
-    suspend fun export(scale: Float, format: ExportFormat): File? = withContext(Dispatchers.Default) {
+    suspend fun export(scale: Float, format: ExportFormat, mark: Boolean = false): File? = withContext(Dispatchers.Default) {
         runCatching {
             val f = _ui.value.frame
             val dir = File(ctx.cacheDir, "exports").apply { mkdirs() }
             val safe = f.name.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifEmpty { "Design" }.replace(' ', '_')
             val out = File(dir, "${safe}_${System.currentTimeMillis()}.${format.ext}")
-            if (format == ExportFormat.SVG) StudioSvg.save(f, out)
+            if (format == ExportFormat.SVG) StudioSvg.save(f, out, if (mark) ctx else null)
             else {
-                val bmp = StudioRender.renderFrame(f, scale)
+                val drawn = StudioRender.renderFrame(f, scale)
+                val bmp = if (mark) com.hinterlay.app.render.ExportMark.apply(ctx, drawn) else drawn
                 out.outputStream().use {
                     if (format == ExportFormat.PNG) bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
                     else {
@@ -462,7 +495,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
-            com.hinterlay.app.cloud.Track.event("design_exported", "format" to format.ext, "scale" to scale.toString())
+            com.hinterlay.app.cloud.Track.event("design_exported", "format" to format.ext, "scale" to scale.toString(), "mark" to mark.toString())
             out
         }.getOrNull()
     }

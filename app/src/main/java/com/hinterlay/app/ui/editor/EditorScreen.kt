@@ -68,6 +68,7 @@ import com.hinterlay.app.ui.theme.pressScale
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -207,6 +208,7 @@ fun EditorScreen(
     // Pictures and stickers: picked from the gallery, whole or cut out on the phone, or from My stickers.
     var showPictureSheet by remember { mutableStateOf(false) }
     var showStickerSheet by remember { mutableStateOf(false) }
+    var showDesignSheet by remember { mutableStateOf(false) }
     var pictureCutOut by remember { mutableStateOf(true) }
     val picturePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.addPicture(uri, null, pictureCutOut, if (pictureCutOut) "Sticker" else "Picture")
@@ -705,7 +707,14 @@ fun EditorScreen(
             onDismiss = { showPictureSheet = false },
             onPick = { cut -> showPictureSheet = false; pictureCutOut = cut; picturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onStickers = { showPictureSheet = false; showStickerSheet = true },
+            onDesigns = { showPictureSheet = false; showDesignSheet = true },
         )
+    }
+    if (showDesignSheet) {
+        com.hinterlay.app.ui.studio.DesignSheet(onDismiss = { showDesignSheet = false }) { f, item ->
+            showDesignSheet = false; vm.addPicture(null, f, false, item.name); tool = Tool.LAYER
+            com.hinterlay.app.cloud.Track.event("design_used_in_photo")
+        }
     }
     if (showStickerSheet) {
         com.hinterlay.app.ui.video.StickerSheet(onDismiss = { showStickerSheet = false }) { f ->
@@ -1914,7 +1923,7 @@ private fun FullScreenExportAd(ad: com.google.android.gms.ads.nativead.NativeAd,
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PictureSheet(onDismiss: () -> Unit, onPick: (cutOut: Boolean) -> Unit, onStickers: () -> Unit) {
+private fun PictureSheet(onDismiss: () -> Unit, onPick: (cutOut: Boolean) -> Unit, onStickers: () -> Unit, onDesigns: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Add a picture", style = MaterialTheme.typography.titleLarge)
@@ -1926,7 +1935,10 @@ private fun PictureSheet(onDismiss: () -> Unit, onPick: (cutOut: Boolean) -> Uni
                 SecondaryButton("Cut-out sticker", { onPick(true) }, icon = Icons.Outlined.ContentCut)
                 SecondaryButton("Whole picture", { onPick(false) }, icon = Icons.Outlined.Image)
             }
-            SecondaryButton("My stickers", onStickers, icon = Icons.Outlined.EmojiEmotions)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton("My stickers", onStickers, icon = Icons.Outlined.EmojiEmotions)
+                SecondaryButton("My designs", onDesigns, icon = Icons.Outlined.Category)
+            }
         }
     }
 }

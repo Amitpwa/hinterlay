@@ -145,8 +145,9 @@ private fun toolsFor(sel: List<Node>): List<Tool> = when {
 private enum class Drag { None, Move, Scale, Rotate, Pan, Pinch }
 
 @Composable
-fun StudioScreen(onBack: () -> Unit) {
+fun StudioScreen(onBack: () -> Unit, docId: String? = null) {
     val vm: StudioViewModel = viewModel()
+    LaunchedEffect(docId) { if (docId != null) vm.open(docId) }
     val ui by vm.ui.collectAsState()
     val frame = ui.frame
     val selected = ui.selection.mapNotNull { vm.node(it) }

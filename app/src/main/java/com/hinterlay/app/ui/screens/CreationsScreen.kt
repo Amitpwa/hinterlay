@@ -103,8 +103,15 @@ fun CreationsScreen(
     onOpenStickers: () -> Unit,
     onPick: ((android.net.Uri) -> Unit)? = null,
     onOpenDraft: ((String) -> Unit)? = null,
+    /** Opens a Studio design (its document id) from the Designs chip. */
+    onOpenDesign: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    // Studio designs, shown under the Designs chip.
+    val designs = remember { mutableStateListOf<com.hinterlay.app.studio.DesignAssets.Item>() }
+    LaunchedEffect(Unit) {
+        if (onOpenDesign != null) designs.addAll(withContext(Dispatchers.IO) { com.hinterlay.app.studio.DesignAssets.list(context) })
+    }
     // Videos: drafts (not exported yet) on top, exported ones mixed in with the photos below, newest first.
     val drafts = remember { mutableStateListOf<VideoDraft>() }
     val videos = remember { mutableStateListOf<SavedVideo>() }
@@ -146,7 +153,8 @@ fun CreationsScreen(
             if (pruned != folders && allEntries.isNotEmpty()) setFolders(pruned)
         }
     }
-    val entries = allEntries.filter { e ->
+    val showDesigns = currentFolder == DESIGNS_FOLDER
+    val entries = if (showDesigns) emptyList() else allEntries.filter { e ->
         (currentFolder == null || folders.assign[e.key] == currentFolder) &&
             (query.isBlank() || searchText[e.key]?.let { (w, d, v) ->
                 com.hinterlay.app.data.LibrarySearch.matches(query, com.hinterlay.app.data.SearchText(w, d, v, folders.folderOf(e.key)?.name))
@@ -238,7 +246,7 @@ fun CreationsScreen(
             )
         },
     ) { padding ->
-        if (items.isEmpty() && videos.isEmpty() && drafts.isEmpty()) {
+        if (items.isEmpty() && videos.isEmpty() && drafts.isEmpty() && designs.isEmpty()) {
             val picker = androidx.activity.compose.rememberLauncherForActivityResult(
                 androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
             ) { uri -> if (uri != null) onPick?.invoke(uri) }
@@ -259,15 +267,24 @@ fun CreationsScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (allEntries.isNotEmpty()) item(key = "tools", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                if (allEntries.isNotEmpty() || designs.isNotEmpty()) item(key = "tools", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (searching) LibrarySearchField(query, { query = it }, onClose = { query = ""; searching = false })
                         LibraryFolderBar(folders, currentFolder, allEntries.size,
                             onSelect = { currentFolder = it }, onNew = { nameDialog = null to null },
-                            onRename = { nameDialog = it to null }, onDelete = { deleteFolder = it })
+                            onRename = { nameDialog = it to null }, onDelete = { deleteFolder = it }, designs = designs.size)
                     }
                 }
-                if (filtering && entries.isEmpty()) item(key = "nothing", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                if (showDesigns) {
+                    item(key = "designs-note", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        Text("Cards, logos and badges you made in Design. Tap one to keep working on it.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    items(designs, key = { "d" + it.ref }) { d ->
+                        com.hinterlay.app.ui.studio.DesignTile(d) { onOpenDesign?.invoke(d.ref) }
+                    }
+                }
+                if (filtering && entries.isEmpty() && !showDesigns) item(key = "nothing", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     Text(if (query.isNotBlank()) "Nothing matches \"${query.trim()}\". Try a word you wrote on it, a month like \"Dec\", or photo / video."
                         else "No creations in this folder yet. Open a creation's menu and pick Move to folder.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))

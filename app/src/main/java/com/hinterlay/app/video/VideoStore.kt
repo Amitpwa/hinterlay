@@ -169,6 +169,7 @@ object VideoStore {
                     .put("enter", t.enter.name).put("exit", t.exit.name).put("enterMs", t.enterMs).put("exitMs", t.exitMs)
                     .put("image", t.image ?: JSONObject.NULL).put("imageAspect", t.imageAspect.toDouble())
                     .put("blend", t.blend.name).put("sceneBlend", t.sceneBlend.toDouble())
+                    .put("design", t.design ?: JSONObject.NULL)
             }))
             .put("voices", JSONArray(p.voices.map { v ->
                 JSONObject().put("id", v.id).put("path", v.path).put("startMs", v.startMs).put("durationMs", v.durationMs)
@@ -214,6 +215,7 @@ object VideoStore {
                 enterMs = t.optLong("enterMs", 450), exitMs = t.optLong("exitMs", 350),
                 image = t.optString("image").takeIf { it.isNotEmpty() && it != "null" }, imageAspect = t.optDouble("imageAspect", 1.0).toFloat(),
                 blend = enumOr(t.optString("blend"), TextBlend.NORMAL), sceneBlend = t.optDouble("sceneBlend", 0.0).toFloat(),
+                design = t.optString("design").takeIf { it.isNotEmpty() && it != "null" },
             )
         } }
         val music = o.optJSONObject("music")?.let { m ->

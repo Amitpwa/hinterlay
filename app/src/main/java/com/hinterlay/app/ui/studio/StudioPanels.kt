@@ -62,6 +62,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -169,6 +172,25 @@ private fun AddPanel(vm: StudioViewModel, onDone: () -> Unit, pick: (PickTarget)
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.forEach { (label, icon, act) -> Tile(label, icon) { act(); onDone() } }
+    }
+    Text("Start from", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        com.hinterlay.app.studio.Starters.Kind.entries.forEach { k -> StarterTile(k) { vm.addStarter(k); onDone() } }
+    }
+}
+
+/** A ready-made design, drawn small with the real renderer so the tile shows exactly what gets added. */
+@Composable
+private fun StarterTile(kind: com.hinterlay.app.studio.Starters.Kind, onClick: () -> Unit) {
+    val preview = remember(kind) {
+        val frame = com.hinterlay.app.studio.Starters.build(kind, 1L).first
+        com.hinterlay.app.studio.StudioRender.renderFrame(frame, 180f / maxOf(frame.w, frame.h)).asImageBitmap()
+    }
+    Column(Modifier.width(104.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(104.dp).clip(RoundedCornerShape(12.dp)).checker().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)).padding(6.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Image(preview, kind.label, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        }
+        Text(kind.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -489,11 +511,12 @@ fun ExportSheet(vm: StudioViewModel, frame: Frame, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf<String?>(null) }
     val svg = format == com.hinterlay.app.studio.ExportFormat.SVG
+    val (mark, setMark) = com.hinterlay.app.ui.components.rememberMarkToggle()
     fun run(share: Boolean) {
         val go = {
             busy = true
             scope.launch {
-                val file = vm.export(scale, format)
+                val file = vm.export(scale, format, mark)
                 if (file == null) { busy = false; done = "Couldn't make the file. Please try again."; return@launch }
                 if (share) context.startActivity(vm.shareIntent(file, format))
                 else done = vm.saveOut(file, format)?.let { "Saved to $it." } ?: "Couldn't save the file."
@@ -518,6 +541,12 @@ fun ExportSheet(vm: StudioViewModel, frame: Frame, onDismiss: () -> Unit) {
                 }
                 Text("${(frame.w * scale).roundToInt()} × ${(frame.h * scale).roundToInt()} px", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            com.hinterlay.app.ui.components.SwitchRow(
+                title = "Made with Hinterlay mark",
+                subtitle = "A small corner mark that helps friends find the app",
+                checked = mark,
+                onCheckedChange = setMark,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(if (busy) "Making…" else if (svg) "Save to Downloads" else "Save to gallery", onClick = { run(false) }, enabled = !busy)
                 SecondaryButton("Share", onClick = { run(true) }, enabled = !busy)

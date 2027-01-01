@@ -205,6 +205,7 @@ private fun HinterlayRoot(
     val editor: EditorViewModel = viewModel()
     // Which video draft the video editor opens (null = a new video).
     var videoDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    var studioDoc by rememberSaveable { mutableStateOf<String?>(null) }
     val creations = rememberCreations(reloadKey = editingUri == null) // refresh after returning from the editor
     val fb = com.hinterlay.app.fx.rememberFeedback()
 
@@ -374,7 +375,7 @@ private fun HinterlayRoot(
         Screen.Privacy -> PrivacyScreen(onBack = { screen = Screen.Home })
         Screen.ArVideo -> com.hinterlay.app.ui.ar.ArFeature.Screen(onBack = { screen = Screen.Home })
         Screen.Support -> SupportScreen(onBack = { screen = Screen.Home })
-        Screen.Studio -> com.hinterlay.app.ui.studio.StudioScreen(onBack = { screen = Screen.Home })
+        Screen.Studio -> com.hinterlay.app.ui.studio.StudioScreen(onBack = { screen = Screen.Home; studioDoc = null }, docId = studioDoc)
         Screen.Video -> androidx.compose.runtime.key(videoDraft) {
             com.hinterlay.app.ui.video.VideoEditorScreen(draftId = videoDraft, onBack = { screen = Screen.Home })
         }
@@ -442,6 +443,7 @@ private fun HinterlayRoot(
                             onOpenStickers = { screen = Screen.Stickers },
                             onPick = { editingUri = it },
                             onOpenDraft = { id -> videoDraft = id; screen = Screen.Video },
+                            onOpenDesign = { id -> studioDoc = id; screen = Screen.Studio },
                         )
                         Tab.More -> MoreScreen(
                             consent = consent,

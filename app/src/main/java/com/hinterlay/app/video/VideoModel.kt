@@ -144,8 +144,11 @@ data class VideoText(
      * so the words look painted on the wall or printed on the shirt rather than stuck on top.
      */
     val sceneBlend: Float = 0f,
+    /** The Studio design this picture was made from ("docId/frameId"), or null. It shows in the Designs lane. */
+    val design: String? = null,
 ) {
     val isImage get() = image != null
+    val isDesign get() = image != null && design != null
     /** Needs the picture under it to be drawn (blend modes and scene blend), so it can't go the GPU export way. */
     val mixesWithVideo get() = blend != TextBlend.NORMAL || sceneBlend > 0.01f
 

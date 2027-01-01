@@ -26,7 +26,8 @@ import kotlin.math.sin
  */
 object StudioSvg {
 
-    fun write(frame: Frame): String {
+    /** [markWith]: a context to add the "Made with Hinterlay" mark (as a small embedded picture), or null for none. */
+    fun write(frame: Frame, markWith: android.content.Context? = null): String {
         val ctx = Ctx(frame)
         val body = StringBuilder()
         frame.background?.let { bg ->
@@ -41,11 +42,26 @@ object StudioSvg {
             append("<title>${esc(frame.name)}</title>\n")
             if (ctx.defs.isNotEmpty()) append("<defs>\n").append(ctx.defs).append("</defs>\n")
             append(body)
+            markWith?.let { append(mark(it, frame)) }
             append("</svg>\n")
         }
     }
 
-    fun save(frame: Frame, out: File) = out.writeText(write(frame))
+    fun save(frame: Frame, out: File, markWith: android.content.Context? = null) = out.writeText(write(frame, markWith))
+
+    /** The photo exports' corner mark, drawn at the frame's size and cut down to just the pill. */
+    private fun mark(c: android.content.Context, frame: Frame): String {
+        val full = com.hinterlay.app.render.ExportMark.apply(c, Bitmap.createBitmap(frame.w, frame.h, Bitmap.Config.ARGB_8888))
+        val w = full.width; val h = full.height
+        val px = IntArray(w * h).also { full.getPixels(it, 0, w, 0, 0, w, h) }
+        var l = w; var t = h; var r = -1; var b = -1
+        for (y in 0 until h) for (x in 0 until w) if ((px[y * w + x] ushr 24) > 0) {
+            if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y
+        }
+        if (r < l) return ""
+        val pill = Bitmap.createBitmap(full, l, t, r - l + 1, b - t + 1)
+        return "<image x=\"$l\" y=\"$t\" width=\"${pill.width}\" height=\"${pill.height}\" xlink:href=\"data:image/png;base64,${png(pill)}\"/>\n"
+    }
 
     private class Ctx(val frame: Frame) {
         val defs = StringBuilder()

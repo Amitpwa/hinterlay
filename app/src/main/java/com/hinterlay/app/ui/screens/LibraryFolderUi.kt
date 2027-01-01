@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOff
@@ -66,14 +67,20 @@ fun LibrarySearchField(query: String, onChange: (String) -> Unit, onClose: () ->
  * Folder chips: All, each folder (with how many are in it), and New folder. With a folder open, a line below
  * offers Rename and Delete folder.
  */
+/** The "Designs" chip's key in the folder bar: Studio designs, not a real folder. */
+const val DESIGNS_FOLDER = "__designs"
+
 @Composable
 fun LibraryFolderBar(
     state: FolderState, current: String?, total: Int,
     onSelect: (String?) -> Unit, onNew: () -> Unit, onRename: (LibFolder) -> Unit, onDelete: (LibFolder) -> Unit,
+    designs: Int = 0,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip(current == null, { onSelect(null) }, { Text("All · $total") }, leadingIcon = chipIcon(Icons.Outlined.GridView))
+            if (designs > 0) Chip(current == DESIGNS_FOLDER, { onSelect(DESIGNS_FOLDER) }, { Text("Designs · $designs") },
+                leadingIcon = chipIcon(Icons.Outlined.Category))
             state.folders.forEach { f ->
                 Chip(current == f.id, { onSelect(f.id) }, { Text("${f.name} · ${state.count(f.id)}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = chipIcon(Icons.Outlined.Folder))
