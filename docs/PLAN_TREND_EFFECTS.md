@@ -1,23 +1,68 @@
-# Trend effects: what @enriquestories teaches, what Hinterlay lacks, and how to make it one tap
+# Trend effects: what @enriquestories teaches, what Hinterlay lacks, and how to make it part of the app
 
-Written 2027-01-02. Source: the public posts of Enrique Beli (@enriquestories on Instagram, 1.4M followers; the same
-tutorials on Threads @enriquestories and TikTok @enriquestory). Every post has the same shape: a short reel of a
-trending effect, then a caption "Stack: step → step → step" and "Tools: your Phone, Edits / CapCut / FlipaClip".
+Written 2027-01-02, rewritten the same day after a full read of the account (signed in as @hinterlay).
+Source: Enrique Beli (@enriquestories, 1.4M followers, 926 posts). His Reels tab holds **366 reels**
+(Nov 2025 to 1 Jan 2027); the older posts are photos and early reels.
 
-**How complete this is:** Instagram and Threads show only a few posts without a login, so this list comes from the
-posts that could be read (Instagram, Threads, TikTok and Pinterest copies: about 21 effects, mostly from the last
-~6 months). Signing in to Instagram in the browser pane would let us read the whole grid and extend the list. The
-videos were not watched frame by frame; the steps come from his captions.
+**How this was analysed:** all 366 reel captions were read (295 are tutorials with a "Stack: step → step" and
+"Tools: ..." line), view counts taken from the grid, and 8 of the most-viewed reels were watched frame by frame
+(10 frames each): the 27.3M and 20.3M Story edits, the 14.4M WhatsApp recap, the 6.7M travel trend, the 7.2M wave
+transition, the 5.3M colour switch, the 4.8M ghost and the 4.4M flying clothes. Category counts below are hand
+tallies from the captions (approximate, ±5).
 
-## Why this matters
+## 0. What the whole account says (the decision)
 
-His audience is exactly ours: people who want a "how did they do that" effect on a phone. His tutorials need 4 to 8
-manual steps in Edits or CapCut (duplicate, overlay, mask, keyframes, remove background, match cut). Hinterlay already
-does the hardest step automatically (finding the subject on every frame), so most of these can become **one tap**:
-pick the effect, pick the clip or photo, done, then adjust. The pitch: *his 7-step tutorial is one button in
-Hinterlay*.
+| What he posts | Reels (approx.) | Typical views | Tool he uses | Hinterlay today |
+|---|---|---|---|---|
+| **Story designs** (Instagram Story / WhatsApp status collages: photos in circles and polaroids, cut-out person popping out, music card, themed words) | ~100 | **all 10 most-viewed reels (7.7M to 27.3M)**, usually 1M+ | Instagram's own story editor | Missing: no story layouts, no photo-in-shape collage flow, no music card |
+| Match-cut / "cover the lens" transitions (outfit, lighter, snap, kick, phone swipe) | ~55 | 100K to 2.6M | Edits, CapCut | Partly: cuts exist; nothing helps you *film* or *line up* the two clips |
+| **Subject cut-out of a video clip on top of another** (ghost reacting, flying clothes, clone, pop out of phone, Spotify cover, coffee song) | ~35 | 0.4M to 4.8M | Edits "Remove background" | Missing as a layer (we segment every frame, but only to put text behind) |
+| AI-generated videos (Higgsfield, Seedance, invideo, Runway, Luma, ElevenLabs; many paid ads) | ~35 | mostly 60K to 400K | cloud AI | Not planned (see "Not planned") |
+| Text behind the subject, animated (travel trend, sunglasses text, text zoom, kicking text, spinning text, drink exposure) | ~15 | 0.4M to **6.7M** | CapCut: text → keyframes → duplicate → overlay → remove background | **Have it as the core feature**; missing one-tap trend motions |
+| Masks, split screen, layouts (drink split, book turner, phone drip, talking head circle, grid, vibe layout, frame break) | ~15 | 0.1M to 1.3M | Edits mask | Missing: video layers, shape masks, layouts |
+| Freeze, reverse, speed, wiggle, stop motion, colour switch | ~20 | 0.2M to 5.3M | Edits | Mostly have (freeze, reverse, speed, filters); missing boomerang/wiggle, speed ramp, stop motion from a burst, "switch at playhead" |
+| Templates / recaps (clock recap, year recap, "new and old", music cover) | ~8 | 0.1M to 0.7M | CapCut templates, websites | Missing |
+| Hand-drawn doodles on video (GRWM draw, drawing lines dance, drawing clothes, rainy window) | ~6 | 0.2M to 0.8M | CapCut draw, FlipaClip | Missing |
+| Camera-only tricks (water drop macro, zoom-out) | ~4 | up to 3.7M | phone camera | Nothing to build (content ideas only) |
 
-## 1. Every effect found, and where Hinterlay stands
+**Decision.** Three things give most of his reach, and all three fit what Hinterlay already does best (finding the
+subject on the phone):
+
+1. **Story Maker** (new): story and status designs from your photos, the subject popping out of the frame.
+   His biggest format by far, and Studio + cut-outs are already the engine. Priority 1.
+2. **Video cut-out layers + masks** (plan item B): one engine unlocks ~50 of his effects. Priority 2.
+3. **Text-behind trend motions** (plan item C, first half): cheap, because the hard part is done. Priority 3,
+   can ship before 2.
+
+Then: Transform (A, code half done), a **transition camera** that helps film match cuts (D), layouts (E), recaps
+(F), doodles and sound effects (G).
+
+**Not a marketing gimmick:** every daily reel must be made end to end in Hinterlay with a feature that ships in
+the app, and each feature below ships with a built-in *recipe* (the same one-tap starting point the reel shows), so
+a viewer who installs can make exactly what they saw in under a minute.
+
+### Most-viewed reels (for reference)
+
+| Views | Date | Reel | What it is |
+|---|---|---|---|
+| 27.3M | 2025-06-08 | DKpfvHYNos- | Story: couple photos in overlapping circles, music sticker, polaroid |
+| 20.3M | 2026-06-21 | DZ3AlACIIX5 | Story: beach photo, toggle-switch sticker "SUNDAY MOOD", handwritten line |
+| 16.4M | 2026-04-24 | DXg_UWvjEXq | Story edit |
+| 14.4M | 2026-08-12 | Db8boyyS-S4 | WhatsApp status summer recap (photo grid, polaroid frame, emoji), paid partnership |
+| 12.7M | 2026-05-16 | DYZxNp-RtJc | Story edit |
+| 10.9M | 2026-08-11 | Db6AOQrxCSj | Story: vacation |
+| 9.9M | 2026-04-12 | DXCathfjM2V | Story edit |
+| 7.7M | 2026-07-17 / 05-29 / 04-09 | Da5SoiDMCBV, DY7Uv7bRw9q, DW6H-URDBwg | Story: beach, food, ... |
+| 7.2M | 2026-11-19 | Df7kFJDIENM | Wave transition (clip on top, opacity, brushed cut-out) |
+| 6.7M / 5.5M | 2026-11-10 / 06-11 | DfkgKmgoLVs, DZc6dK2xQzo | Travel trend: giant word ("ITALY") behind the person, keyframed |
+| 5.3M | 2026-04-08 | DW39szTDEal | Colour switch: black and white until a moment, then colour |
+| 4.8M, 3.3M, 2.5M | 2026 | DXXBPAfDMBx, ... | Ghost reacting: see-through cut-out of yourself reacting |
+| 4.4M, 4.2M | 2026-06-08 / 11-28 | DZVGfzDxBr1, DgSpRVdod3R | Walking outfit transition, flying clothes |
+
+Story themes he repeats (good recipe list): beach, vacation, food, couples, besties, month themed (June, summer),
+birthday, summer recap, Sunday mood.
+
+## 1. Effects from the first pass (21), kept for detail
 
 | # | Effect (his name) | His steps (Stack) | His tools | Hinterlay today |
 |---|---|---|---|---|
@@ -50,10 +95,33 @@ the video editor have a 4-dot perspective on the preview. **Missing:** free stre
 corner dots on the *photo* canvas, skew, doing any of this to the main photo or clip itself, and the trending
 "pixel stretch" look.
 
-## 2. What to build, easiest to use first
+## 2. What to build
 
-Ranked by reach (how many of his effects it unlocks) × fit with Hinterlay ÷ effort. Every item is designed as
+Ranked by reach (his views and how many effects it unlocks) × fit with Hinterlay ÷ effort. Every item is designed as
 **Pick → tap → adjust**, never a tutorial.
+
+### S. Story Maker: story and status designs from your photos, 2 sessions (NEW, priority 1)
+
+His 10 biggest reels. Built on Studio (vector board: shapes, image fills, text, export) and the photo cut-out.
+- Entry: radial menu **Story**, and "Make a story" on the photo export result. Canvas is 9:16 (1080x1920).
+- **Pick 1 to 6 photos → pick a theme** (Beach, Vacation, Food, Couple, Besties, Birthday, Month, Recap, Sunday
+  mood) → a finished design, then everything stays editable on the Studio board.
+- Pieces the themes are made of (each also in an "Add" sheet):
+  - **Photo in a shape:** circle, rounded box, heart, arch, polaroid, film strip, torn paper, stamp edge, phone frame.
+    Tap to swap the photo, drag inside to move it, pinch to zoom inside.
+  - **Pop out:** the subject's cut-out drawn again *over* the frame edge (head and hands break out of the circle or
+    polaroid). One switch per framed photo. This is what his app can't do and ours does automatically.
+  - **Music card** (drawn by us, any song name and artist the user types, progress bar, play icon; no Spotify or
+    Apple logos or artwork), **toggle switch** ("SUNDAY MOOD ●"), **date / place stamp** (existing `Place`),
+    **handwritten line** (script fonts), **emoji stickers**, **tape and paper scraps**.
+  - Text behind the subject works inside the story too (the big word behind the person in one photo).
+- **Animated story:** export as a still (PNG/JPG) or a 6-second MP4 where the pieces pop in one by one (reuses the
+  video encoder). Share straight to Instagram Story / WhatsApp status (existing share intents).
+- Model: a story is a Studio frame (`studio/StudioModel`), new node kinds only where needed (photo-in-shape = shape
+  with image fill + `popOut` flag; music card and toggle = small vector groups from `studio/Starters.kt`).
+- Privacy: board, thumbnails and typed words use `.privatePhoto()`.
+- Acceptance: 3 photos → Couple theme → circles with a pop-out, music card, exported still and MP4 that match the
+  board; shared to the Instagram story composer on the phone.
 
 ### A. Transform: stretch, skew and perspective everywhere (owner's request), 1 session
 
@@ -79,7 +147,16 @@ Unlocks #8, #9, #10, #11, #13, #17, #20.
 - Subject only is the big one: "flying clothes", "phone drop", "clone" and "drink split" become: add the clip on
   top → Subject only → done.
 
-### C. One-tap trend recipes, 1 session after B
+### C. One-tap trend recipes, 1 session (text half can ship before B)
+
+Text half (needs nothing new, the travel trend alone had 12M views across two posts):
+- **Big word behind** (travel trend): one word fills the frame behind the person and slowly grows.
+- **Zoom through** (text zoom trend): the word rushes at the camera and the clip appears through a letter.
+- **Rolling word** (dizzy spinning text): the word rolls around the person, in front on one side, behind on the
+  other (front/behind switches with the angle).
+- **Kick the text** (below).
+- **Colour switch** (5.3M): black and white until the playhead, colour after, with a flash; one tap at the moment.
+- **Wiggle / boomerang**: the selected part plays forward, backward, forward.
 
 A **Trends** shelf in the video editor ("Make this") that builds the stack for the user, each with a 5-second
 preview loop:
@@ -93,7 +170,12 @@ preview loop:
   biggest motion), optional flash.
 Each recipe is a preset over features that exist (or arrive in A/B), so it is small once the base exists.
 
-### D. Match-cut helper and speed ramp, 1 session
+### D. Transition camera, match-cut helper and speed ramp, 1 to 2 sessions
+
+His second-biggest category (~55 reels) is filmed, not edited. Help at the moment of filming:
+- **Transition camera** (camera mode): record clip 1; the camera then shows clip 1's last frame at 40 % over the live
+  view so the pose lines up; record clip 2; Hinterlay joins them where the lens was covered (darkest / blurriest
+  frame) or at the loudest sound (snap, clap). Opens in the video editor.
 
 Unlocks #5, #7, #14, #19.
 - **Onion skin:** while trimming the start of clip 2, show the last frame of clip 1 at 40 % on top, so poses line up.
@@ -123,6 +205,12 @@ Unlocks #2, #6 and the "year recap" trend every December and on birthdays.
 - **Scribble outline** (#1): our Outline effect, but hand-drawn, wobbling and colour-cycling, drawn on every frame from
   the cut-out edge. FlipaClip's frame-by-frame drawing becomes one tap.
 - **Beat markers** on the music lane so cuts snap to the beat.
+- **Doodle layer** (GRWM draw, drawing clothes): draw on the preview; the lines draw themselves over time, with a
+  pop sound. Plus a hand-drawn outline that follows the cut-out edge.
+- **Sound effects** lane: pop, whoosh, click, camera shutter, record scratch (our own or CC0 recordings).
+- **Cursor and emoji stickers** with a tap animation (outfit show-off, drink click).
+- **Motion blur**, **Invert**, **Glow** in video effects.
+- **Stop motion from photos**: pick a burst, each photo 0.1 to 0.2 s.
 
 ### Not planned
 
@@ -131,10 +219,12 @@ if on-device video models become practical.
 
 ## 3. Order and acceptance
 
-1. **A Transform** (owner's request, smallest, helps photos and videos).
-2. **B Video layers + masks** (unlocks the most trends).
-3. **C Trend recipes** (the "one tap" promise, and material for the daily reels).
-4. **D Match cut + speed ramp**, 5. **E Layouts**, 6. **F Recap templates** (before next December), 7. **G** any time.
+1. **A Transform**: code written on branch `ashutosh/transform` (commit cc291d8), not tested yet; finish it first.
+2. **C text half**: Big word behind, Zoom through, Rolling word, Colour switch, Wiggle.
+3. **S Story Maker** (biggest reach).
+4. **B Video layers + masks**, then the rest of **C** (Clone me, Vanish, Ghost, Talking head, Flying clothes).
+5. **D Transition camera + speed ramp**, 6. **E Layouts**, 7. **F Recap templates** (before next December),
+8. **G** any time.
 
 For each: emulator-checked on a real portrait clip (text/pictures still behind the subject), export matches the
 preview, and a 15-second demo reel recorded for the daily-reel session.
@@ -145,9 +235,17 @@ Recreate the trend effects in Hinterlay and post them as "7 steps in other apps 
 name, face or audio; record our own footage. Credit a trend's originator ("Inspiration by …") only when copying a
 specific creator's idea.
 
+## 5. Daily posting (the same features, not separate marketing)
+
+- Each week: 3 Story Maker posts (theme of the day), 2 text-behind trends, 1 video cut-out trend, 1 transition.
+- Every post is recorded from the app (screen recording of the real flow + the final result), shows the tap count,
+  and ends on the result. The recipe used is in the app under the same name.
+- Format that works for him and fits us: 1 s result hook → hands/phone doing it → full result → "Save this".
+- Never reuse his footage, audio, faces or captions; shoot our own photos and clips.
+
 ## Sources
 
-- https://www.instagram.com/enriquestories/ (profile; reels DhqUGPMIPzT, DhnpetoAO-3, DhlNUpPoDYJ)
+- https://www.instagram.com/enriquestories/reels/ (all 366 reels, captions and views read 2027-01-02 while signed in)
 - https://www.threads.com/@enriquestories
 - https://www.threads.com/@enriquestories/post/DWg3T99iOXu/
 - https://www.threads.com/@enriquestories/video/Dhibex2Emny/
