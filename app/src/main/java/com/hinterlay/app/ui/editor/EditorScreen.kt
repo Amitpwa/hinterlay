@@ -219,6 +219,9 @@ fun EditorScreen(
     var confirmExit by remember { mutableStateOf(false) }
     var showStickerChoice by remember { mutableStateOf(false) }
     var cropMode by remember { mutableStateOf(false) }
+    // "Fit to…" (Shape tab): corners tapped so far on the photo, in image pixels; null when not fitting.
+    var fitTaps by remember { mutableStateOf<List<Offset>?>(null) }
+    LaunchedEffect(ui.selectedId) { fitTaps = null }
     var magicOpen by remember { mutableStateOf(false) }
     var smoothOpen by remember { mutableStateOf(false) }
     var toolsOpen by remember { mutableStateOf(false) }
@@ -449,6 +452,13 @@ fun EditorScreen(
                         selectedId = ui.selectedId,
                         onCornerDrag = vm::dragCorner,
                         onCurveDrag = vm::dragCurvePoint,
+                        onEdgeDrag = vm::dragEdge,
+                        fitPoints = fitTaps,
+                        onFitTap = { x, y ->
+                            val pts = (fitTaps ?: emptyList()) + Offset(x, y)
+                            if (pts.size < 4) { fitTaps = pts; fb.select() }
+                            else { vm.fitToCorners(FloatArray(4) { pts[it].x }, FloatArray(4) { pts[it].y }); fitTaps = null; fb.success() }
+                        },
                         fgVersion = ui.fgVersion,
                         subjectEdit = ui.subjectEdit,
                         adjust = ui.adjust,
@@ -524,6 +534,17 @@ fun EditorScreen(
                     }
                 }
                 StatusPill(ui, Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
+                fitTaps?.let { taps ->
+                    Surface(
+                        shape = CircleShape, color = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp, start = 16.dp, end = 16.dp),
+                    ) {
+                        Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Tap corner ${taps.size + 1} of 4 of the wall, screen or sign", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false))
+                            Text("Cancel", style = MaterialTheme.typography.labelLarge, modifier = Modifier.clip(CircleShape).clickable { fitTaps = null }.padding(horizontal = 14.dp, vertical = 8.dp))
+                        }
+                    }
+                }
 
                 // Crop and Smooth live on the canvas itself so they are always visible, not hidden in the scrolling tabs.
                 val srcForCrop = ui.source
@@ -681,7 +702,7 @@ fun EditorScreen(
                                 Tool.STYLE -> StylePanel(selected, vm::updateSelected)
                                 Tool.COLOR -> ColorPanel(selected, vm::updateSelected, ui.palette)
                                 Tool.EFFECTS -> EffectsPanel(selected, vm::updateSelected)
-                                Tool.PERSPECTIVE -> PerspectivePanel(selected, vm::updateSelected)
+                                Tool.PERSPECTIVE -> PerspectivePanel(selected, vm::updateSelected, onFit = { fitTaps = emptyList() })
                                 Tool.ERASE -> ErasePanel(
                                     layer = selected,
                                     subject = eraseSubjectMode, onTarget = { eraseSubjectMode = it }, subjectAvailable = ui.foreground != null,
@@ -846,6 +867,9 @@ private fun EditorCanvas(
     selectedId: Long?,
     onCornerDrag: (Int, Float, Float) -> Unit,
     onCurveDrag: (Int, Float, Float) -> Unit,
+    onEdgeDrag: (Int, Float, Float) -> Unit = { _, _, _ -> }, // side bar dragged: stretch one way
+    fitPoints: List<Offset>? = null, // "Fit to…" is collecting corner taps (image pixels); null when off
+    onFitTap: (Float, Float) -> Unit = { _, _ -> },
     subjectEdit: Compositor.SubjectEdit?,
     adjust: com.hinterlay.app.render.PhotoAdjust,
     fxSource: Bitmap?, // the photo with the photo tools applied (same size as source), null when none are used
@@ -888,6 +912,9 @@ private fun EditorCanvas(
     val hasSelection by rememberUpdatedState(selectedId != null)
     val selectedLayer by rememberUpdatedState(layers.firstOrNull { it.id == selectedId && it.visible })
     var cornerIdx by remember { mutableIntStateOf(-1) }
+    // While a corner or side bar is dragged: the finger on screen and the point under it on the photo (the loupe).
+    var loupe by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
+    val fitting by rememberUpdatedState(fitPoints)
     val erasing by rememberUpdatedState(eraseMode)
     val brush by rememberUpdatedState(brushRel)
     val restoring by rememberUpdatedState(restoreMode)
@@ -916,11 +943,27 @@ private fun EditorCanvas(
             .pointerInput(source) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    // "Fit to…": every tap places the next corner; nothing else moves meanwhile.
+                    if (fitting != null) {
+                        down.consume()
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            change.consume()
+                            if (!change.pressed) {
+                                if ((change.position - down.position).getDistance() < 24.dp.toPx()) toImage(size, down.position).let { onFitTap(it.x, it.y) }
+                                break
+                            }
+                        }
+                        return@awaitEachGesture
+                    }
                     val sel = selectedLayer ?: return@awaitEachGesture
                     val curved = sel.curve != null && sel.material == com.hinterlay.app.editor.TextMaterial.NONE
                     if (sel.perspective == null && !curved) return@awaitEachGesture
                     val corners = (if (curved) Compositor.curveImagePoints(sel, iw.toInt(), ih.toInt())
                         else Compositor.imageCorners(sel, iw.toInt(), ih.toInt())) ?: return@awaitEachGesture
+                    // Side bars only on the warp (a curve has its own 4 dots).
+                    val edges = if (curved) null else Compositor.imageEdgeMiddles(sel, iw.toInt(), ih.toInt())
                     val p = toImage(size, down.position)
                     val hitRadius = 30.dp.toPx() / (scaleFor(size) * viewZoom)
                     var best = -1
@@ -929,18 +972,30 @@ private fun EditorCanvas(
                         val d = hypot(corners[i * 2] - p.x, corners[i * 2 + 1] - p.y)
                         if (d <= bestDist) { best = i; bestDist = d }
                     }
+                    // Corners win ties; a side bar is index 4..7 (top, right, bottom, left).
+                    if (best < 0 && edges != null) for (i in 0 until 4) {
+                        val d = hypot(edges[i * 2] - p.x, edges[i * 2 + 1] - p.y)
+                        if (d <= bestDist) { best = 4 + i; bestDist = d }
+                    }
                     if (best < 0) return@awaitEachGesture
                     cornerIdx = best
                     down.consume()
+                    if (!curved) loupe = down.position to p
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         val q = toImage(size, change.position)
-                        if (curved) onCurveDrag(best, q.x, q.y) else onCornerDrag(best, q.x, q.y)
+                        when {
+                            curved -> onCurveDrag(best, q.x, q.y)
+                            best >= 4 -> onEdgeDrag(best - 4, q.x, q.y)
+                            else -> onCornerDrag(best, q.x, q.y)
+                        }
+                        if (!curved) loupe = change.position to q
                         change.consume()
                         if (!change.pressed) break
                     }
                     cornerIdx = -1
+                    loupe = null
                 }
             }
             // Eraser: one finger paints; a second finger cancels so pinch-zoom still works.
@@ -1087,7 +1142,41 @@ private fun EditorCanvas(
                     dot.color = android.graphics.Color.WHITE; nc.drawCircle(cx, cy, (if (on) 6.5f else 4.5f) * unit, dot)
                 }
             }
+            // "Fit to…": the corners tapped so far, joined in the order they were placed.
+            fitPoints?.takeIf { it.isNotEmpty() }?.let { pts ->
+                val unit = density / (s * viewZoom)
+                val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    style = android.graphics.Paint.Style.STROKE; strokeWidth = 2f * unit; color = android.graphics.Color.WHITE
+                    pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f * unit, 4f * unit), 0f)
+                }
+                for (i in 1 until pts.size) nc.drawLine(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, line)
+                val dot = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                pts.forEach { pt ->
+                    dot.color = android.graphics.Color.argb(170, 0, 0, 0); nc.drawCircle(pt.x, pt.y, 10f * unit, dot)
+                    dot.color = android.graphics.Color.WHITE; nc.drawCircle(pt.x, pt.y, 6f * unit, dot)
+                }
+            }
             nc.restore()
+            // Loupe: while a corner or side bar is dragged, the photo under the finger, 3x closer, above the finger.
+            loupe?.let { (finger, img) ->
+                val rad = 56f * density
+                val cx = finger.x.coerceIn(rad + 8f, size.width - rad - 8f)
+                val cy = (finger.y - 120f * density).let { if (it < rad + 8f) finger.y + 120f * density else it }
+                val zoom = s * viewZoom * 3f
+                val clip = android.graphics.Path().apply { addCircle(cx, cy, rad, android.graphics.Path.Direction.CW) }
+                nc.save()
+                nc.clipPath(clip)
+                nc.drawColor(android.graphics.Color.BLACK)
+                nc.translate(cx, cy); nc.scale(zoom, zoom); nc.translate(-img.x, -img.y)
+                nc.drawBitmap(fxSource ?: source, 0f, 0f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                nc.restore()
+                val ring = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE }
+                ring.strokeWidth = 4f * density; ring.color = android.graphics.Color.argb(120, 0, 0, 0); nc.drawCircle(cx, cy, rad, ring)
+                ring.strokeWidth = 2f * density; ring.color = android.graphics.Color.WHITE; nc.drawCircle(cx, cy, rad, ring)
+                ring.strokeWidth = 1.5f * density
+                nc.drawLine(cx - 10f * density, cy, cx + 10f * density, cy, ring)
+                nc.drawLine(cx, cy - 10f * density, cx, cy + 10f * density, ring)
+            }
         }
         // Brush preview ring while painting.
         brushPos?.let {
@@ -1441,6 +1530,10 @@ private val PerspectivePresets = listOf(
     "Wall (left)" to listOf(0f, 0.18f, 0f, 0.02f, 0f, -0.02f, 0f, -0.18f),
     "Floor" to listOf(0.28f, 0.1f, -0.28f, 0.1f, 0f, 0f, 0f, 0f),
     "Ceiling" to listOf(0f, 0f, 0f, 0f, -0.28f, -0.1f, 0.28f, -0.1f),
+    // Looking up at a sign: the top edge a little narrower and lower.
+    "Billboard" to listOf(0.08f, 0.04f, -0.08f, 0.04f, 0f, 0f, 0f, 0f),
+    // A phone or poster held turned away to the right.
+    "Poster" to listOf(0f, 0f, -0.12f, 0.08f, -0.12f, -0.08f, 0f, 0f),
 )
 
 /** Starting shapes for curved text, as Bezier points in text widths (see TextLayer.curve). */
@@ -1453,7 +1546,7 @@ private val CurvePresets = listOf(
 )
 
 @Composable
-private fun PerspectivePanel(layer: TextLayer, onChange: Edit) {
+private fun PerspectivePanel(layer: TextLayer, onChange: Edit, onFit: () -> Unit = {}) {
     // Curve and perspective are two ways of shaping the same text, so turning one on turns the other off.
     // A picture can't follow a curve, so it only gets the perspective warp.
     if (!layer.isImage) SwitchRow(
@@ -1491,28 +1584,35 @@ private fun PerspectivePanel(layer: TextLayer, onChange: Edit) {
             )
         }
     }
+    // Transform: stretch, skew and perspective are all the same 4 corners (see editor/Quad.kt). Moving any slider turns it on.
+    fun warp(f: (List<Float>?) -> List<Float>) = onChange { it.copy(perspective = f(it.perspective), curve = null) }
     SwitchRow(
-        "Perspective warp", layer.perspective != null,
+        "Stretch and perspective", layer.perspective != null,
         { on ->
             if (on) com.hinterlay.app.cloud.Track.event("perspective_used")
-            onChange { it.copy(perspective = if (on) List(8) { 0f } else null, curve = if (on) null else it.curve) }
+            onChange { it.copy(perspective = if (on) com.hinterlay.app.editor.Quad.FLAT else null, curve = if (on) null else it.curve) }
         },
-        subtitle = "Drag the 4 corner dots to match a wall, sign or floor",
+        subtitle = "Corner dots tilt it, side bars stretch it one way",
     )
-    if (layer.perspective != null) {
-        Text("Quick angles", style = MaterialTheme.typography.labelLarge)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PerspectivePresets.forEach { (name, offsets) ->
-                Chip(selected = false, onClick = { onChange { it.copy(perspective = offsets) } }, label = { Text(name) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(name))
-            }
-            Chip(selected = false, onClick = { onChange { it.copy(perspective = List(8) { 0f }) } }, label = { Text("Reset") }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor("Reset"))
+    Text("Place on", style = MaterialTheme.typography.labelLarge)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip(selected = false, onClick = onFit, label = { Text("Fit to…") }, leadingIcon = com.hinterlay.app.ui.components.chipIcon(Icons.Outlined.Crop))
+        PerspectivePresets.forEach { (name, offsets) ->
+            Chip(selected = layer.perspective == offsets, onClick = { onChange { it.copy(perspective = offsets, curve = null) } }, label = { Text(name) }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor(name))
         }
-        Text(
-            "Tip: turn on Behind subject, then line the corners up with the edges of the surface so the text looks painted on.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (layer.perspective != null) Chip(selected = false, onClick = { onChange { it.copy(perspective = com.hinterlay.app.editor.Quad.FLAT) } }, label = { Text("Reset") }, leadingIcon = com.hinterlay.app.ui.components.chipIconFor("Reset"))
     }
+    val sx = com.hinterlay.app.editor.Quad.stretchX(layer.perspective)
+    val sy = com.hinterlay.app.editor.Quad.stretchY(layer.perspective)
+    val sk = com.hinterlay.app.editor.Quad.skew(layer.perspective)
+    LabeledSlider("Stretch width", sx, 0.3f..3f, "${(sx * 100).roundToInt()}%") { v -> warp { com.hinterlay.app.editor.Quad.withStretchX(it, v) } }
+    LabeledSlider("Stretch height", sy, 0.3f..3f, "${(sy * 100).roundToInt()}%") { v -> warp { com.hinterlay.app.editor.Quad.withStretchY(it, v) } }
+    LabeledSlider("Skew", sk, -1f..1f, "${(sk * 100).roundToInt()}") { v -> warp { com.hinterlay.app.editor.Quad.withSkew(it, v) } }
+    Text(
+        "Tip: Fit to… then tap the 4 corners of a wall, screen or sign in the photo. Turn on Behind subject so it looks printed on.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

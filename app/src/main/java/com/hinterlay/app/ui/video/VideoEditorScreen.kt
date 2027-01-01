@@ -188,6 +188,8 @@ private val PerspectiveShapes = listOf(
     "Right wall" to listOf(0f, 0.02f, 0f, 0.18f, 0f, -0.18f, 0f, -0.02f),
     "Floor" to listOf(0.28f, 0.1f, -0.28f, 0.1f, 0f, 0f, 0f, 0f),
     "Ceiling" to listOf(0f, 0f, 0f, 0f, -0.28f, -0.1f, 0.28f, -0.1f),
+    "Billboard" to listOf(0.08f, 0.04f, -0.08f, 0.04f, 0f, 0f, 0f, 0f),
+    "Poster" to listOf(0f, 0f, -0.12f, 0.08f, -0.12f, -0.08f, 0f, 0f),
 )
 
 /**
@@ -843,6 +845,12 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                         Chip(t.style.perspective == corners, { vm.setPerspective(t.id, corners) }, { Text(name) }, leadingIcon = chipIcon(perspectiveIcon(name)))
                     }
                 }
+                // Stretch and skew are the same four corners (editor/Quad.kt), so they work with keyframed motion and export as-is.
+                val q = t.style.perspective
+                val sx = com.hinterlay.app.editor.Quad.stretchX(q); val sy = com.hinterlay.app.editor.Quad.stretchY(q); val sk = com.hinterlay.app.editor.Quad.skew(q)
+                LabeledSlider("Stretch width", sx, 0.3f..3f, "%.0f%%".format(sx * 100)) { v -> vm.setPerspective(t.id, com.hinterlay.app.editor.Quad.withStretchX(t.style.perspective, v), record = false) }
+                LabeledSlider("Stretch height", sy, 0.3f..3f, "%.0f%%".format(sy * 100)) { v -> vm.setPerspective(t.id, com.hinterlay.app.editor.Quad.withStretchY(t.style.perspective, v), record = false) }
+                LabeledSlider("Skew", sk, -1f..1f, "%.0f".format(sk * 100)) { v -> vm.setPerspective(t.id, com.hinterlay.app.editor.Quad.withSkew(t.style.perspective, v), record = false) }
                 if (!t.isImage) Text("Bend the words into an arch (right) or a smile (left). With keyframes the bend animates too. Bending makes the text flat again.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!t.isImage) LabeledSlider("Bend", t.bend.at(playhead), -1f..1f, "%.0f%%".format(t.bend.at(playhead) * 100)) { vm.bendText(t.id, it, record = false) }
                 if (!t.isImage) TileRow {

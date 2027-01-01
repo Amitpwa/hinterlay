@@ -190,6 +190,12 @@ object Compositor {
         return FloatArray(8) { i -> base[i] + p[i] * (if (i % 2 == 0) boxW else boxH) }
     }
 
+    /** Middles of the 4 edges (top, right, bottom, left) in image pixels: the stretch bars. */
+    fun imageEdgeMiddles(layer: TextLayer, imageWidth: Int, imageHeight: Int): FloatArray? {
+        val c = imageCorners(layer, imageWidth, imageHeight) ?: return null
+        return FloatArray(8) { i -> val e = i / 2; val k = i % 2; (c[e * 2 + k] + c[(e + 1) % 4 * 2 + k]) / 2f }
+    }
+
     /** Corners in image pixels (rotation and position applied). Used for handles and hit-testing. */
     fun imageCorners(layer: TextLayer, imageWidth: Int, imageHeight: Int): FloatArray? {
         val m = measure(layer, imageWidth) ?: return null
@@ -599,6 +605,18 @@ object Compositor {
             for (i in 0 until 4) {
                 canvas.drawCircle(q[i * 2], q[i * 2 + 1], r * 1.25f, ring)
                 canvas.drawCircle(q[i * 2], q[i * 2 + 1], r, dot)
+            }
+            // Side bars (stretch one way): a short pill on the middle of each edge, lying along the edge.
+            val barRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = r * 1.5f; this.color = Color.WHITE }
+            val bar = Paint(barRing).apply { strokeWidth = r * 0.9f; this.color = color }
+            for (e in 0 until 4) {
+                val ax = q[e * 2]; val ay = q[e * 2 + 1]
+                val bx = q[(e + 1) % 4 * 2]; val by = q[(e + 1) % 4 * 2 + 1]
+                val mx = (ax + bx) / 2f; val my = (ay + by) / 2f
+                val len = kotlin.math.hypot(bx - ax, by - ay).coerceAtLeast(1f)
+                val ux = (bx - ax) / len * r * 1.6f; val uy = (by - ay) / len * r * 1.6f
+                canvas.drawLine(mx - ux, my - uy, mx + ux, my + uy, barRing)
+                canvas.drawLine(mx - ux, my - uy, mx + ux, my + uy, bar)
             }
         }
         canvas.restore()

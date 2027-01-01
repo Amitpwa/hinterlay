@@ -1098,6 +1098,44 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         replaceMask(layer.id, null)
     }
 
+    /** Drags a side bar (0 = top, 1 = right, 2 = bottom, 3 = left) to a point in image pixels: stretches one way. */
+    fun dragEdge(edge: Int, imgX: Float, imgY: Float) = _state.update { s ->
+        val src = s.source ?: return@update s
+        val layer = s.selected ?: return@update s
+        val m = Compositor.measure(layer, src.width) ?: return@update s
+        val dx = imgX - layer.x * src.width
+        val dy = imgY - layer.y * src.height
+        val rad = Math.toRadians(-layer.rotation.toDouble())
+        val lx = (dx * kotlin.math.cos(rad) - dy * kotlin.math.sin(rad)).toFloat() / m.width
+        val ly = (dx * kotlin.math.sin(rad) + dy * kotlin.math.cos(rad)).toFloat() / m.height
+        val p = Quad.withEdgeAt(layer.perspective, edge, lx, ly)
+        s.copy(layers = s.layers.map { if (it.id == layer.id) it.copy(perspective = p, curve = null) else it })
+    }
+
+    /**
+     * "Fit to a surface": the selected layer is placed into the 4 points the user tapped on the photo (image pixels,
+     * any order). It is resized so its box roughly matches the shape, turned straight, and its corners set to the points.
+     */
+    fun fitToCorners(xs: FloatArray, ys: FloatArray) = _state.update { s ->
+        val src = s.source ?: return@update s
+        val layer = s.selected ?: return@update s
+        val m0 = Compositor.measure(layer, src.width) ?: return@update s
+        val o = Quad.order(xs, ys)
+        val px = FloatArray(4) { xs[o[it]] }; val py = FloatArray(4) { ys[o[it]] }
+        val cx = px.average().toFloat(); val cy = py.average().toFloat()
+        val quadW = ((px[1] - px[0]) + (px[2] - px[3])) / 2f
+        val size = (layer.sizeRel * quadW / m0.width).coerceIn(0.02f, 3f)
+        val sized = layer.copy(sizeRel = size, x = cx / src.width, y = cy / src.height, rotation = 0f, curve = null)
+        val m = Compositor.measure(sized, src.width) ?: return@update s
+        val base = floatArrayOf(-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f)
+        val p = List(8) { i ->
+            val v = if (i % 2 == 0) (px[i / 2] - cx) / m.width else (py[i / 2] - cy) / m.height
+            (v - base[i]).coerceIn(-3f, 3f)
+        }
+        com.hinterlay.app.cloud.Track.event("transform_fit_used")
+        s.copy(layers = s.layers.map { if (it.id == layer.id) sized.copy(perspective = p) else it })
+    }
+
     /** Moves one perspective corner (0=TL,1=TR,2=BR,3=BL) to a point given in image pixels. */
     fun dragCorner(index: Int, imgX: Float, imgY: Float) = _state.update { s ->
         val src = s.source ?: return@update s
@@ -1112,8 +1150,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val baseX = if (index == 0 || index == 3) -m.width / 2 else m.width / 2
         val baseY = if (index < 2) -m.height / 2 else m.height / 2
         val p = (layer.perspective ?: List(8) { 0f }).toMutableList()
-        p[index * 2] = ((lx - baseX) / m.width).coerceIn(-1.5f, 1.5f)
-        p[index * 2 + 1] = ((ly - baseY) / m.height).coerceIn(-1.5f, 1.5f)
+        p[index * 2] = ((lx - baseX) / m.width).coerceIn(-3f, 3f)
+        p[index * 2 + 1] = ((ly - baseY) / m.height).coerceIn(-3f, 3f)
         s.copy(layers = s.layers.map { if (it.id == layer.id) it.copy(perspective = p) else it })
     }
 
