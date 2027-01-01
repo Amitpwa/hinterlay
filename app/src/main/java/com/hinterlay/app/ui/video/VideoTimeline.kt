@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CompareArrows
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.foundation.layout.Spacer
@@ -107,6 +108,7 @@ fun VideoTimeline(
     onAddMusic: () -> Unit = {},
     onAddText: () -> Unit = {},
     onAddPicture: () -> Unit = {},
+    onAddDesign: () -> Unit = {},
     onAddClips: () -> Unit = {},
     onAddVoice: () -> Unit = {},
     /** The "Cover" tile after the end of the video (hidden while something is selected). */
@@ -145,7 +147,8 @@ fun VideoTimeline(
     // Lanes, like a desktop editor: music, text, stickers & pictures, the video, voice-overs. Texts and pictures
     // that don't overlap in time share a row, so a lane only grows when things really overlap.
     val textRows = packRows(project.texts.filter { !it.isImage })
-    val picRows = packRows(project.texts.filter { it.isImage })
+    val picRows = packRows(project.texts.filter { it.isImage && !it.isDesign })
+    val designRows = packRows(project.texts.filter { it.isDesign })
     // Voice-overs: ones that overlap in time go on separate rows (each its own colour); the take being recorded
     // shows growing in the first row it fits.
     val live by vm.liveTake.collectAsState()
@@ -157,6 +160,7 @@ fun VideoTimeline(
         add(Lane(Icons.Outlined.MusicNote, "Add music", TEXT_H, onAddMusic))
         repeat(textRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.TextFields else null, "Add text", TEXT_H, onAddText)) }
         repeat(picRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.AddPhotoAlternate else null, "Add sticker or picture", TEXT_H, onAddPicture)) }
+        repeat(designRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.Category else null, "Add a design", TEXT_H, onAddDesign)) }
         add(Lane(Icons.Outlined.VideoLibrary, "Add clips", CLIP_H + 8.dp, onAddClips))
         repeat(voiceRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.Mic else null, "Add a voice", TEXT_H, onAddVoice)) }
         repeat(fxRows.size.coerceAtLeast(1)) { add(Lane(if (it == 0) Icons.Outlined.AutoAwesome else null, "Add an effect", TEXT_H, onAddFx)) }
@@ -168,12 +172,18 @@ fun VideoTimeline(
     var drag by remember { mutableStateOf<TimelineDrag?>(null) }
     val textTop = RULER_H + TEXT_H
     val picTop = textTop + TEXT_H * textRows.size.coerceAtLeast(1)
-    val videoTop = picTop + TEXT_H * picRows.size.coerceAtLeast(1)
+    val designTop = picTop + TEXT_H * picRows.size.coerceAtLeast(1)
+    val videoTop = designTop + TEXT_H * designRows.size.coerceAtLeast(1)
     fun laneTopOf(d: TimelineDrag): Dp = when {
         d.clipId != null -> videoTop + 4.dp
         else -> {
             val r = textRows.indexOfFirst { row -> row.any { it.id == d.textId } }
-            if (r >= 0) textTop + TEXT_H * r + 3.dp else picTop + TEXT_H * picRows.indexOfFirst { row -> row.any { it.id == d.textId } }.coerceAtLeast(0) + 3.dp
+            val pr = picRows.indexOfFirst { row -> row.any { it.id == d.textId } }
+            when {
+                r >= 0 -> textTop + TEXT_H * r + 3.dp
+                pr >= 0 -> picTop + TEXT_H * pr + 3.dp
+                else -> designTop + TEXT_H * designRows.indexOfFirst { row -> row.any { it.id == d.textId } }.coerceAtLeast(0) + 3.dp
+            }
         }
     }
     fun itemStartMs(d: TimelineDrag): Long = d.clipId?.let { id -> project.clipStarts()[project.clips.indexOfFirst { it.id == id }.coerceAtLeast(0)] }
@@ -262,6 +272,13 @@ fun VideoTimeline(
                 }
                 if (picRows.isEmpty()) Box(Modifier.width(totalDp).height(TEXT_H)) { EmptyLane(totalDp, "Tap to add sticker or picture", onAddPicture) }
                 picRows.forEach { row ->
+                    Box(Modifier.width(totalDp).height(TEXT_H).zIndex(if (row.any { it.id == drag?.textId }) 2f else 0f)) {
+                        row.forEach { t -> TextBar(vm, t, msPerDp, selected = selection == Selection.Text(t.id), drag = drag?.takeIf { it.textId == t.id }, callbacks = dragCallbacks) }
+                    }
+                }
+                // Designs made in Studio: pictures too, in their own lane.
+                if (designRows.isEmpty()) Box(Modifier.width(totalDp).height(TEXT_H)) { EmptyLane(totalDp, "Tap to add a design", onAddDesign) }
+                designRows.forEach { row ->
                     Box(Modifier.width(totalDp).height(TEXT_H).zIndex(if (row.any { it.id == drag?.textId }) 2f else 0f)) {
                         row.forEach { t -> TextBar(vm, t, msPerDp, selected = selection == Selection.Text(t.id), drag = drag?.takeIf { it.textId == t.id }, callbacks = dragCallbacks) }
                     }

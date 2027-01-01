@@ -172,6 +172,7 @@ import com.hinterlay.app.video.VideoText
 import com.hinterlay.app.video.VoiceOver
 import com.hinterlay.app.video.NoiseReduction
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.EmojiEmotions
@@ -284,6 +285,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
         if (uri != null) { vm.addPicture(uri, null, cutOutPick, if (cutOutPick) "Sticker" else "Picture"); panel = Panel.NONE }
     }
     var showStickers by remember { mutableStateOf(false) }
+    var showDesigns by remember { mutableStateOf(false) }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) { if (!vm.startVoice()) android.widget.Toast.makeText(context, "The microphone is busy", android.widget.Toast.LENGTH_SHORT).show() }
         else android.widget.Toast.makeText(context, "Allow the microphone to record a voice-over", android.widget.Toast.LENGTH_SHORT).show()
@@ -390,6 +392,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                     onAddMusic = { vm.select(Selection.None); panel = Panel.MUSIC },
                     onAddText = { vm.addText() },
                     onAddPicture = { vm.select(Selection.None); panel = Panel.ADD },
+                    onAddDesign = { showDesigns = true },
                     onAddClips = pickClips,
                     onAddVoice = recordVoice,
                     onZoom = { z -> msPerDp = (msPerDp / z).coerceIn(3f, 80f) },
@@ -405,7 +408,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                     if (panel == Panel.FX || panel == Panel.FX_ADD) FxPanel(vm, selFx, playhead)
                     else PanelContent(panel, vm, selText, selClip, selVoice, playhead, onPickMusic = { musicPicker.launch(arrayOf("audio/*")) },
                         onPickPicture = { cut -> cutOutPick = cut; picturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        onStickers = { showStickers = true })
+                        onStickers = { showStickers = true }, onDesigns = { showDesigns = true })
                 }
             }
             if (recording) RecordingBar(vm)
@@ -413,6 +416,11 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
         }
     }
 
+    if (showDesigns) com.hinterlay.app.ui.studio.DesignSheet(onDismiss = { showDesigns = false }) { f, item ->
+        showDesigns = false; panel = Panel.NONE
+        vm.addPicture(null, f, cutOut = false, label = item.name, design = item.ref)
+        com.hinterlay.app.cloud.Track.event("design_used_in_video")
+    }
     if (showStickers) StickerSheet(onDismiss = { showStickers = false }) { f ->
         showStickers = false; panel = Panel.NONE
         vm.addPicture(null, f, cutOut = false, label = "Sticker")
@@ -759,7 +767,7 @@ private fun ChipRow(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, c: VideoClip?, v: VoiceOver?, playhead: Long, onPickMusic: () -> Unit, onPickPicture: (Boolean) -> Unit, onStickers: () -> Unit) {
+private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, c: VideoClip?, v: VoiceOver?, playhead: Long, onPickMusic: () -> Unit, onPickPicture: (Boolean) -> Unit, onStickers: () -> Unit, onDesigns: () -> Unit) {
     val project by vm.project.collectAsState()
     val clock = rememberIconClock()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1029,7 +1037,10 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                     SecondaryButton("Cut-out sticker", { onPickPicture(true) }, icon = Icons.Outlined.ContentCut)
                     SecondaryButton("Whole picture", { onPickPicture(false) }, icon = Icons.Outlined.Image)
                 }
-                SecondaryButton("My stickers", onStickers, icon = Icons.Outlined.EmojiEmotions)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton("My stickers", onStickers, icon = Icons.Outlined.EmojiEmotions)
+                    SecondaryButton("My designs", onDesigns, icon = Icons.Outlined.Category)
+                }
             }
             Panel.NONE, Panel.FX, Panel.FX_ADD -> Unit
         }
