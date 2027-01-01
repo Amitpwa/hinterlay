@@ -1,0 +1,82 @@
+{
+ "out": "reel-linkedin.mp4",
+ "scenes": [
+  {
+   "type": "still",
+   "seconds": 2.7,
+   "image": "marketing/daily/2027-01-01/footage/hero_story.jpg",
+   "before": "marketing/daily/2027-01-01/footage/hero_before.jpg",
+   "before_s": 0.5,
+   "before_caption": "Your first photo of 2027",
+   "caption": "2027 name art. Behind you.",
+   "push": 0.0,
+   "caption_pos": "bottom"
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2027-01-01/footage/rec1_cfr.mp4",
+   "start": 2.0,
+   "seconds": 4.4,
+   "speed": 4.4,
+   "caption": "1. Type your name. Pick a font.",
+   "crop": [
+    128,
+    328,
+    824,
+    1030
+   ],
+   "width": 860,
+   "place_y": 430
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2027-01-01/footage/rec1_cfr.mp4",
+   "start": 22.4,
+   "seconds": 2.5,
+   "speed": 2.4,
+   "caption": "2. Tap today's date",
+   "crop": [
+    128,
+    328,
+    824,
+    1030
+   ],
+   "width": 860,
+   "place_y": 430
+  },
+  {
+   "type": "video",
+   "video": "marketing/daily/2027-01-01/footage/rec2_cfr.mp4",
+   "start": 2.2,
+   "seconds": 2.0,
+   "speed": 1,
+   "caption": "3. Make it big",
+   "crop": [
+    128,
+    328,
+    824,
+    1030
+   ],
+   "width": 860,
+   "place_y": 430
+  },
+  {
+   "type": "still",
+   "seconds": 1.4,
+   "image": "marketing/daily/2027-01-01/footage/hero_story.jpg",
+   "caption": "Export. It stays behind you.",
+   "push": 0.0,
+   "caption_pos": "bottom"
+  },
+  {
+   "type": "card",
+   "seconds": 2.6,
+   "lines": [
+    "HINTERLAY",
+    "The cut-out runs on the phone",
+    "Free on Google Play",
+    "Made by Ashutosh Pandey"
+   ]
+  }
+ ]
+}
