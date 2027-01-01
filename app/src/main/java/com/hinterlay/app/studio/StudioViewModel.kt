@@ -442,25 +442,70 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Export --------------------------------------------------------------------------------------
 
-    /** Renders the current frame at [scale] into a file in the cache (PNG keeps see-through parts). */
-    suspend fun export(scale: Float, png: Boolean): File? = withContext(Dispatchers.Default) {
+    /** Renders the current frame into a file in the cache: PNG keeps see-through parts, JPG is on white, SVG stays vector. */
+    suspend fun export(scale: Float, format: ExportFormat): File? = withContext(Dispatchers.Default) {
         runCatching {
             val f = _ui.value.frame
-            val bmp = StudioRender.renderFrame(f, scale)
             val dir = File(ctx.cacheDir, "exports").apply { mkdirs() }
             val safe = f.name.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifEmpty { "Design" }.replace(' ', '_')
-            val out = File(dir, "${safe}_${System.currentTimeMillis()}.${if (png) "png" else "jpg"}")
-            out.outputStream().use {
-                if (png) bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
-                else {
-                    // JPG has no see-through: put it on white.
-                    val flat = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
-                    android.graphics.Canvas(flat).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(bmp, 0f, 0f, null) }
-                    flat.compress(Bitmap.CompressFormat.JPEG, 95, it)
+            val out = File(dir, "${safe}_${System.currentTimeMillis()}.${format.ext}")
+            if (format == ExportFormat.SVG) StudioSvg.save(f, out)
+            else {
+                val bmp = StudioRender.renderFrame(f, scale)
+                out.outputStream().use {
+                    if (format == ExportFormat.PNG) bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    else {
+                        // JPG has no see-through: put it on white.
+                        val flat = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
+                        android.graphics.Canvas(flat).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(bmp, 0f, 0f, null) }
+                        flat.compress(Bitmap.CompressFormat.JPEG, 95, it)
+                    }
                 }
             }
-            com.hinterlay.app.cloud.Track.event("design_exported", "format" to if (png) "png" else "jpg", "scale" to scale.toString())
+            com.hinterlay.app.cloud.Track.event("design_exported", "format" to format.ext, "scale" to scale.toString())
             out
         }.getOrNull()
     }
+
+    /**
+     * Puts an exported file where people look for it: pictures in Pictures/Hinterlay (shown in the gallery),
+     * SVG in Download/Hinterlay (galleries don't show SVG). Returns the folder name for the message, or null.
+     */
+    suspend fun saveOut(file: File, format: ExportFormat): String? = withContext(Dispatchers.IO) {
+        val r = ctx.contentResolver
+        val svg = format == ExportFormat.SVG
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, format.mime)
+            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, (if (svg) android.os.Environment.DIRECTORY_DOWNLOADS else android.os.Environment.DIRECTORY_PICTURES) + "/Hinterlay")
+            put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val collection = if (svg) android.provider.MediaStore.Downloads.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        else android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri = r.insert(collection, values) ?: return@withContext null
+        try {
+            r.openOutputStream(uri)?.use { o -> file.inputStream().use { it.copyTo(o) } } ?: error("no stream")
+            values.clear(); values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+            r.update(uri, values, null, null)
+            if (svg) "Download/Hinterlay" else "Pictures/Hinterlay"
+        } catch (e: Exception) {
+            r.delete(uri, null, null); null
+        }
+    }
+
+    fun shareIntent(file: File, format: ExportFormat): android.content.Intent {
+        val uri = com.hinterlay.app.export.Exporter.contentUri(ctx, file)
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = format.mime
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return android.content.Intent.createChooser(send, "Share design")
+    }
+}
+
+enum class ExportFormat(val label: String, val ext: String, val mime: String) {
+    PNG("PNG · see-through", "png", "image/png"),
+    JPG("JPG · smaller", "jpg", "image/jpeg"),
+    SVG("SVG · vector", "svg", "image/svg+xml"),
 }

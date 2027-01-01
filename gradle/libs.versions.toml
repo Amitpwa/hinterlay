@@ -20,6 +20,7 @@ mlkitLabeling = "16.0.8"
 palette = "1.0.0"
 camerax = "1.4.2"
 clarity = "3.10.0"
+graphicsPath = "1.0.1"
 # Play-services (unbundled) ML Kit: the models live in Google Play services, not in the APK (saves ~25 MB per device).
 mlkitFace = "17.1.0"
 # AR: SceneView 3.6.0 is the newest release built with Kotlin <= 2.2 (2.1.21), so its metadata is
@@ -64,6 +65,7 @@ mlkit-image-labeling = { group = "com.google.android.gms", name = "play-services
 androidx-palette = { group = "androidx.palette", name = "palette-ktx", version.ref = "palette" }
 
 clarity = { group = "com.microsoft.clarity", name = "clarity-compose", version.ref = "clarity" }
+androidx-graphics-path = { group = "androidx.graphics", name = "graphics-path", version.ref = "graphicsPath" }
 camerax-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
 camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }

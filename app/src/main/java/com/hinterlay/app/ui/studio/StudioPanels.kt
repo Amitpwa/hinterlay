@@ -484,19 +484,20 @@ fun RenameDialog(current: String, onDone: (String?) -> Unit) {
 fun ExportSheet(vm: StudioViewModel, frame: Frame, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var png by remember { mutableStateOf(frame.background == null) }
+    var format by remember { mutableStateOf(if (frame.background == null) com.hinterlay.app.studio.ExportFormat.PNG else com.hinterlay.app.studio.ExportFormat.JPG) }
     var scale by remember { mutableStateOf(2f) }
     var busy by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf<String?>(null) }
+    val svg = format == com.hinterlay.app.studio.ExportFormat.SVG
     fun run(share: Boolean) {
         val go = {
             busy = true
             scope.launch {
-                val file = vm.export(scale, png)
+                val file = vm.export(scale, format)
+                if (file == null) { busy = false; done = "Couldn't make the file. Please try again."; return@launch }
+                if (share) context.startActivity(vm.shareIntent(file, format))
+                else done = vm.saveOut(file, format)?.let { "Saved to $it." } ?: "Couldn't save the file."
                 busy = false
-                if (file == null) { done = "Couldn't make the picture. Please try again."; return@launch }
-                if (share) context.startActivity(android.content.Intent.createChooser(com.hinterlay.app.export.Exporter.shareIntent(context, file), "Share design"))
-                else done = if (com.hinterlay.app.export.Exporter.saveToGallery(context, file)) "Saved to your gallery." else "Couldn't save to the gallery."
             }
         }
         val activity = context.findActivity()
@@ -505,20 +506,23 @@ fun ExportSheet(vm: StudioViewModel, frame: Frame, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Export ${frame.name}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.privatePhoto())
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(png, { png = true }, { Text("PNG · see-through") })
-                Chip(!png, { png = false }, { Text("JPG · smaller") })
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.hinterlay.app.studio.ExportFormat.entries.forEach { f -> Chip(format == f, { format = f; done = null }, { Text(f.label) }) }
+            }
+            if (svg) Text(
+                "Sharp at any size. Opens in Figma, Illustrator, Inkscape and browsers. Text is kept as outlines, so it looks the same everywhere but can't be retyped there.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            ) else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1f, 2f, 3f, 4f).forEach { k -> Chip(scale == k, { scale = k }, { Text("${k.roundToInt()}x") }) }
+                }
+                Text("${(frame.w * scale).roundToInt()} × ${(frame.h * scale).roundToInt()} px", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1f, 2f, 3f, 4f).forEach { k -> Chip(scale == k, { scale = k }, { Text("${k.roundToInt()}x") }) }
-            }
-            Text("${(frame.w * scale).roundToInt()} × ${(frame.h * scale).roundToInt()} px", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(if (busy) "Making…" else "Save to gallery", onClick = { run(false) }, enabled = !busy)
+                PrimaryButton(if (busy) "Making…" else if (svg) "Save to Downloads" else "Save to gallery", onClick = { run(false) }, enabled = !busy)
                 SecondaryButton("Share", onClick = { run(true) }, enabled = !busy)
             }
             done?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }
-

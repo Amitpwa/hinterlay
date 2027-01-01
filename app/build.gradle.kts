@@ -163,6 +163,7 @@ dependencies {
     implementation(libs.mlkit.image.labeling)
     implementation(libs.androidx.palette)
     implementation(libs.clarity)
+    implementation(libs.androidx.graphics.path)
     implementation(libs.camerax.core)
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
