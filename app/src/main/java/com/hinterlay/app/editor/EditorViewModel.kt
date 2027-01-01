@@ -123,6 +123,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     /** A style picked from Inspire, applied to the first text layer of the next photo. */
     var pendingPreset: com.hinterlay.app.cloud.Preset? = null
 
+    /** The look of the last edit, put on the next photo ("Same style, new photo"). */
+    var pendingStyle: CarriedStyle? = null
+
+    /** What the open edit can hand on to another photo. */
+    fun currentStyle(): CarriedStyle? = SameStyle.of(_state.value)
+
     /** When true, the next photo opens in depth-clock mode (a live clock behind the subject). */
     var pendingClock: Boolean = false
 
@@ -143,7 +149,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun hasPendingLoadIntent(): Boolean =
         pendingClock || pendingRestore != null || pendingForeground != null ||
-            pendingSubjectMask != null || pendingPreset != null
+            pendingSubjectMask != null || pendingPreset != null || pendingStyle != null
 
     fun load(uri: Uri) {
         if (uri == loadedUri && !hasPendingLoadIntent()) return
@@ -254,7 +260,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 markClean()
                 return@launch
             }
-            val added = if (preset != null) preset.toLayers(nextId, foreground != null).also { nextId += it.size }
+            val style = pendingStyle
+            pendingStyle = null
+            val carried = style?.let { SameStyle.carryOver(it.layers, foreground != null).map { l -> l.copy(id = nextId++) } }
+            val added = if (!carried.isNullOrEmpty()) carried
+            else if (preset != null) preset.toLayers(nextId, foreground != null).also { nextId += it.size }
             else listOf(TextLayer(id = nextId++, text = DEFAULT_TEXT, behindSubject = foreground != null))
             val first = added.first()
             _state.update {
@@ -265,13 +275,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     layers = added.map { fitToWidth(it, source.width) },
                     selectedId = first.id,
                     // A template can bring a look and a few photo tools along with the text.
-                    adjust = preset?.adjust ?: it.adjust,
-                    fx = preset?.fx ?: it.fx,
-                    // A template is already a finished design, so the instant designs stay closed.
-                    instant = preset == null && InstantDesigns.wanted(getApplication()),
+                    adjust = style?.adjust ?: preset?.adjust ?: it.adjust,
+                    fx = style?.fx ?: preset?.fx ?: it.fx,
+                    // A carried style is already a finished design, so the instant designs stay closed.
+                    instant = style == null && preset == null && InstantDesigns.wanted(getApplication()),
                 )
             }
-            if (preset != null) ensureSmooth()
+            if (preset != null || style != null) ensureSmooth()
             scheduleFx()
             markClean()
         }

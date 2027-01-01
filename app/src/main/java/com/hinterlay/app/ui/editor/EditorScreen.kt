@@ -79,6 +79,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.ViewInAr
@@ -194,6 +195,8 @@ fun EditorScreen(
     uri: Uri, vm: EditorViewModel,
     /** Another photo shared into the app: it opens once this edit is saved or let go. */
     incoming: Uri?, onKeepEditing: () -> Unit,
+    /** "Same style, new photo" on the export result: pick another photo and start it with this design. */
+    onSameStyle: () -> Unit,
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -727,6 +730,7 @@ fun EditorScreen(
                 context.safeStart(Referral.shareIntent(context, file))
             },
             onSticker = { showStickerChoice = true },
+            onSameStyle = onSameStyle,
             onWallpaper = {
                 scope.launch {
                     if (vm.prepareWallpaper()) context.safeStart(WallpaperStore.setIntent(context))
@@ -1740,6 +1744,7 @@ private fun ExportDialog(
     onWhatsapp: (java.io.File) -> Unit,
     onWallpaper: () -> Unit,
     onSticker: () -> Unit,
+    onSameStyle: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val adRunning = ad != null && adSecondsLeft > 0
@@ -1821,6 +1826,11 @@ private fun ExportDialog(
                         SecondaryButton(
                             "WhatsApp status", onClick = { onWhatsapp(state.file) },
                             icon = Icons.Outlined.Share, modifier = Modifier.fillMaxWidth(),
+                        )
+                        // The reason to come back: the design just made, on the next photo.
+                        SecondaryButton(
+                            "Same style, new photo", onClick = onSameStyle,
+                            icon = Icons.Outlined.PhotoLibrary, modifier = Modifier.fillMaxWidth(),
                         )
                         val inviteContext = LocalContext.current
                         com.hinterlay.app.ui.components.TonalButton(

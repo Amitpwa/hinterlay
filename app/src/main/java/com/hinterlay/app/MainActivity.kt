@@ -278,6 +278,23 @@ private fun HinterlayRoot(
         shareCount++
         onShareHandled()
     }
+    // "Same style, new photo": the finished edit's design waits here while the picker is open. The export
+    // already saved that edit to the Library, so the editor can move straight to the new photo.
+    var styleToCarry by remember { mutableStateOf<com.hinterlay.app.editor.CarriedStyle?>(null) }
+    val stylePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { picked ->
+        val style = styleToCarry
+        styleToCarry = null
+        if (picked != null && style != null) {
+            editor.reset()
+            editor.pendingPreset = null
+            editor.pendingStyle = style
+            editingUri = picked
+            shareCount++ // a fresh editor for the new photo
+            com.hinterlay.app.cloud.Track.event("same_style_used", "layers" to style.layers.size.toString())
+        }
+    }
     // With an edit open, the editor first asks what to do with unsaved changes (see EditorScreen's incoming).
     LaunchedEffect(pendingShare) { if (pendingShare != null && editingUri == null) openShared(pendingShare) }
 
@@ -308,7 +325,10 @@ private fun HinterlayRoot(
     val uri = editingUri
     if (uri != null) {
         androidx.compose.runtime.key(shareCount) {
-            EditorScreen(uri = uri, vm = editor, incoming = pendingShare, onKeepEditing = onShareHandled, onExit = {
+            EditorScreen(uri = uri, vm = editor, incoming = pendingShare, onKeepEditing = onShareHandled, onSameStyle = {
+                styleToCarry = editor.currentStyle()
+                stylePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }, onExit = {
                 if (pendingShare != null) openShared(pendingShare)
                 else {
                     editor.reset()
