@@ -1,0 +1,107 @@
+{
+ "out": "reel.mp4",
+ "linkedin": "linkedin-4x5.mp4",
+ "bpm": 120,
+ "scenes": [
+  {
+   "type": "hook",
+   "seconds": 1.5,
+   "image": "marketing/trends/2027-01-02/r1-big-word/footage/result.jpg",
+   "before": "marketing/trends/2027-01-02/r1-big-word/footage/before.jpg",
+   "before_s": 0.5,
+   "title": "Big word behind you",
+   "sub": "the travel trend"
+  },
+  {
+   "type": "versus",
+   "seconds": 2.5,
+   "theirs_label": "The usual way",
+   "theirs": [
+    "Add the text",
+    "Duplicate the photo",
+    "Remove the background",
+    "Put the cut-out on top",
+    "Line it all up"
+   ],
+   "ours_label": "In Hinterlay",
+   "ours": [
+    "Type",
+    "Font",
+    "Size"
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r1-big-word/footage/rec_type_font.mp4",
+   "start": 3.0,
+   "end": 10.0,
+   "seconds": 3,
+   "crop": [
+    0,
+    280,
+    1080,
+    1740
+   ],
+   "step": 1,
+   "total": 3,
+   "label": "type",
+   "taps": [
+    3.3
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r1-big-word/footage/rec_type_font.mp4",
+   "start": 27.5,
+   "end": 32.8,
+   "seconds": 2,
+   "crop": [
+    0,
+    280,
+    1080,
+    1980
+   ],
+   "step": 2,
+   "total": 3,
+   "label": "font",
+   "taps": [
+    28.2,
+    31.6
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r1-big-word/footage/rec_size_export.mp4",
+   "start": 1.8,
+   "end": 8.4,
+   "seconds": 2.5,
+   "crop": [
+    0,
+    160,
+    1080,
+    2100
+   ],
+   "step": 3,
+   "total": 3,
+   "label": "size, export",
+   "taps": [
+    2.0,
+    4.5,
+    6.0,
+    6.8
+   ]
+  },
+  {
+   "type": "result",
+   "seconds": 2,
+   "image": "marketing/trends/2027-01-02/r1-big-word/footage/result.jpg",
+   "caption": "Save this for your next Story"
+  },
+  {
+   "type": "end",
+   "seconds": 2.5,
+   "title": "Free on Google Play",
+   "ask": "Send this to a friend who travels"
+  }
+ ]
+}

@@ -273,7 +273,7 @@ class Rec:
         rise_text(img, s["label"], sans(58, 600), 214, 355, prog(t, 0, .35))
         if self.speed > 1.25:
             lab = f"{self.speed:.0f}x" if self.speed >= 2 else f"{self.speed:.1f}x"
-            pill(img, lab, sans(26, 600), self.pos[0] + self.size[0] - 56, self.pos[1] + 46, 1, pad=(18, 10))
+            pill(img, lab, sans(30, 600), W - 146, 334, prog(t, 0, .35), pad=(22, 12))  # header row: never covers the app
         return img
 
 
