@@ -6,19 +6,27 @@ with features in 2.8. Step counts on the card are counted from the recording, no
 No creator credit line: the format is common and nothing of another creator's is reused (D-004, public repo).
 Hashtags: 5 at most (STRATEGY §13), so #effect from the brief is dropped.
 
-Status: the reels are NOT rendered yet (emulator busy with another session when this was written).
+Status (rendered 2027-01-02, emulator, 2.8 capture build; every hook and result is a real app export):
+- r1-big-word/reel.mp4 (16 s) + linkedin-4x5.mp4: card "The usual way 5 steps / In Hinterlay 3 steps" (type, font, size).
+- r2-word-grows-video/reel.mp4 (19.5 s) + 4:5: card "In other apps 6 steps / In Hinterlay 3 steps" (text, font, grow).
+- r4-outline-effect/reel.mp4 (13.5 s) + 4:5: card "In other apps 4 steps / In Hinterlay 2 steps" (Effects, Outline).
+- Reel 3 (depth clock) NOT made: setting the live wallpaper on the shared emulator changes every session's
+  home/lock screen; needs the owner's OK (or record it on a spare device).
+- The outline reel's export step ends at the Export sheet: the emulator's screen recorder lost the app picture
+  while the video exported (screenshots at the same moment showed the normal progress dialog).
+Suggested order: r1 Saturday (#NameBehindYou day), r4 and r2 on weekdays. Post the 4:5 cut of r1 on LinkedIn.
 
 ---
 
 ## Reel 1: Big word behind you (travel trend), photo editor
 
-On screen per step: "photo" → "type" → "font" → "done"
+On screen per step: "type" → "font" → "size, export" (word used: VACATION)
 
 Caption:
 I've been getting a lot of questions about this big-word-behind-you effect ✈️🌴, so here's the full step-by-step breakdown 🧡
 Save this tutorial and try it for your next Story! 👇🏽
 
-📂 Stack: open photo → type the place → pick a font
+📂 Stack: open photo → type the place → pick a font → make it big
 📎 Tools: your Phone, Hinterlay
 
 Just try it out. It's worth it!
@@ -30,15 +38,15 @@ Alt text: A woman in a yellow dress on a white street, with a giant word written
 
 ---
 
-## Reel 2: Words behind you on a video, video editor (photo clip until a real moving clip is shot, D-007)
+## Reel 2: Word grows behind you, video editor (photo clip with Zoom in; a real moving clip is still needed for a moving-person version, D-007)
 
-On screen: "clip" → "text" → "behind" → "export"
+On screen: "add text" → "type a word" → "font" → "size at the start" → "bigger at the end" → "export" (word used: SUNDAY)
 
 Caption:
-I've been getting a lot of questions about this words-behind-you video effect 🎬✨, so here's the full step-by-step breakdown 🧡
+I've been getting a lot of questions about this growing-word-behind-you effect 🎬✨, so here's the full step-by-step breakdown 🧡
 Save this tutorial and try it for your next reel! 👇🏽
 
-📂 Stack: add a clip → add text → switch on "behind the subject" → export
+📂 Stack: add a photo or clip → add text (it goes behind you by itself) → pick a font → set the size at the start and the end → export
 📎 Tools: your Phone, Hinterlay
 
 Just try it out. It's worth it!
@@ -48,7 +56,7 @@ Comment "TEXT" and I'll send you the link. Free on Google Play, link in bio.
 
 ---
 
-## Reel 3: Depth clock wallpaper
+## Reel 3: Depth clock wallpaper (caption ready, reel NOT made yet)
 
 On screen: "photo" → "clock" → "frame" → "set"
 
@@ -101,7 +109,7 @@ draws the preview and the export, so what you see is what you save.
 Doing it on the phone was a deliberate choice: the cut-out runs on your phone, so a selfie doesn't need to go to a
 server to get the effect.
 
-One number: the 2.8 update shipped on 31 December, and this flow is the same in it as in the reel.
+One number: 3 steps in the recording (type, pick a font, make it big), against about 5 the usual way.
 
 What trend should we make one tap next?
 

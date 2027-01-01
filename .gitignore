@@ -20,3 +20,7 @@ releases/
 /app/release/
 
 /playStoreFiles/
+
+# trend reel composer scratch
+marketing/trends/**/preview_*.png
+marketing/trends/**/_score.wav

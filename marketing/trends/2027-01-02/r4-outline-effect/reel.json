@@ -1,0 +1,104 @@
+{
+ "out": "reel.mp4",
+ "linkedin": "linkedin-4x5.mp4",
+ "bpm": 120,
+ "scenes": [
+  {
+   "type": "hook",
+   "seconds": 1.5,
+   "video": "marketing/trends/2027-01-02/r4-outline-effect/footage/result.mp4",
+   "video_start": 0.0,
+   "before": "marketing/trends/2027-01-02/r4-outline-effect/footage/before.jpg",
+   "before_s": 0.5,
+   "title": "The white outline effect",
+   "sub": "sticker line around you"
+  },
+  {
+   "type": "versus",
+   "seconds": 2.5,
+   "theirs_label": "In other apps",
+   "theirs": [
+    "Duplicate the clip",
+    "Remove the background",
+    "Add a white stroke",
+    "Put it on top"
+   ],
+   "ours_label": "In Hinterlay",
+   "ours": [
+    "Effects",
+    "Outline"
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r4-outline-effect/footage/rec_editor.mp4",
+   "start": 11.5,
+   "end": 14.5,
+   "seconds": 1.5,
+   "crop": [
+    0,
+    260,
+    1080,
+    1860
+   ],
+   "step": 1,
+   "total": 2,
+   "label": "effects",
+   "taps": [
+    11.9
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r4-outline-effect/footage/rec_editor.mp4",
+   "start": 25.8,
+   "end": 30.0,
+   "seconds": 2,
+   "crop": [
+    0,
+    260,
+    1080,
+    1860
+   ],
+   "step": 2,
+   "total": 2,
+   "label": "outline",
+   "taps": [
+    26.2
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r4-outline-effect/footage/rec_editor.mp4",
+   "start": 39.8,
+   "end": 44.9,
+   "seconds": 1.5,
+   "crop": [
+    0,
+    260,
+    1080,
+    1860
+   ],
+   "step": 2,
+   "total": 2,
+   "label": "export",
+   "taps": [
+    40.2,
+    44.4
+   ]
+  },
+  {
+   "type": "result",
+   "seconds": 2,
+   "video": "marketing/trends/2027-01-02/r4-outline-effect/footage/result.mp4",
+   "video_start": 0.0,
+   "caption": "Save this for your next reel"
+  },
+  {
+   "type": "end",
+   "seconds": 2.5,
+   "title": "Free on Google Play",
+   "ask": "Send this to a friend who edits"
+  }
+ ]
+}
