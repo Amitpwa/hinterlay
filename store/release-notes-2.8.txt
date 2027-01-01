@@ -1,0 +1,35 @@
+<en-US>
+• Instant designs: open a photo, type a name or a word, and pick from three finished looks
+• Festival looks for Sankranti, Republic Day, Valentine's Day, Eid and Holi appear when the day is near
+• More ideas now brings new fonts every time, made for the photo you have open
+• Share a photo to Hinterlay while it's already open and it opens right away
+• Fixed a crash when smoothing small photos
+</en-US>
+<es-419>
+• Diseños al instante: abre una foto, escribe un nombre o una palabra y elige entre tres estilos listos
+• Estilos para fechas especiales, como San Valentín, que aparecen cuando se acerca el día
+• More ideas ahora trae fuentes nuevas cada vez, pensadas para la foto que tienes abierta
+• Comparte una foto con Hinterlay aunque ya esté abierta y se abrirá al momento
+• Corregimos un cierre inesperado al suavizar fotos pequeñas
+</es-419>
+<hi-IN>
+• झटपट डिज़ाइन: फ़ोटो खोलें, नाम या कोई शब्द लिखें और तीन तैयार लुक में से चुनें
+• संक्रांति, गणतंत्र दिवस, वैलेंटाइन डे, ईद और होली के लुक, जो त्योहार पास आने पर दिखते हैं
+• More ideas अब हर बार नए फ़ॉन्ट लाता है, आपकी खुली फ़ोटो के हिसाब से
+• Hinterlay खुला हो तब भी फ़ोटो शेयर करें, वह तुरंत खुलेगी
+• छोटी फ़ोटो पर Smooth इस्तेमाल करने से ऐप बंद होने की दिक्कत ठीक की गई
+</hi-IN>
+<id>
+• Desain instan: buka foto, tulis nama atau kata, lalu pilih dari tiga gaya siap pakai
+• Gaya untuk hari spesial, seperti Valentine dan Idulfitri, muncul saat harinya mendekat
+• More ideas kini selalu membawa font baru, sesuai foto yang sedang kamu buka
+• Bagikan foto ke Hinterlay saat aplikasi sudah terbuka, dan fotonya langsung terbuka
+• Memperbaiki aplikasi yang tertutup saat menghaluskan foto kecil
+</id>
+<pt-BR>
+• Designs instantâneos: abra uma foto, digite um nome ou uma palavra e escolha entre três visuais prontos
+• Visuais para datas especiais, como o Valentine's Day, aparecem quando o dia se aproxima
+• More ideas agora traz fontes novas a cada vez, pensadas para a foto aberta
+• Compartilhe uma foto com o Hinterlay mesmo já aberto e ela abre na hora
+• Corrigimos um fechamento inesperado ao suavizar fotos pequenas
+</pt-BR>

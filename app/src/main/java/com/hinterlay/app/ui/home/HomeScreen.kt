@@ -110,7 +110,7 @@ fun CreateTab(
     // all-time favourites, which always stay.
     val heroItems = remember(all) {
         val photos = all.filter { it.preset.photo != null }
-        val favourites = listOf("p1", "p14", "p9", "p5", "p13", "p6", "p16").mapNotNull { id -> photos.firstOrNull { it.id == id } }
+        val favourites = listOf("p14", "p9", "p5", "p13", "p6", "p16").mapNotNull { id -> photos.firstOrNull { it.id == id } }
         (photos.filterNot { it in favourites }.take(HERO_NEWEST) + favourites).distinctBy { it.id }.ifEmpty { photos.take(6) }
     }
     val trending = remember(all) { all.filter { it.preset.photo != null }.filterNot { it in heroItems }.take(8) }

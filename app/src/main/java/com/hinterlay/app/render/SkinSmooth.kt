@@ -18,6 +18,8 @@ object SkinSmooth {
         val k = MAX_SIDE.toFloat() / max(source.width, source.height)
         val w = max(2, (source.width * minOf(1f, k)).roundToInt())
         val h = max(2, (source.height * minOf(1f, k)).roundToInt())
+        // A photo that is already this small comes back as itself, not as a copy: it must never be recycled here,
+        // because the editor is still showing it. The same goes for the cut-out below.
         val base = Bitmap.createScaledBitmap(source, w, h, true)
 
         // Blur by shrinking and enlarging with filtering (two rounds for a soft, even result).
@@ -33,7 +35,7 @@ object SkinSmooth {
         val bl = IntArray(w * h).also { blurred.getPixels(it, 0, w, 0, 0, w, h) }
         val subj: IntArray? = foreground?.let {
             val f = Bitmap.createScaledBitmap(it, w, h, true)
-            IntArray(w * h).also { arr -> f.getPixels(arr, 0, w, 0, 0, w, h) }.also { f.recycle() }
+            IntArray(w * h).also { arr -> f.getPixels(arr, 0, w, 0, 0, w, h) }.also { _ -> if (f !== it) f.recycle() }
         }
 
         val alpha = IntArray(w * h)
@@ -63,7 +65,8 @@ object SkinSmooth {
             val c = bl[i]
             Color.argb(Color.alpha(sp[i]), Color.red(c), Color.green(c), Color.blue(c))
         }
-        base.recycle(); blurred.recycle()
+        if (base !== source) base.recycle()
+        blurred.recycle()
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
 

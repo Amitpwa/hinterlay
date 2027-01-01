@@ -83,6 +83,8 @@ data class EditorUiState(
     // Depth-clock mode: non-null means a live clock is slipped behind the subject, styled here and
     // applied as a wallpaper. Null = ordinary photo editing.
     val clock: com.hinterlay.app.wallpaper.DepthClockConfig? = null,
+    // A new photo just opened: offer finished designs straight away (see InstantDesigns).
+    val instant: Boolean = false,
 ) {
     val selected: TextLayer? get() = layers.firstOrNull { it.id == selectedId }
     val subjectEdit: Compositor.SubjectEdit? get() = if (subjectMask != null || smooth != null) Compositor.SubjectEdit(subjectMask, plate, smooth) else null
@@ -121,6 +123,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     /** A style picked from Inspire, applied to the first text layer of the next photo. */
     var pendingPreset: com.hinterlay.app.cloud.Preset? = null
 
+    /** The look of the last edit, put on the next photo ("Same style, new photo"). */
+    var pendingStyle: CarriedStyle? = null
+
+    /** What the open edit can hand on to another photo. */
+    fun currentStyle(): CarriedStyle? = SameStyle.of(_state.value)
+
     /** When true, the next photo opens in depth-clock mode (a live clock behind the subject). */
     var pendingClock: Boolean = false
 
@@ -141,7 +149,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun hasPendingLoadIntent(): Boolean =
         pendingClock || pendingRestore != null || pendingForeground != null ||
-            pendingSubjectMask != null || pendingPreset != null
+            pendingSubjectMask != null || pendingPreset != null || pendingStyle != null
 
     fun load(uri: Uri) {
         if (uri == loadedUri && !hasPendingLoadIntent()) return
@@ -151,6 +159,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = EditorUiState()
         // A new photo starts a new history (it used to carry over the last photo's tool steps).
         toolUndo.clear(); toolRedo.clear(); toolEntry = null; lastLayers = null
+        scene = null; magicWords = ""; lastMagic = null
+        aiJob?.cancel()
         loadJob = viewModelScope.launch {
             val source = try {
                 ImageLoader.decode(getApplication(), uri)
@@ -163,9 +173,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(source = source, phase = Phase.Detecting, statusText = "Finding the subject…") }
 
             // AI ideas run alongside subject detection and never block editing.
-            viewModelScope.launch {
+            aiJob = viewModelScope.launch {
                 runCatching { SmartSuggest.analyze(source) }.getOrNull()?.let { s ->
-                    _state.update { it.copy(suggestions = s.words, palette = s.palette, labels = s.labels) }
+                    if (_state.value.source === source) _state.update { it.copy(suggestions = s.words, palette = s.palette, labels = s.labels) }
                 }
             }
 
@@ -250,7 +260,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 markClean()
                 return@launch
             }
-            val added = if (preset != null) preset.toLayers(nextId, foreground != null).also { nextId += it.size }
+            val style = pendingStyle
+            pendingStyle = null
+            val carried = style?.let { SameStyle.carryOver(it.layers, foreground != null).map { l -> l.copy(id = nextId++) } }
+            val added = if (!carried.isNullOrEmpty()) carried
+            else if (preset != null) preset.toLayers(nextId, foreground != null).also { nextId += it.size }
             else listOf(TextLayer(id = nextId++, text = DEFAULT_TEXT, behindSubject = foreground != null))
             val first = added.first()
             _state.update {
@@ -261,11 +275,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     layers = added.map { fitToWidth(it, source.width) },
                     selectedId = first.id,
                     // A template can bring a look and a few photo tools along with the text.
-                    adjust = preset?.adjust ?: it.adjust,
-                    fx = preset?.fx ?: it.fx,
+                    adjust = style?.adjust ?: preset?.adjust ?: it.adjust,
+                    fx = style?.fx ?: preset?.fx ?: it.fx,
+                    // A carried style is already a finished design, so the instant designs stay closed.
+                    instant = style == null && preset == null && InstantDesigns.wanted(getApplication()),
                 )
             }
-            if (preset != null) ensureSmooth()
+            if (preset != null || style != null) ensureSmooth()
             scheduleFx()
             markClean()
         }
@@ -284,33 +300,52 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Do magic ---------------------------------------------------------------------
 
+    // What was understood about the photo, and the photo it belongs to (a crop or heal makes a new one).
     private var scene: com.hinterlay.app.ai.Scene? = null
-    private var magicRound = 0
+    private var sceneSource: Bitmap? = null
+    private var aiJob: Job? = null
+    /** The last design applied, so picking another one replaces it as long as it is untouched. */
+    private var lastMagic: TextLayer? = null
+    /** The user's own words for this photo's designs ("" = the app's ideas). */
+    var magicWords = ""
 
-    /** Reads the photo and returns the next three complete text suggestions. more moves on to a fresh set. */
-    suspend fun magic(more: Boolean): List<com.hinterlay.app.ai.MagicStyle> {
+    /** Three complete text designs for this photo. Each [round] is a fresh set; [own] words are used as typed. */
+    suspend fun magic(round: Int, own: String): List<com.hinterlay.app.ai.MagicStyle> {
+        // The photo's labels usually arrive within a moment of opening; without them every photo looks the same.
+        if (_state.value.labels.isEmpty()) kotlinx.coroutines.withTimeoutOrNull(2_000) { aiJob?.join() }
         val s = _state.value
         val src = s.source ?: return emptyList()
         return withContext(Dispatchers.Default) {
-            val sc = scene ?: com.hinterlay.app.ai.Magic.analyze(src, s.foreground, s.labels, s.palette).also { scene = it }
-            if (more) magicRound++ else magicRound = 0
-            com.hinterlay.app.cloud.Track.event(if (more) "magic_more" else "magic_opened")
-            com.hinterlay.app.ai.Magic.suggest(sc, magicRound)
+            val sc = scene?.takeIf { sceneSource === src && it.labels == s.labels }
+                ?: com.hinterlay.app.ai.Magic.analyze(src, s.foreground, s.labels, s.palette).also { scene = it; sceneSource = src }
+            com.hinterlay.app.ai.Magic.suggest(sc, round, own = own)
         }
     }
 
-    /** Applies a suggestion to the photo. Replaces the first untouched "HELLO" or adds a new text. */
+    /** The instant designs were used or closed. */
+    fun instantDone(used: Boolean) {
+        if (!_state.value.instant) return
+        _state.update { it.copy(instant = false) }
+        InstantDesigns.onClosed(getApplication(), used)
+        if (!used) com.hinterlay.app.cloud.Track.event("instant_skipped")
+    }
+
+    /** Applies a suggestion to the photo. Replaces the untouched sample text or design, or adds a new text. */
     fun applyMagic(style: com.hinterlay.app.ai.MagicStyle) {
         val s = _state.value
         val src = s.source ?: return
-        val first = s.layers.firstOrNull { it.text == DEFAULT_TEXT || it.text == "HELLO" }
+        val first = s.layers.firstOrNull { it.text == DEFAULT_TEXT || it.text == "HELLO" || it == lastMagic }
         val base = style.layer.copy(id = first?.id ?: nextId++, behindSubject = style.layer.behindSubject && s.foreground != null)
-        val fitted = fitToWidth(base, src.width)
+        val fitted = fitDesign(base, src.width, src.height)
         _state.update { st ->
             val list = if (first != null) st.layers.map { if (it.id == first.id) fitted else it } else st.layers + fitted
             st.copy(layers = list, selectedId = fitted.id)
         }
-        com.hinterlay.app.cloud.Track.event("magic_applied", "font" to style.layer.font.name)
+        lastMagic = fitted
+        com.hinterlay.app.cloud.Track.event(
+            "magic_applied", "font" to style.layer.font.name,
+            "instant" to s.instant.toString(), "own_words" to magicWords.isNotBlank().toString(), // never the words themselves
+        )
     }
     /** Draws a small preview of a suggestion on the photo. */
     fun magicPreview(style: com.hinterlay.app.ai.MagicStyle): Bitmap? {
@@ -322,9 +357,33 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val fg = s.foreground?.let { Bitmap.createScaledBitmap(it, w, h, true) }
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val layer = style.layer.copy(behindSubject = style.layer.behindSubject && fg != null)
-        Compositor.render(android.graphics.Canvas(out), small, fg, listOf(fitToWidth(layer, w)), null, s.adjust)
-        small.recycle(); fg?.recycle()
+        Compositor.render(android.graphics.Canvas(out), small, fg, listOf(fitDesign(layer, w, h)), null, s.adjust)
+        // createScaledBitmap hands back the photo itself when it already has this size: never recycle that.
+        if (small !== src) small.recycle()
+        if (fg !== s.foreground) fg?.recycle()
         return out
+    }
+
+    /**
+     * Fits a design to the photo: inside its width, a longer phrase's first line below the top edge, and
+     * never hidden so far behind the subject that it can't be read. If the words are too covered they move to
+     * the nearest height where they aren't, and if there is none they go in front.
+     */
+    private fun fitDesign(layer: TextLayer, w: Int, h: Int): TextLayer {
+        val fitted = fitToWidth(layer, w)
+        val m = Compositor.measure(fitted, w) ?: return fitted
+        val half = m.height / 2f / h
+        val top = if ('\n' in fitted.text) half.coerceAtMost(0.5f) else 0f
+        val start = fitted.y.coerceAtLeast(top)
+        val sc = scene
+        if (!fitted.behindSubject || sc == null) return fitted.copy(y = start)
+        // The letters fill about the middle 60% of a line's box; the rest is air above and below.
+        fun hidden(y: Float) = sc.hiddenShare(fitted.x, y, m.width / w, m.height / h * 0.6f)
+        if (hidden(start) <= MAX_HIDDEN) return fitted.copy(y = start)
+        val lowest = maxOf(top, half * 0.6f + 0.02f)
+        val better = (1..7).flatMap { listOf(start - it * 0.03f, start + it * 0.03f) }
+            .firstOrNull { it in lowest..(0.98f - half * 0.6f) && hidden(it) <= MAX_HIDDEN }
+        return if (better != null) fitted.copy(y = better) else fitted.copy(y = start, behindSubject = false, shadow = true)
     }
 
     fun setAdjust(transform: (PhotoAdjust) -> PhotoAdjust) {
@@ -1006,7 +1065,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         if (s.foreground == null) return
         if (subjectUndo.isEmpty()) com.hinterlay.app.cloud.Track.event("erase_used", "target" to "subject")
-        subjectUndo.addLast(s.subjectMask?.copy(Bitmap.Config.ARGB_8888, false))
+        // Mutable: Undo makes this copy the live mask, and the next stroke draws into it.
+        subjectUndo.addLast(s.subjectMask?.copy(Bitmap.Config.ARGB_8888, true))
         if (subjectUndo.size > 12) subjectUndo.removeFirst()?.recycle()
         prepareStroke(s.subjectMask, forSubject = true)
     }

@@ -79,6 +79,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.ViewInAr
@@ -190,7 +191,14 @@ private val Swatches = listOf(
 ).map { it.toInt() }
 
 @Composable
-fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
+fun EditorScreen(
+    uri: Uri, vm: EditorViewModel,
+    /** Another photo shared into the app: it opens once this edit is saved or let go. */
+    incoming: Uri?, onKeepEditing: () -> Unit,
+    /** "Same style, new photo" on the export result: pick another photo and start it with this design. */
+    onSameStyle: () -> Unit,
+    onExit: () -> Unit,
+) {
     val context = LocalContext.current
     val fb = com.hinterlay.app.fx.rememberFeedback()
     val ui by vm.state.collectAsStateWithLifecycle()
@@ -319,6 +327,8 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
     // Leaving asks only when there is something to lose: nothing changed since opening, saving or exporting means no question.
     val leave: () -> Unit = { if (vm.hasUnsavedEdits()) confirmExit = true else onExit() }
     BackHandler { leave() }
+    LaunchedEffect(incoming) { if (incoming != null) leave() }
+    val stay: () -> Unit = { confirmExit = false; onKeepEditing() }
     // Back inside a tool cancels it; Back on the tool grid closes the grid. (Registered after the one above, so it wins while tools are open.)
     BackHandler(enabled = toolsOpen) {
         if (inTool) { vm.cancelTool(); inTool = false } else toolsOpen = false
@@ -720,6 +730,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                 context.safeStart(Referral.shareIntent(context, file))
             },
             onSticker = { showStickerChoice = true },
+            onSameStyle = onSameStyle,
             onWallpaper = {
                 scope.launch {
                     if (vm.prepareWallpaper()) context.safeStart(WallpaperStore.setIntent(context))
@@ -738,7 +749,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
         )
     }
 
-    if (magicOpen) MagicSheet(vm, onDismiss = { magicOpen = false })
+    if (magicOpen || ui.instant) MagicSheet(vm, instant = ui.instant, onDismiss = { used -> magicOpen = false; vm.instantDone(used) })
     if (showRate) com.hinterlay.app.data.RateDialog(onDismiss = { showRate = false })
 
     if (showPushAsk) {
@@ -786,8 +797,8 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
 
     if (confirmExit) {
         AlertDialog(
-            onDismissRequest = { if (!savingDraft) confirmExit = false },
-            title = { Text("Leave the editor?") },
+            onDismissRequest = { if (!savingDraft) stay() },
+            title = { Text(if (incoming != null) "Open the new photo?" else "Leave the editor?") },
             text = { Text("You have changes that aren't saved. Save keeps this edit in your Library so you can finish it later. Photos you already exported stay in your gallery.") },
             confirmButton = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -805,7 +816,7 @@ fun EditorScreen(uri: Uri, vm: EditorViewModel, onExit: () -> Unit) {
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    com.hinterlay.app.ui.components.TonalButton("Keep editing", onClick = { confirmExit = false }, modifier = Modifier.fillMaxWidth())
+                    com.hinterlay.app.ui.components.TonalButton("Keep editing", onClick = stay, modifier = Modifier.fillMaxWidth())
                     SubtleButton("Discard changes", onClick = { confirmExit = false; onExit() }, modifier = Modifier.fillMaxWidth())
                 }
             },
@@ -1733,6 +1744,7 @@ private fun ExportDialog(
     onWhatsapp: (java.io.File) -> Unit,
     onWallpaper: () -> Unit,
     onSticker: () -> Unit,
+    onSameStyle: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val adRunning = ad != null && adSecondsLeft > 0
@@ -1814,6 +1826,11 @@ private fun ExportDialog(
                         SecondaryButton(
                             "WhatsApp status", onClick = { onWhatsapp(state.file) },
                             icon = Icons.Outlined.Share, modifier = Modifier.fillMaxWidth(),
+                        )
+                        // The reason to come back: the design just made, on the next photo.
+                        SecondaryButton(
+                            "Same style, new photo", onClick = onSameStyle,
+                            icon = Icons.Outlined.PhotoLibrary, modifier = Modifier.fillMaxWidth(),
                         )
                         val inviteContext = LocalContext.current
                         com.hinterlay.app.ui.components.TonalButton(
