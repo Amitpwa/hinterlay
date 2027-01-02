@@ -254,6 +254,13 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
     fun updateClip(id: Long, record: Boolean = true, f: (VideoClip) -> VideoClip) = edit(record) { p -> p.copy(clips = p.clips.map { if (it.id == id) f(it) else it }) }
     fun updateText(id: Long, record: Boolean = true, f: (VideoText) -> VideoText) = edit(record) { p -> p.copy(texts = p.texts.map { if (it.id == id) f(it) else it }) }
 
+    /** The clip dropped in the bin over the preview. */
+    fun deleteClip(id: Long) {
+        edit { p -> p.copy(clips = p.clips.filterNot { it.id == id }) }
+        if (_selection.value == Selection.Clip(id)) _selection.value = Selection.None
+        com.hinterlay.app.cloud.Track.event("clip_binned")
+    }
+
     fun deleteSelected() {
         when (val s = _selection.value) {
             is Selection.Clip -> edit { p -> p.copy(clips = p.clips.filterNot { it.id == s.id }) }

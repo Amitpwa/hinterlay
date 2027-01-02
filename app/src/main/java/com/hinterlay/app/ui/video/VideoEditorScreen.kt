@@ -210,8 +210,12 @@ fun VideoEditorScreen(draftId: String?, onBack: () -> Unit) {
     androidx.compose.runtime.DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
     val app = LocalContext.current.applicationContext as android.app.Application
     val vm: VideoEditorViewModel = viewModel(viewModelStoreOwner = owner, factory = videoEditorFactory(app, draftId))
-    androidx.compose.runtime.CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides owner) {
-        VideoEditorContent(vm, onBack)
+    val bin = remember { ClipBinState() }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides owner, LocalClipBin provides bin) {
+        Box(Modifier.fillMaxSize()) {
+            VideoEditorContent(vm, onBack)
+            ClipBinOverlay(bin)
+        }
     }
 }
 
@@ -376,6 +380,8 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                     ProxyBadge(vm, Modifier.align(Alignment.BottomStart).padding(8.dp))
                     if (recording) RecordingBadge(vm, Modifier.align(Alignment.TopCenter).padding(10.dp))
                 }
+                // Drop a clip here to delete it (shows while a clip is held in the timeline).
+                LocalClipBin.current?.let { DeleteBin(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)) }
             }
             // ---- Transport ----
             if (!typing) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {

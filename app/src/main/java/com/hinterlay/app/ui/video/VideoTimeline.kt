@@ -78,6 +78,8 @@ import com.hinterlay.app.video.VideoText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 
 private val CLIP_H = 52.dp
 private val TEXT_H = 30.dp
@@ -170,6 +172,10 @@ fun VideoTimeline(
     // ---- Long-press and drag: clips change place; texts and pictures move in time; a picture dropped on the video
     // lane becomes a photo clip there. Lane tops (dp, from the top of the timeline) tell where the finger is.
     var drag by remember { mutableStateOf<TimelineDrag?>(null) }
+    val bin = LocalClipBin.current
+    // A clip pulled up out of its lane (more than a lane's height): it's headed for the bin, not a new place.
+    val liftPx = with(density) { (CLIP_H * 0.9f).toPx() }
+    fun lifted(d: TimelineDrag) = d.clipId != null && bin != null && d.move.y < -liftPx
     val textTop = RULER_H + TEXT_H
     val picTop = textTop + TEXT_H * textRows.size.coerceAtLeast(1)
     val designTop = picTop + TEXT_H * picRows.size.coerceAtLeast(1)
@@ -201,12 +207,19 @@ fun VideoTimeline(
     }
     val dropIndex: Int? = drag?.let { d ->
         val isPicture = d.textId != null && project.texts.firstOrNull { it.id == d.textId }?.isImage == true
-        if (d.clipId != null || (isPicture && overVideoLane(d))) clipIndexAt(fingerMs(d), d.clipId) else null
+        if ((d.clipId != null && !lifted(d)) || (isPicture && overVideoLane(d))) clipIndexAt(fingerMs(d), d.clipId) else null
     }
     fun endDrag() {
         val d = drag ?: return
         drag = null
+        val binned = bin != null && d.clipId != null && bin.over
+        if (bin != null && d.clipId != null) {
+            if (binned) bin.shred = ClipBinState.Shred(bin.thumb, bin.finger, bin.binCentre)
+            bin.end()
+        }
         when {
+            binned -> vm.deleteClip(d.clipId!!)
+            d.clipId != null && lifted(d) -> Unit // lifted but let go away from the bin: stays where it was
             d.clipId != null && d.move.getDistance() < with(density) { 10.dp.toPx() } -> {
                 // Held but not moved: not a reorder, the clip's sound menu.
                 project.clips.firstOrNull { it.id == d.clipId }?.let(onClipHold)
@@ -224,14 +237,19 @@ fun VideoTimeline(
     }
     val dragCallbacks = DragCallbacks(
         start = { clipId, textId, at -> drag = TimelineDrag(clipId, textId, at) },
-        move = { by -> drag = drag?.let { it.copy(move = it.move + by) } },
+        move = { by ->
+            drag = drag?.let { it.copy(move = it.move + by) }
+            drag?.let { d -> if (bin != null && d.clipId != null && bin.clipId == d.clipId) { bin.finger += by; bin.lifted = lifted(d) } }
+        },
         end = { endDrag() },
         // A long-press lifted without moving ends as "cancel" (the clip's tap handler takes the finger-up): that's the
         // clip's hold menu. A real cancel (the system took the gesture) after a move just drops the drag.
         cancel = {
             val d = drag
+            if (d?.clipId != null && bin != null && bin.over) endDrag() else {
             drag = null
-            if (d?.clipId != null && d.move.getDistance() < with(density) { 10.dp.toPx() }) project.clips.firstOrNull { it.id == d.clipId }?.let(onClipHold)
+            bin?.end()
+            if (d?.clipId != null && d.move.getDistance() < with(density) { 10.dp.toPx() }) project.clips.firstOrNull { it.id == d.clipId }?.let(onClipHold) }
         },
     )
 
@@ -461,8 +479,20 @@ private fun ClipBlock(vm: VideoEditorViewModel, clip: VideoClip, x: Dp, w: Dp, s
             t += tileMs
         }
     }
+    val bin = LocalClipBin.current
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    // Tell the bin where the thumb is and what the clip looks like, the moment it is picked up.
+    val cb = remember(callbacks, bin, clip.id) {
+        DragCallbacks(
+            start = { id, tid, at -> bin?.begin(clip.id, thumbs.entries.minByOrNull { it.key }?.value, rootOrigin + at); callbacks.start(id, tid, at) },
+            move = callbacks.move, end = callbacks.end, cancel = callbacks.cancel,
+        )
+    }
+    val liftedHere = drag != null && bin?.clipId == clip.id && bin.lifted
     Box(
-        Modifier.offset(x = x, y = 4.dp).longDrag(clip.id, null, drag, callbacks).width(w - 2.dp).height(CLIP_H).clip(RoundedCornerShape(8.dp))
+        Modifier.offset(x = x, y = 4.dp).onGloballyPositioned { rootOrigin = it.positionInRoot() }
+            .longDrag(clip.id, null, if (liftedHere) null else drag, cb)
+            .graphicsLayer { if (liftedHere) alpha = 0.35f }.width(w - 2.dp).height(CLIP_H).clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable { vm.select(if (selected) Selection.None else Selection.Clip(clip.id)) }
             // Every clip has its own ring so neighbours read apart: solid for video, dashed for a photo; thick when selected.
