@@ -1,27 +1,27 @@
 # 1 · Instagram: Sat 2 Jan 2027 · Name on photo? Put it behind
 
-Status: DRAFT · the strategist reviews it at 07:45; post only the FINAL version.
+Status: **FINAL** · reviewed by the strategist on 2 Jan 2027 (why: review.md). Post this version.
 
 - **Post: today, 19:00-21:00 IST, as a Reel.**
-- File: `reel.mp4` (1080x1920, 30 fps, 13.2 s, silent, 3.5 MB). Cover: `cover.jpg`.
+- File: `reel.mp4` (1080x1920, 30 fps, 13.2 s, silent, 3.6 MB; re-rendered by the strategist at 09:13). Cover: `cover.jpg` (remade).
 - Main keyword: **name on photo**. Supporting: name behind photo, add name on photo. Track: both (India and global).
 - Theme: Saturday, #NameBehindYou before/after (STRATEGY.md §7). New Year week is over: no 2027 wording, no seasonal tags.
 - Track for the sound: calm, with one clear hit (see below).
-- **No app footage today (strategist: this is the weak point).** Another Claude session was testing the main debug app
-  on the emulator the whole time this kit ran (07:05-07:15: its video editor and photo picker kept changing), so the
-  kit did not touch the emulator. The reel is built from the template photo `wfh` with the renderer's own
-  word-behind-subject drawing. It follows the brief's format (one photo, before then after, same name, same size) but
-  not D-005's "real app export" hook. If the emulator is free at 07:45, the best upgrade is the brief's plan: record
-  the capture app, export before and after as Story 9:16, and swap them into scenes 1 and 4.
-- **main not merged today.** The working tree had a change this job didn't make (`marketing/KEYWORDS.md`, the scout's
-  "Recent finds" lines from this morning), and the job's rule is to skip the merge then. `origin/main` is ahead by the
-  Studio, Transform and Story-looks commits of 2 Jan. The capture build was not rebuilt; its `.capture` id, the
-  `captureBranch` flag and the four `BuildConfig.CAPTURE` guards are all in place (checked), and the emulator still has
-  2.8-capture from this morning's earlier merge.
+- **What this reel is, and isn't (read before posting).** It is a rendering, not app footage: the kit could not use the
+  emulator at 07:00 and the strategist could not at 09:10 either (another session was testing the main debug app in
+  the video editor; that app shows test ads, so it is never recorded). The before and after pictures are drawn by our
+  own renderer from a template photo, in the order the app draws (photo, name, person). The format, keyword, hook
+  and ask are the brief's; the "real app export" hook (D-005) is not met today. Don't call the reel or its pictures
+  "made in Hinterlay"; the caption doesn't.
+- **Fixed in the final picture:** the cut-out carried a piece of the white cushion beside her face, which sat in front
+  of the N and the Y and looked like the effect going wrong. A cleaned copy of the cut-out (`clean_fg.py` >
+  `wfh_fg_clean.png`) is used in every scene now; the cover was remade from the new reel.
+- **main was not merged by the kit today**, so the capture app on the emulator is still the 2.8 build of this morning.
+  Nothing in this reel depends on it.
 - **The inbox is empty**, so no commenter's name was used. ANANYA is a sample first name picked by the kit; the reel
   never says it came from the comments.
-- Renderer change: `make_reel.py`'s depth scene got a `"front": true` option (the word drawn ON the person, for the
-  "before" half). `stills.py` in this folder makes `before_wfh.jpg` and `after_wfh.jpg` with it.
+- Renderer change (kit): `make_reel.py`'s depth scene got a `"front": true` option (the word drawn ON the person, for
+  the "before" half). `stills.py` in this folder makes `before_wfh.jpg` and `after_wfh.jpg` with it.
 
 ## Before you tap Share
 
@@ -41,7 +41,7 @@ Name on photo? Put your name BEHIND you, not on your face ✨
 
 Same photo, same name, same size. The only change: the name sits behind her instead of on top.
 
-How: open your photo and type the name. The app finds you in the photo and tucks the name behind you. Then pick a font. No AI prompt, the cut-out runs on your phone.
+How to add your name behind a photo: open the photo and type the name. The app finds you in the picture and tucks the name behind you. Then pick a font. No AI prompt, the cut-out runs on your phone.
 
 Comment your name 👇 I'll make a few this week.
 Know someone who writes their name across their photos? Send them this.
@@ -51,7 +51,8 @@ Free Android app: link in bio.
 #namebehindyou #nameart #textbehindimage #photoediting #androidapps
 ```
 
-First line: 58 characters, keyword first.
+First line: 58 characters, keyword first. The how-line now starts with the supporting phrase people type, "add name
+behind photo" (D-008).
 
 ## On-screen text (already in the video)
 
@@ -81,7 +82,7 @@ sticker today (Wednesday is link day).
 ## Alt text
 
 ```
-Name on photo, before and after: a woman with curly hair and white headphones sits on the floor by a sofa. First the name ANANYA is written in big black letters across her face. Then the same name sits behind her head. The name appears again behind her in a serif font and a script font. End card: your name, behind you, send this to a friend.
+Name on photo, before and after: a woman with curly hair and white headphones sits on the floor by a sofa. First the name ANANYA is written in big black letters across her face. Then the name is behind the photo's subject: the same letters sit behind her head. The name appears again behind her in a serif font and a script font. End card: your name, behind you, send this to a friend.
 ```
 
 ## Hashtags (5)
@@ -173,9 +174,12 @@ Comment your name for the next one.
   reel or about the pictures in it. The caption doesn't.
 - Keywords and hook: the scout's brief (Google and YouTube autocomplete, 2 Jan).
 - Names from comments: none, the inbox is empty. ANANYA is a sample name. No photo credit line (D-004).
+- Strategist, 2 Jan: eight frames of the final `reel.mp4`, the LinkedIn end card and the cover's 3:4 crop were looked
+  at after the re-render; the N and the Y are whole now. The cleaned cut-out changes only the cushion beside her face.
 - Not checked: the reel at full speed on a phone (frames were checked on the PC); how the chosen sound lines up with
   the cuts.
 
 ## Left on the emulator
 
-Nothing. This run installed nothing, recorded nothing and tapped nothing; the other session's app was left as it was.
+Nothing. Neither the kit nor the strategist installed, recorded or tapped anything (the strategist took three
+screenshots over adb and read the foreground app's name); the other session's app was left as it was.

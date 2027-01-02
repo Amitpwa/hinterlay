@@ -12,7 +12,7 @@ SHOTS = {
     "wfh": {"word": "ANANYA", "font": F + "anton.ttf", "y": 0.285, "color": "#111111"},
 }
 for name, s in SHOTS.items():
-    base = {"bg": T + name + ".webp", "fg": T + name + "_fg.webp", "delay": -5, **s}
+    base = {"bg": T + name + ".webp", "fg": "marketing/daily/2027-01-02/wfh_fg_clean.png", "delay": -5, **s}
     for tag, front in (("before", True), ("after", False)):
         img = Depth({**base, "front": front}).frame(0, 2)
         img.convert("RGB").save(os.path.join(HERE, f"{tag}_{name}.jpg"), quality=92)

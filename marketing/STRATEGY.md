@@ -95,7 +95,8 @@ product builder behind Hinterlay.** "I build and ship a real AI product to 178 c
 
 1. **First line, up to about 125 characters** (shown before "more"): main keyword + promise.
    Example: "Name art, but your name sits BEHIND you".
-2. One or two lines on how or why.
+2. One or two lines on how or why. On name and DP days the how-line opens with the phrase people type, "How to add
+   your name behind a photo" (D-008).
 3. The ask: the reel's own, plus the comment offer when the reel asks for sends (D-002).
 4. "Free Android app, link in bio."
 5. **Up to 5 hashtags:** 1 series, 2 keyword, 1 broad, 1 audience (pool in KEYWORDS.md).
@@ -130,7 +131,8 @@ Also: alt text with the keyword (Advanced settings, where Instagram offers it), 
 | Sat | #NameBehindYou community, before/after (both) | Light: behind the scenes (optional) |
 | Sun | Recap or carousel, for saves; or rest | Rest. The weekly review runs at 20:00 |
 
-Seasonal weeks override the themes (New Year: 26 Dec-1 Jan, DECISIONS.md D-001); the weekday still picks the format.
+Seasonal weeks override the themes, each by its own decision (the first was New Year, 26 Dec-1 Jan: D-001, retired
+2 Jan 2027); the weekday still picks the format.
 No series numbers in LinkedIn posts while no numbered post is live (D-006). If `marketing/private/inbox.md` holds
 names on another day, any day can be a "your names" day.
 

@@ -14,17 +14,6 @@ How this file works:
 
 ## Active
 
-### D-001 · 2026-12-26 · New Year leads every reel until 1 January
-- **Decision:** from 26 Dec to 1 Jan, reels lead with New Year: "2027 behind you", "your name + 2027 behind you",
-  the New Year DP. Weekday themes (STRATEGY.md §7) still choose the format and the second keyword (e.g. Wednesday:
-  2027 behind you in a video; Friday: commenters' names with 2027). Back to §7 on 2 Jan.
-- **Evidence:** Google India autocomplete, 26 Dec: "happy new year 2027" → "photo editing", "images", "wallpaper";
-  "new year photo editing" → "prompt", "app", "online free", "ai"; "happy new year name" → "edit", "style", "art";
-  "new year dp" → "for whatsapp" (complete lists in KEYWORDS.md). The demand ends with the day.
-- **Working if:** New Year reels beat the evergreen ones on reach and % non-followers (weekly reviews of 27 Dec and
-  3 Jan).
-- **Review:** 2 Jan 2027, then retire.
-
 ### D-002 · 2026-12-26 · The end card asks for a send; the comment offer moves to the caption
 - **Decision:** the Instagram end card asks people to send the reel to a friend ("Send this to a friend who needs
   one"). The caption and the pinned comment carry the comment offer ("Comment your name, I'll make a few this week"),
@@ -84,6 +73,20 @@ How this file works:
   reach (3+ posts each).
 - **Review:** Wed 6 Jan 2027 (is there a clip?), then the weekly review of 10 Jan.
 
+### D-008 · 2027-01-02 · On name days, say it the way people type it: "name behind photo"
+- **Decision:** on name and DP days the Instagram caption's how-line opens with the phrase people search for ("How to
+  add your name behind a photo: ..."), and the alt text carries "name behind the photo" once. Instagram copy says
+  "behind you" or "behind the person", never "the subject". The main keyword still leads the first line and the
+  first frame; this is the supporting phrase, used once, not a list of keywords.
+- **Evidence:** Google India autocomplete, 2 Jan 2027, for "name behind photo": "add name behind photo", "how to write
+  name behind photo", "how to edit name behind photo"; YouTube India adds "name behind photo editing" and "how to add
+  name behind photo" (scout's brief of 2 Jan; KEYWORDS.md, Recent finds). None of the "name on photo" or "name behind
+  photo" suggestions contains "subject". Weak point: autocomplete shows that a phrase is typed, not how often.
+- **Working if:** name-day reels with the phrase get more of their reach from search than those without (Reel
+  Insights, where Instagram shows the source), over 3+ posts each. If Insights never show it, keep it only as long as
+  the phrase stays in autocomplete.
+- **Review:** weekly review of 17 Jan 2027.
+
 ## Open questions (settle with data or with the owner)
 
 - **Hindi names:** many apps get requests for Hindi and other Indian-script fonts. Does the editor render a Devanagari
@@ -93,4 +96,19 @@ How this file works:
 
 ## Changed or retired
 
-(none yet)
+### D-001 · 2026-12-26 · New Year leads every reel until 1 January
+- **Decision:** from 26 Dec to 1 Jan, reels lead with New Year: "2027 behind you", "your name + 2027 behind you",
+  the New Year DP. Weekday themes (STRATEGY.md §7) still choose the format and the second keyword (e.g. Wednesday:
+  2027 behind you in a video; Friday: commenters' names with 2027). Back to §7 on 2 Jan.
+- **Evidence:** Google India autocomplete, 26 Dec: "happy new year 2027" → "photo editing", "images", "wallpaper";
+  "new year photo editing" → "prompt", "app", "online free", "ai"; "happy new year name" → "edit", "style", "art";
+  "new year dp" → "for whatsapp" (complete lists in KEYWORDS.md). The demand ends with the day.
+- **Working if:** New Year reels beat the evergreen ones on reach and % non-followers (weekly reviews of 27 Dec and
+  3 Jan).
+- **Review:** 2 Jan 2027, then retire.
+- **Retired 2 Jan 2027:** the season ended on 1 January, as planned; reels are back on the weekday themes
+  (STRATEGY.md §7) from today's kit. **Not judged:** `metrics.md` holds no numbers for any New Year reel, so whether
+  they beat the evergreen ones is unknown. If the owner pastes the numbers, the weekly review of 3 Jan can still
+  compare them; the result matters for the next seasonal week (Lohri and Sankranti, 13-14 Jan), which needs its own
+  decision once the version with the festival looks is live. The seasonal hashtags (#happynewyear2027, #newyear2027,
+  #newyeardp) are out of use from today.

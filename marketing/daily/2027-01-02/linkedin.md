@@ -1,17 +1,19 @@
 # 2 · LinkedIn: Sat 2 Jan 2027 · I named my feature. Then I saw what people call it.
 
-Status: DRAFT · the strategist reviews it at 07:45; post only the FINAL version.
+Status: **FINAL** · reviewed by the strategist on 2 Jan 2027 (why: review.md). Post this version.
 
-- **Post: today, 8:30-10:00 IST.** Saturday is the light, optional slot (STRATEGY.md §7); Mon 4 Jan morning works as
-  well, and nothing in the text or the video is dated.
-- **Queue to settle (strategist):** earlier drafts (29 Dec, 31 Dec, 1 Jan) may still be waiting for a morning. Only one
-  goes out per day.
-- Attach **`reel-linkedin.mp4`** as a native video (13.2 s).
+- **Post: today, Sat 2 Jan, by 10:00 IST if you read this in time.** The final was ready at about 09:30, so the
+  window is short. If it has passed: **Mon 4 Jan, 8:30-10:00 IST** (Sunday rests; nothing in the text or the video is
+  dated). Saturday is the light, optional slot anyway (STRATEGY.md §7).
+- **Queue:** only one post goes out per day. The 29 Dec, 31 Dec and 1 Jan posts were never reviewed (they still say
+  DRAFT), and `metrics.md` doesn't show what has gone out. If this one moves to Monday, Monday's review will say
+  which of the two posts goes first.
+- Attach **`reel-linkedin.mp4`** as a native video (13.2 s; re-rendered at 09:13 with a cleaner cut-out).
 - Reply to every comment in the first hour.
 
 ---
 
-I call my app's main feature "text behind the subject". Nobody searching for it does.
+I call my app's main feature "text behind the subject". People who want it for their own photo type something else.
 
 This is what people type into Google in India, word for word:
 
@@ -19,7 +21,7 @@ This is what people type into Google in India, word for word:
 "how to write name behind photo"
 "how to edit name behind photo"
 
-My wording is the accurate one. The app works on people, pets, cars and food, so "subject" is correct. It is also a word no one uses about their own photo. People don't have a subject. They have a name, and a photo.
+My wording is the accurate one. The app works on people, pets, cars and food, so "subject" is correct. It is also not a word people use about their own photo. People don't have a subject. They have a name, and a photo.
 
 I checked my Play Store description after reading that list. It says "text behind image" and "name art". The phrase "name behind" isn't in it once.
 
@@ -36,7 +38,7 @@ What did you call a feature before you learned what your users call it?
 
 ---
 
-About 215 words. The hook line is 84 characters.
+About 225 words. The hook is 115 characters.
 
 ## Hashtags (3)
 
@@ -78,9 +80,10 @@ person", D-003).
 - "Its first line is a search phrase": the first caption is "Name on photo?", from Google's suggestions for "name on
   photo" (same brief).
 - "Autocomplete ... won't tell you how many people search": KEYWORDS.md, "Where the evidence comes from".
-- "Nobody searching for it does" / "a word no one uses about their own photo": a strong way to say it. The lists the
-  scout pulled today have no "subject" in them; on 26 Dec "text behind object / subject" did show up as creators'
-  wording on YouTube (KEYWORDS.md, tier 2). **Soften if you prefer:** "Almost nobody searching for it does."
+- Hook, changed by the strategist: the draft said "Nobody searching for it does". Our own lists say otherwise:
+  "subject" is one of Google India's suggestions after "text behind" (KEYWORDS.md, raw list of 26 Dec), and creators
+  use it on YouTube. What today's lists do show is narrower and still true: none of the "name on photo", "add name on
+  photo" or "name behind photo" suggestions contains "subject". The post now says only that.
 - No downloads, users, revenue or ratings are claimed.
 - The attached video was rendered by the kit from a template photo; it is not app footage (the emulator was in use
   this morning). The post calls it "the video below" and doesn't say it was made in the app.
