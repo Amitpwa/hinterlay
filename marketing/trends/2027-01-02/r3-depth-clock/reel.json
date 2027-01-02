@@ -1,0 +1,161 @@
+{
+ "out": "reel.mp4",
+ "linkedin": "linkedin-4x5.mp4",
+ "bpm": 120,
+ "scenes": [
+  {
+   "type": "hook",
+   "seconds": 1.5,
+   "image": "marketing/trends/2027-01-02/r3-depth-clock/footage/result.jpg",
+   "before": "marketing/trends/2027-01-02/r3-depth-clock/footage/before.jpg",
+   "before_s": 0.5,
+   "title": "The depth clock",
+   "sub": "your lock screen, behind you"
+  },
+  {
+   "type": "versus",
+   "seconds": 2.5,
+   "theirs_label": "In other apps",
+   "theirs": [
+    "Cut yourself out",
+    "Save two layers",
+    "Set the wallpaper",
+    "Add a clock widget",
+    "Line it all up"
+   ],
+   "ours_label": "In Hinterlay",
+   "ours": [
+    "Behind you",
+    "Size",
+    "Set"
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r3-depth-clock/footage/rec_setup.mp4",
+   "start": 0.8,
+   "end": 14.2,
+   "seconds": 1.2,
+   "crop": [
+    0,
+    160,
+    1080,
+    2080
+   ],
+   "step": 1,
+   "total": 3,
+   "label": "behind you",
+   "taps": [
+    1.2
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r3-depth-clock/footage/rec_setup.mp4",
+   "start": 22.0,
+   "end": 26.5,
+   "seconds": 1.5,
+   "crop": [
+    0,
+    160,
+    1080,
+    2080
+   ],
+   "step": 2,
+   "total": 3,
+   "label": "size and height",
+   "taps": [
+    22.3,
+    24.3
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r3-depth-clock/footage/rec_setup.mp4",
+   "start": 32.6,
+   "end": 34.5,
+   "seconds": 0.8,
+   "crop": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "step": 3,
+   "total": 3,
+   "label": "set",
+   "taps": [
+    32.9
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r3-depth-clock/footage/rec_setup.mp4",
+   "start": 51.3,
+   "end": 74.5,
+   "seconds": 2.5,
+   "crop": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "step": 3,
+   "total": 3,
+   "label": "set",
+   "taps": [
+    51.6,
+    70.2,
+    72.3
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r3-depth-clock/footage/rec_cover.mp4",
+   "start": 6.0,
+   "end": 14.9,
+   "seconds": 1.8,
+   "crop": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "step": 3,
+   "total": 3,
+   "label": "hide the phone's clock",
+   "taps": [
+    8.8
+   ]
+  },
+  {
+   "type": "rec",
+   "video": "marketing/trends/2027-01-02/r3-depth-clock/footage/rec_cover.mp4",
+   "start": 17.1,
+   "end": 18.9,
+   "seconds": 0.8,
+   "crop": [
+    0,
+    0,
+    1080,
+    2400
+   ],
+   "step": 3,
+   "total": 3,
+   "label": "hide the phone's clock",
+   "taps": []
+  },
+  {
+   "type": "result",
+   "seconds": 2.5,
+   "image": "marketing/trends/2027-01-02/r3-depth-clock/footage/result.jpg",
+   "caption": "Only your clock, behind you"
+  },
+  {
+   "type": "end",
+   "seconds": 2.5,
+   "title": "Free on Google Play",
+   "ask": "Send this to a friend who loves a clean lock screen"
+  }
+ ]
+}
