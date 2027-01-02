@@ -959,7 +959,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             if (forSubject) {
                 // Erasing the subject: only where text that sits behind it is.
                 c.scale(k, k)
-                s.layers.filter { it.visible && it.behindSubject }.forEach { Compositor.drawLayer(c, it, src.width, src.height) }
+                s.layers.filter { it.visible }.behindParts().forEach { Compositor.drawLayer(c, it, src.width, src.height) }
             } else {
                 // Erasing text: only where the subject is.
                 s.foreground?.let { c.drawBitmap(it, null, android.graphics.Rect(0, 0, w, h), null) }

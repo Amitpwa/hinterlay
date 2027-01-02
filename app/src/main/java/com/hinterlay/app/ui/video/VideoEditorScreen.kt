@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Loop
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.FullscreenExit
@@ -180,7 +181,7 @@ import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.PauseCircle
 
-private enum class Panel { NONE, TEXT, STYLE, MOTION, KEYS, BEND, BLEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC, REVERSE, VOICE, ADD, FILTER, PHOTO, FX, FX_ADD, FREEZE }
+private enum class Panel { NONE, TEXT, STYLE, WRAP, MOTION, KEYS, BEND, BLEND, SPEED, VOLUME, TRANSITION, RATIO, MUSIC, REVERSE, VOICE, ADD, FILTER, PHOTO, FX, FX_ADD, FREEZE }
 
 /** The photo editor's perspective starting shapes (corner offsets, see TextLayer.perspective). */
 private val PerspectiveShapes = listOf(
@@ -612,6 +613,10 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
                 if (!selText.isImage) {
                     Tool("Edit", Icons.Outlined.Edit, panel == Panel.TEXT) { onPanel(Panel.TEXT) }
                     Tool("Style", Icons.Outlined.Palette, panel == Panel.STYLE) { onPanel(Panel.STYLE) }
+                    Tool("Wrap", Icons.Outlined.Loop, panel == Panel.WRAP || selText.style.isRing) {
+                        if (!selText.style.isRing) vm.setWrap(selText.id, true)
+                        onPanel(Panel.WRAP)
+                    }
                 }
                 Tool("Keyframes", Icons.Outlined.Timeline, panel == Panel.KEYS) { onPanel(Panel.KEYS) }
                 Tool("Shape", Icons.Outlined.Gesture, panel == Panel.BEND || selText.style.perspective != null) { onPanel(Panel.BEND) }
@@ -849,6 +854,37 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                 LabeledSlider("Rotation", t.rotation.at(playhead), -180f..180f, "%.0f°".format(t.rotation.at(playhead))) { vm.rotateText(t.id, it, record = false) }
                 LabeledSlider("Opacity", t.opacity.at(playhead), 0f..1f, "%.0f%%".format(t.opacity.at(playhead) * 100)) { vm.opacityText(t.id, it, record = false) }
                 LabeledSlider("Spacing", t.spacing.at(playhead), -0.1f..0.8f, "%.2f".format(t.spacing.at(playhead))) { vm.spacingText(t.id, it, record = false) }
+            }
+            Panel.WRAP -> if (t != null) {
+                SwitchRow("Wrap round the subject", t.style.isRing, { vm.setWrap(t.id, it) },
+                    subtitle = "The words spin round the person: the far side passes behind them, the near side in front.")
+                // Always laid out (dimmed while off), so the switch never jumps away from the finger.
+                Column(Modifier.alpha(if (t.style.isRing) 1f else 0.4f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val play = { vm.previewRange(t.startMs, minOf(t.endMs, t.startMs + 4000)) }
+                    val speed = kotlin.math.abs(t.spin)
+                    ChipRow {
+                        listOf("Still" to 0f, "Slow" to 45f, "Medium" to 90f, "Fast" to 180f, "Dizzy" to 360f).forEach { (name, s) ->
+                            Chip(kotlin.math.abs(speed - s) < 1f, {
+                                vm.updateText(t.id) { it.copy(spin = if (it.spin < 0f) -s else s) }; play()
+                            }, { Text(name) }, leadingIcon = chipIcon(Icons.Outlined.Speed))
+                        }
+                    }
+                    LabeledSlider("Speed", speed, 0f..360f, "%.2f turns a second".format(speed / 360f)) { v ->
+                        vm.updateText(t.id, record = false) { it.copy(spin = if (it.spin < 0f) -v else v) }
+                    }
+                    SwitchRow("Spin the other way", t.spin < 0f, { vm.updateText(t.id) { it.copy(spin = -it.spin) }; play() })
+                    LabeledSlider("Ring width", t.style.wrapWidth, 0.2f..1.2f, "%.0f%%".format(t.style.wrapWidth * 100)) { v ->
+                        vm.updateText(t.id, record = false) { it.copy(style = it.style.copy(wrapWidth = v)) }
+                    }
+                    LabeledSlider("Tilt", t.style.wrapTilt, 0f..0.45f, "%.0f%%".format(t.style.wrapTilt / 0.45f * 100)) { v ->
+                        vm.updateText(t.id, record = false) { it.copy(style = it.style.copy(wrapTilt = v)) }
+                    }
+                    LabeledSlider("Start turn", t.style.wrap ?: 0f, -180f..180f, "%.0f°".format(t.style.wrap ?: 0f)) { v ->
+                        vm.updateText(t.id, record = false) { it.copy(style = it.style.copy(wrap = v)) }
+                    }
+                    Text("Drag the ring onto the person (waist, chest or head). Short words repeat round the ring; Size in Style sets the letter size.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Panel.BEND -> if (t != null) {
                 Text("Perspective · drag the four corner dots on the video, or pick a shape", style = MaterialTheme.typography.labelLarge)

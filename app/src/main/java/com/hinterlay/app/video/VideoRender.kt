@@ -391,8 +391,8 @@ class VideoRenderer(
         // With whole-frame effects the frame is made here first, then drawn out through them.
         val work = if (frameFx.isEmpty()) null else fxBmp ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { fxBmp = it }
         val out = if (work != null) Canvas(work) else finalOut
-        val active = project.texts.mapNotNull { t -> t.layerAt(timeMs)?.let { t to it } }
-        val behind = active.filter { it.second.behindSubject }
+        val parts = project.texts.flatMap { t -> t.partsAt(timeMs).map { (l, b) -> Triple(t, l, b) } }
+        val behind = parts.filter { it.third }.map { it.first to it.second }
         val rect = maskRect ?: full
         val pop = fx.firstOrNull { it.first.kind == FxKind.COLOR_POP }?.first?.strength ?: 0f
         val blur = fx.firstOrNull { it.first.kind == FxKind.BG_BLUR }?.first?.strength ?: 0f
@@ -413,7 +413,7 @@ class VideoRenderer(
             c.drawBitmap(picture, 0f, 0f, srcIn)
             out.drawBitmap(subjectBmp, 0f, 0f, null)
         }
-        active.filter { !it.second.behindSubject }.forEach { (t, layer) -> drawItem(out, t, layer, picture) }
+        parts.filter { !it.third }.forEach { (t, layer) -> drawItem(out, t, layer, picture) }
         if (work != null) fxPainter.frame(finalOut, work, frameFx, timeMs)
     }
 
@@ -423,12 +423,12 @@ class VideoRenderer(
     /** GPU export: draws the items behind ([behind] = true) or in front of the subject at [timeMs]. False if none. */
     fun drawItems(project: VideoProject, timeMs: Long, out: Canvas, behind: Boolean): Boolean {
         var any = false
-        project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (it.behindSubject == behind) { drawItem(out, t, it, null); any = true } } }
+        project.texts.forEach { t -> t.partsAt(timeMs).forEach { (l, b) -> if (b == behind) { drawItem(out, t, l, null); any = true } } }
         return any
     }
 
     private fun drawTexts(project: VideoProject, timeMs: Long, out: Canvas, behind: Boolean?) {
-        project.texts.forEach { t -> t.layerAt(timeMs)?.let { if (behind == null || it.behindSubject == behind) drawItem(out, t, it, null) } }
+        project.texts.forEach { t -> t.partsAt(timeMs).forEach { (l, b) -> if (behind == null || b == behind) drawItem(out, t, l, null) } }
     }
 
     /**

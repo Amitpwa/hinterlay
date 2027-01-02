@@ -1548,9 +1548,28 @@ private val CurvePresets = listOf(
 
 @Composable
 private fun PerspectivePanel(layer: TextLayer, onChange: Edit, onFit: () -> Unit = {}) {
-    // Curve and perspective are two ways of shaping the same text, so turning one on turns the other off.
-    // A picture can't follow a curve, so it only gets the perspective warp.
+    // Wrap, curve and perspective are ways of shaping the same text, so turning one on turns the others off.
+    // A picture can't follow a curve or a ring, so it only gets the perspective warp.
     if (!layer.isImage) SwitchRow(
+        "Wrap round the subject", layer.isRing,
+        { on ->
+            if (on) com.hinterlay.app.cloud.Track.event("wrap_used", "where" to "photo")
+            onChange {
+                if (on) it.copy(wrap = 0f, curve = null, perspective = null, material = com.hinterlay.app.editor.TextMaterial.NONE,
+                    behindSubject = true, sizeRel = it.sizeRel.coerceAtMost(com.hinterlay.app.editor.RING_LETTER_MAX))
+                else it.copy(wrap = null)
+            }
+        },
+        subtitle = "The words circle the person: the far side goes behind them, the near side in front",
+    )
+    if (layer.isRing) {
+        LabeledSlider("Turn", layer.wrap ?: 0f, -180f..180f, "${(layer.wrap ?: 0f).roundToInt()}°") { v -> onChange { it.copy(wrap = v) } }
+        LabeledSlider("Ring width", layer.wrapWidth, 0.2f..1.2f, "${(layer.wrapWidth * 100).roundToInt()}%") { v -> onChange { it.copy(wrapWidth = v) } }
+        LabeledSlider("Tilt", layer.wrapTilt, 0f..0.45f, "${(layer.wrapTilt / 0.45f * 100).roundToInt()}%") { v -> onChange { it.copy(wrapTilt = v) } }
+        Text("Drag the ring onto the person. Short words repeat round it; Size in Style sets the letters. In a video the ring spins.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (!layer.isImage && !layer.isRing) SwitchRow(
         "Curved text", layer.curve != null,
         { on ->
             if (on) com.hinterlay.app.cloud.Track.event("curve_used")
@@ -1586,6 +1605,7 @@ private fun PerspectivePanel(layer: TextLayer, onChange: Edit, onFit: () -> Unit
         }
     }
     // Transform: stretch, skew and perspective are all the same 4 corners (see editor/Quad.kt). Moving any slider turns it on.
+    if (layer.isRing) return
     fun warp(f: (List<Float>?) -> List<Float>) = onChange { it.copy(perspective = f(it.perspective), curve = null) }
     SwitchRow(
         "Stretch and perspective", layer.perspective != null,

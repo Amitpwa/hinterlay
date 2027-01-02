@@ -221,7 +221,31 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
 
     /** Perspective corners (see TextLayer.perspective), or null for flat; a bent text is straightened first. */
     fun setPerspective(id: Long, corners: List<Float>?, record: Boolean = true) = updateText(id, record) { v ->
-        v.copy(style = v.style.copy(perspective = corners, curve = null), bend = if (corners != null) Animated(0f) else v.bend)
+        v.copy(style = v.style.copy(perspective = corners, curve = null, wrap = if (corners != null) null else v.style.wrap),
+            bend = if (corners != null) Animated(0f) else v.bend)
+    }
+
+    /**
+     * Wraps the words round the subject like a spinning ring ([on] false = flat again): the far half passes behind the
+     * person, the near half in front. Perspective, bend and 3D material can't follow a ring, so they are cleared.
+     * Turning it on plays the first seconds so the spin is seen at once.
+     */
+    fun setWrap(id: Long, on: Boolean) {
+        updateText(id) { v ->
+            v.copy(
+                style = v.style.copy(
+                    wrap = if (on) 0f else null, perspective = if (on) null else v.style.perspective, curve = null,
+                    material = if (on) com.hinterlay.app.editor.TextMaterial.NONE else v.style.material,
+                    behindSubject = if (on) true else v.style.behindSubject,
+                    sizeRel = if (on) v.style.sizeRel.coerceAtMost(com.hinterlay.app.editor.RING_LETTER_MAX) else v.style.sizeRel,
+                ),
+                bend = if (on) Animated(0f) else v.bend,
+            )
+        }
+        if (on) {
+            com.hinterlay.app.cloud.Track.event("wrap_used", "where" to "video")
+            text(id)?.let { previewRange(it.startMs, minOf(it.endMs, it.startMs + 4000)) }
+        }
     }
 
     fun clip(id: Long) = _project.value.clips.firstOrNull { it.id == id }

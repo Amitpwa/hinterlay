@@ -1,5 +1,7 @@
 package com.hinterlay.app.render
 
+import com.hinterlay.app.editor.behindParts
+import com.hinterlay.app.editor.frontParts
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
@@ -78,7 +80,7 @@ object Wobble {
         region.recycle()
         adjust.drawVignette(bc, w, h)
 
-        val behind = layers.filter { it.behindSubject && it.visible }
+        val behind = layers.filter { it.visible }.behindParts()
         val mid = if (behind.isEmpty()) null else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { m ->
             val mc = Canvas(m)
             behind.forEach { Compositor.drawLayer(mc, it, w, h) }
@@ -87,7 +89,7 @@ object Wobble {
         val front = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val fc = Canvas(front)
         fc.drawBitmap(cutout, 0f, 0f, colour)
-        layers.filter { !it.behindSubject && it.visible }.forEach { Compositor.drawLayer(fc, it, w, h) }
+        layers.filter { it.visible }.frontParts().forEach { Compositor.drawLayer(fc, it, w, h) }
         return Planes(back, mid, front)
     }
 

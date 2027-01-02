@@ -146,6 +146,8 @@ data class VideoText(
     val sceneBlend: Float = 0f,
     /** The Studio design this picture was made from ("docId/frameId"), or null. It shows in the Designs lane. */
     val design: String? = null,
+    /** How fast a ring of words ([TextLayer.wrap]) turns, degrees a second; positive = the near side moves left. */
+    val spin: Float = 90f,
 ) {
     val isImage get() = image != null
     val isDesign get() = image != null && design != null
@@ -205,9 +207,21 @@ data class VideoText(
         return style.copy(
             text = text, x = x, y = y, sizeRel = style.sizeRel * s, rotation = rot,
             opacity = style.opacity * alpha, letterSpacing = spacing.at(timeMs),
-            curve = if (kotlin.math.abs(b) < 0.01f) null else bendCurve(b.coerceIn(-1.5f, 1.5f)),
+            curve = if (kotlin.math.abs(b) < 0.01f || style.isRing) null else bendCurve(b.coerceIn(-1.5f, 1.5f)),
+            wrap = style.wrap?.let { it - spin * (timeMs - startMs) / 1000f },
             perspective = if (kotlin.math.abs(b) < 0.01f) style.perspective else null, // curve and perspective are exclusive
         )
+    }
+
+    /**
+     * What this item draws at [timeMs], each part with where it goes: behind the subject (true) or in front. A ring of
+     * words is two parts: its far half behind the person (when the item is behind) and its near half in front.
+     */
+    fun partsAt(timeMs: Long): List<Pair<TextLayer, Boolean>> {
+        val l = layerAt(timeMs) ?: return emptyList()
+        if (!l.isRing) return listOf(l to l.behindSubject)
+        val far = l.copy(wrapSide = -1) to l.behindSubject
+        return listOf(far, l.copy(wrapSide = 1) to false)
     }
 
     companion object {

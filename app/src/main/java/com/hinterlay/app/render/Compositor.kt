@@ -1,5 +1,7 @@
 package com.hinterlay.app.render
 
+import com.hinterlay.app.editor.behindParts
+import com.hinterlay.app.editor.frontParts
 import android.content.Context
 import android.content.res.AssetManager
 import android.graphics.Bitmap
@@ -76,7 +78,91 @@ object Compositor {
         (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).roundToInt(),
     )
 
+    /**
+     * The layer's letter shapes and its box. For a ring ([TextLayer.isRing]) the box is the ring's own outline
+     * (its width and the height its tilt opens), so selection, hit tests and handles fit what is drawn.
+     */
     fun measure(layer: TextLayer, imageWidth: Int): Measured? {
+        val m = measureFlat(layer, imageWidth) ?: return null
+        if (!layer.isRing) return m
+        val g = ringGeometry(layer, m, imageWidth)
+        val fm = m.fill.paint.fontMetrics
+        val w = 2f * g.radius + g.advances.max()
+        val h = (fm.descent - fm.ascent) * 1.15f + 2f * layer.wrapTilt * g.radius
+        return Measured(m.fill, m.stroke, w, h, m.bubble, m.gloss)
+    }
+
+    /** One ring's letters ([glyphs], each with its [advances] width), their total length and the ring's radius. */
+    private class Ring(val glyphs: List<String>, val advances: FloatArray, val centres: FloatArray, val middle: Float, val radius: Float)
+
+    /**
+     * Lays the words round a circle [TextLayer.wrapWidth] wide. Words shorter than the circle repeat (WORD · WORD · ...)
+     * as many whole times as fit, then the copies spread out evenly so the ring closes without a gap; words longer than
+     * the circle make the ring bigger instead of squeezing the letters together.
+     */
+    private fun ringGeometry(layer: TextLayer, m: Measured, imageWidth: Int): Ring {
+        val words = layer.textCase.apply(layer.text).replace('\n', ' ').trim()
+        val p = m.fill.paint
+        val sep = " · "
+        val one = p.measureText(words + sep).coerceAtLeast(1f)
+        val circle = max(2f * Math.PI.toFloat() * layer.wrapWidth * imageWidth / 2f, one)
+        val copies = (circle / one).toInt().coerceIn(1, 24)
+        val line = (words + sep).repeat(copies)
+        val glyphs = buildList {
+            var i = 0
+            while (i < line.length) { val n = Character.charCount(line.codePointAt(i)); add(line.substring(i, i + n)); i += n }
+        }
+        val adv = FloatArray(glyphs.size) { p.measureText(glyphs[it]) }
+        val stretch = circle / (one * copies) // the leftover length shared out, so the copies close the ring evenly
+        val centres = FloatArray(glyphs.size)
+        var s = 0f
+        for (i in adv.indices) { centres[i] = (s + adv[i] / 2f) * stretch; s += adv[i] }
+        val first = p.measureText(words) * stretch // the first copy faces the viewer at turn 0
+        return Ring(glyphs, adv, centres, first / 2f, circle / (2f * Math.PI.toFloat()))
+    }
+
+    /**
+     * Draws a ring of letters round a vertical axis, seen slightly from above ([TextLayer.wrapTilt]). Each letter sits at
+     * its angle on the circle: across = sin, depth = cos. Its width is squeezed by the depth, so letters thin out at the
+     * sides and turn mirror-wise on the far half, and near letters are a little bigger and lower, far ones smaller and
+     * paler. [TextLayer.wrapSide] keeps one half only, so the far half can go behind the subject.
+     */
+    private fun drawRing(canvas: Canvas, layer: TextLayer, m: Measured, imageWidth: Int) {
+        val g = ringGeometry(layer, m, imageWidth)
+        if (g.glyphs.isEmpty()) return
+        val fill = m.fill.paint
+        val fm = fill.fontMetrics
+        val v = -(fm.ascent + fm.descent) / 2f
+        // A gradient fill was set up for the layout (0..height); here each letter spans its own baseline box.
+        val ringFill = if (layer.gradient != null && fill.shader != null) TextPaint(fill).apply {
+            shader = LinearGradient(0f, v + fm.ascent * 0.8f, 0f, v + fm.descent, layer.color, layer.gradient, Shader.TileMode.CLAMP)
+        } else fill
+        val paints = m.bubble.map { it.paint } + listOfNotNull(m.stroke?.paint, ringFill, m.gloss?.paint)
+        val base = paints.map { it.alpha }
+        val circle = 2f * Math.PI.toFloat() * g.radius
+        val turn = Math.toRadians((layer.wrap ?: 0f).toDouble()).toFloat()
+        val order = g.glyphs.indices.map { i ->
+            val a = turn + (g.centres[i] - g.middle) / circle * 2f * Math.PI.toFloat()
+            Triple(i, sin(a.toDouble()).toFloat(), cos(a.toDouble()).toFloat())
+        }.filter { (_, _, z) -> when (layer.wrapSide) { -1 -> z < 0f; 1 -> z >= 0f; else -> true } }
+            .sortedBy { it.third } // far letters first
+        for ((i, x, z) in order) {
+            if (g.glyphs[i].isBlank()) continue
+            val k = 1f + 0.14f * z
+            val fade = if (z < 0f) 0.62f + 0.38f * (1f + z) else 1f
+            canvas.save()
+            canvas.translate(x * g.radius, layer.wrapTilt * g.radius * z)
+            canvas.scale(z * k, k)
+            paints.forEachIndexed { pi, p ->
+                p.alpha = (base[pi] * fade).roundToInt()
+                canvas.drawText(g.glyphs[i], -g.advances[i] / 2f, v, p)
+            }
+            canvas.restore()
+        }
+        paints.forEachIndexed { pi, p -> p.alpha = base[pi] }
+    }
+
+    private fun measureFlat(layer: TextLayer, imageWidth: Int): Measured? {
         // A picture layer: its box is simply the picture's size, so selection, hit tests and corners work as for text.
         if (layer.image != null) {
             val w = max(1f, layer.sizeRel * imageWidth)
@@ -365,8 +451,10 @@ object Compositor {
         canvas.save()
         canvas.translate(layer.x * imageWidth, layer.y * imageHeight)
         canvas.rotate(layer.rotation)
-        val curve = if (layer.material == TextMaterial.NONE) curveLocal(layer, m) else null
-        if (curve != null) {
+        val curve = if (layer.material == TextMaterial.NONE && !layer.isRing) curveLocal(layer, m) else null
+        if (layer.isRing) {
+            drawRing(canvas, layer, m, imageWidth)
+        } else if (curve != null) {
             drawOnCurve(canvas, layer, m, curve)
         } else if (layer.perspective != null || layer.material != TextMaterial.NONE) {
             val (bmp, pad) = if (layer.material != TextMaterial.NONE) materialBitmap(layer, m, imageWidth) else flatBitmap(layer, m, imageWidth)
@@ -484,12 +572,12 @@ object Compositor {
             canvas.restoreToCount(saved)
         }
         endWash()
-        layers.filter { it.behindSubject }.forEach { drawLayer(canvas, it, w, h) }
+        layers.behindParts().forEach { drawLayer(canvas, it, w, h) }
         if (clock != null && clock.behind) drawClock()
         drawSubject(canvas, foreground, edit, w, h, photoPaint)
         drawSmooth(canvas, edit, adjust, w, h)
         adjust?.drawVignette(canvas, w, h)
-        layers.filterNot { it.behindSubject }.forEach { drawLayer(canvas, it, w, h) }
+        layers.frontParts().forEach { drawLayer(canvas, it, w, h) }
         if (clock != null && !clock.behind) drawClock()
     }
 
@@ -552,12 +640,12 @@ object Compositor {
         bc.restoreToCount(saved)
         region.recycle()
 
-        layers.filter { it.behindSubject }.forEach { drawLayer(bc, it, w, h) }
+        layers.behindParts().forEach { drawLayer(bc, it, w, h) }
 
         val front = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val fc = Canvas(front)
         fc.drawBitmap(subject, 0f, 0f, bitmapPaint)
-        layers.filterNot { it.behindSubject }.forEach { drawLayer(fc, it, w, h) }
+        layers.frontParts().forEach { drawLayer(fc, it, w, h) }
         subject.recycle()
         return back to front
     }

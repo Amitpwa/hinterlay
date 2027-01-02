@@ -1,5 +1,7 @@
 package com.hinterlay.app.wallpaper
 
+import com.hinterlay.app.editor.behindParts
+import com.hinterlay.app.editor.frontParts
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
@@ -164,7 +166,7 @@ object DepthScene {
         area.recycle()
         if (fill !== plate) fill.recycle()
 
-        val behind = visible.filter { it.behindSubject }
+        val behind = visible.behindParts()
         behind.filterNot(plain).forEach { Compositor.drawLayer(bc, it, w, h) }
         val mid = plainOrNull(behind.filter(plain))
 
@@ -172,7 +174,7 @@ object DepthScene {
         sc.drawBitmap(cut, 0f, 0f, colour)
         Compositor.drawSmoothLayer(sc, edit, adjust, w, h)
         cut.recycle()
-        val front = visible.filterNot { it.behindSubject }
+        val front = visible.frontParts()
         front.filterNot(plain).forEach { Compositor.drawLayer(sc, it, w, h) }
         return DepthPlanes(w, h, RectF(region), back, mid, subject, plainOrNull(front.filter(plain)), adjust.vignette)
     }

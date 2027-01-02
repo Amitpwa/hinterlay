@@ -183,8 +183,44 @@ data class TextLayer(
      */
     val image: String? = null,
     val imageAspect: Float = 1f,
+    /**
+     * Words wrapped round the subject like a ring (the "spinning text" look): the ring's turn in degrees, null = off.
+     * The near half reads normally; the far half is mirrored and, when the layer is behind the subject, hidden by it.
+     */
+    val wrap: Float? = null,
+    /** How far the ring opens: 0 = seen edge-on (a flat band), 0.4 = seen from well above. */
+    val wrapTilt: Float = 0.28f,
+    /** The ring's width as a fraction of the photo width. Short words repeat round it (WORD · WORD · ...). */
+    val wrapWidth: Float = 0.6f,
+    /** Drawing only, never saved: -1 = just the far half, 1 = just the near half, 0 = the whole ring. */
+    val wrapSide: Int = 0,
 ) {
     val isImage get() = image != null
+    val isRing get() = wrap != null && image == null
+}
+
+/** Largest letter size (fraction of the width) a ring starts with, so the words go round rather than one giant copy. */
+const val RING_LETTER_MAX = 0.11f
+
+/**
+ * What is drawn between the photo and the subject: layers set behind it, and for a ring only its far half, so the
+ * words pass behind the person and come back round in front.
+ */
+fun List<TextLayer>.behindParts(): List<TextLayer> = mapNotNull { l ->
+    when {
+        !l.behindSubject -> null
+        l.isRing -> l.copy(wrapSide = -1)
+        else -> l
+    }
+}
+
+/** What is drawn over the subject: layers in front, and a ring's near half (its far half too when it isn't behind). */
+fun List<TextLayer>.frontParts(): List<TextLayer> = flatMap { l ->
+    when {
+        !l.isRing -> if (l.behindSubject) emptyList() else listOf(l)
+        l.behindSubject -> listOf(l.copy(wrapSide = 1))
+        else -> listOf(l.copy(wrapSide = -1), l.copy(wrapSide = 1))
+    }
 }
 
 enum class ExportFormat(val label: String, val detail: String, val ratioW: Int, val ratioH: Int, val longSide: Int) {

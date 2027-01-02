@@ -223,6 +223,7 @@ object HistoryStore {
                     .put("align", l.align.name).put("strokeWidth", l.strokeWidth.toDouble())
                     .put("strokeColor", l.strokeColor).put("shadow", l.shadow).put("shadowStrength", l.shadowStrength.toDouble()).put("shadowColor", l.shadowColor).put("bubble", l.bubble)
                     .put("material", l.material.name).put("materialLight", l.materialLight.toDouble())
+                    .put("wrap", l.wrap?.toDouble() ?: JSONObject.NULL).put("wrapTilt", l.wrapTilt.toDouble()).put("wrapWidth", l.wrapWidth.toDouble())
                     .put("behindSubject", l.behindSubject).put("visible", l.visible)
                     .put("image", l.image ?: JSONObject.NULL).put("imageAspect", l.imageAspect.toDouble())
             )
@@ -263,5 +264,8 @@ object HistoryStore {
         visible = o.optBoolean("visible", true),
         image = o.optString("image").takeIf { it.isNotEmpty() && it != "null" && java.io.File(it).exists() },
         imageAspect = o.optDouble("imageAspect", 1.0).toFloat(),
+        wrap = if (o.isNull("wrap")) null else o.optDouble("wrap").toFloat().takeIf { !it.isNaN() },
+        wrapTilt = o.optDouble("wrapTilt", 0.28).toFloat(),
+        wrapWidth = o.optDouble("wrapWidth", 0.6).toFloat(),
     )
 }
