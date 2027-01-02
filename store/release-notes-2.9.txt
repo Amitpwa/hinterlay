@@ -1,0 +1,40 @@
+<en-US>
+• Design: make cards, badges and logos with shapes and text, save as PNG, JPG or SVG, and use them in photos and videos
+• Stories: pick up to 6 photos and get a story where people pop out of their frames
+• Wrap words round the subject, and let them spin in videos
+• Stretch, lean or place text on a wall or sign by tapping its 4 corners
+• Same style, new photo: reuse a finished look on another picture
+• Drag a video clip to the bin to delete it
+</en-US>
+<es-419>
+• Diseño: crea tarjetas, insignias y logos con formas y texto, guárdalos en PNG, JPG o SVG y úsalos en fotos y videos
+• Historias: elige hasta 6 fotos y las personas salen de sus marcos
+• Rodea a la persona con palabras y hazlas girar en videos
+• Estira, inclina o coloca texto en una pared o un cartel tocando sus 4 esquinas
+• Mismo estilo, otra foto: usa un diseño terminado en otra imagen
+• Arrastra un clip a la papelera para borrarlo
+</es-419>
+<hi-IN>
+• डिज़ाइन: आकार और टेक्स्ट से कार्ड, बैज और लोगो बनाएं, PNG, JPG या SVG में सेव करें और फ़ोटो व वीडियो में लगाएं
+• स्टोरी: 6 तक फ़ोटो चुनें, लोग अपने फ़्रेम से बाहर निकलते दिखेंगे
+• शब्दों को व्यक्ति के चारों ओर घुमाएं, वीडियो में वे घूमते भी हैं
+• टेक्स्ट को खींचें, झुकाएं या 4 कोने छूकर दीवार या बोर्ड पर लगाएं
+• वही स्टाइल, नई फ़ोटो: तैयार लुक दूसरी फ़ोटो पर लगाएं
+• वीडियो क्लिप को डस्टबिन में खींचकर हटाएं
+</hi-IN>
+<id>
+• Desain: buat kartu, lencana, dan logo dari bentuk dan teks, simpan sebagai PNG, JPG, atau SVG, lalu pakai di foto dan video
+• Story: pilih hingga 6 foto, orangnya keluar dari bingkai
+• Lingkarkan kata di sekitar orang, dan buat berputar di video
+• Regangkan, miringkan, atau pasang teks di dinding atau papan dengan mengetuk 4 sudutnya
+• Gaya sama, foto baru: pakai tampilan jadi di foto lain
+• Seret klip video ke tempat sampah untuk menghapusnya
+</id>
+<pt-BR>
+• Design: crie cartões, selos e logos com formas e texto, salve em PNG, JPG ou SVG e use em fotos e vídeos
+• Stories: escolha até 6 fotos e as pessoas saem das molduras
+• Envolva a pessoa com palavras e faça-as girar nos vídeos
+• Estique, incline ou coloque texto numa parede ou placa tocando nos 4 cantos
+• Mesmo estilo, nova foto: use um visual pronto em outra imagem
+• Arraste um clipe para a lixeira para apagá-lo
+</pt-BR>
