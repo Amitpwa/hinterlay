@@ -2,6 +2,8 @@
 
 Status: **FINAL** · reviewed by the strategist on 2 Jan 2027 (why: review.md). Post this version.
 
+**Posted 2 Jan 2027, about 09:37 IST**, from the web: silent (no sound in this file), no alt text (the web has none for reels), pinned comment and story not done yet, and two hashtags swapped by size (#textbehindimage -> #nameediting, #photoediting -> #photoeditingapp): https://www.instagram.com/hinterlay/reel/DhreuvNskbF/ . To pin it to the top of the grid, use the phone app (the web has no pin).
+
 - **Post: today, 19:00-21:00 IST, as a Reel.**
 - File: `reel.mp4` (1080x1920, 30 fps, 13.2 s, silent, 3.6 MB; re-rendered by the strategist at 09:13). Cover: `cover.jpg` (remade).
 - Main keyword: **name on photo**. Supporting: name behind photo, add name on photo. Track: both (India and global).

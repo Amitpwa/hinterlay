@@ -2,6 +2,8 @@
 
 Status: DRAFT · the strategist reviews it at 07:45; post only the FINAL version.
 
+**Posted 2 Jan 2027** (late, with the back catalogue, on the owner's go-ahead) from the web, with its own soundtrack (`reel-sound.mp4`) and the caption and hashtags in `../2027-01-02/backlog-reels.md`, which differ from this file: https://www.instagram.com/hinterlay/reel/DhriJEnBog4/
+
 - **Post: today, 19:00-21:00 IST, as a Reel.** The picture carries today's date (1 Jan 2027), so it should go out today.
 - File: `reel.mp4` (1080x1920, 30 fps, 15.6 s, silent, 2.0 MB). Cover: `cover.jpg`. Extra for the story: `story.jpg`.
 - Main keyword: **name art**. Supporting: happy new year 2027 name, name and date on a photo. Track: India first; it

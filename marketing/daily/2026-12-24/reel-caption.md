@@ -1,5 +1,7 @@
 # Reel: 2026-12-24 · "MOVE" (Build log #2)
 
+**2 Jan 2027: re-rendered and posted.** The corner credit and the "Build log #2" end card are gone (card now: MOVE / Text behind you, in a video / Hinterlay · free Android app / Link in bio), new `cover.jpg`, own soundtrack in `reel-sound.mp4`; caption and hashtags in `../2027-01-02/backlog-reels.md` (the caption below is out of date: it has banned wording): https://www.instagram.com/hinterlay/reel/DhrhEs3h45g/
+
 File: `reel.mp4` (1080x1920, 30 fps, 19.2 s, 3.3 MB, **silent**). Cover: `cover.jpg` (frame at 1.2 s).
 Source: `reel.json` + `footage/edit.mp4` (git-ignored: a 2-minute screen recording of the debug 2.2 build on the
 emulator, 2026-12-23). Re-render: `python marketing/tools/make_reel.py marketing/daily/2026-12-24/reel.json`.

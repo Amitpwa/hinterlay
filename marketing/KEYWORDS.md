@@ -51,24 +51,35 @@ One main keyword and one supporting phrase per post. Never a list of keywords.
 
 ## Instagram hashtag pool (pick 5: 1 series + 2 keyword + 1 broad + 1 audience)
 
-| Tag | Role | Use on |
-|---|---|---|
-| #namebehindyou | our series | every post |
-| #nameart | keyword (India) | name days |
-| #namedp | keyword (India) | DP days |
-| #nameediting | keyword (India) | name days |
-| #textbehindimage | keyword (global) | how-to days |
-| #textbehindvideo | keyword (global) | video days |
-| #photoediting | broad | photo days |
-| #videoediting | broad | video days |
-| #reelsediting | broad | video days |
-| #androidapps | audience | any |
-| #happynewyear2027 | keyword (seasonal) | until 2 Jan 2027 (DECISIONS.md D-001) |
-| #newyear2027 | keyword (seasonal) | until 2 Jan 2027 |
-| #newyeardp | keyword (seasonal, India) | until 2 Jan 2027 |
+| Tag | Role | Use on | Posts (2 Jan 2027) |
+|---|---|---|---|
+| #namebehindyou | our series | every post | new |
+| #nameart | keyword (India) | name days | 709K |
+| #nameartist | keyword (India) | name days | 81.1K |
+| #nameediting | keyword (India) | name days | 71.3K |
+| #namedp | keyword (India) | DP days | 1,000+ |
+| #textbehindperson | keyword (global) | how-to days | 500+ |
+| #textbehindimage | keyword (global) | how-to days | 100+ |
+| #textbehindvideo | keyword (global) | video days | under 100 |
+| #3dtext | keyword | 3D text days | 25.9K |
+| #photoeditingapp | broad | photo days | 40.8K |
+| #photoeditingapps | broad | photo days | 242K |
+| #videoeditingapp | broad | video days | 28K |
+| #videoeditingapps | broad | video days | 33.9K |
+| #reelsediting | broad | video days | 322K |
+| #androidapps | audience | any | 183K |
+| #newyearphoto | seasonal | New Year week | 55.3K |
+| #photoediting, #videoediting | too big | avoid | 5.4M, 10.1M |
+| #happynewyear2027, #newyear2027 | seasonal, too big | retired (D-001 ended 2 Jan) | 2.1M, 1.9M |
+| #newyeardp | seasonal, near-empty | retired | 100+ |
 
-Tag sizes are **not checked** (Instagram search needs a login). Each weekly review should note which tags show our
-reels in their "Recent" tab, and drop tags that never do.
+Sizes from Instagram search (logged in as @hinterlay), 2 Jan 2027. Rule for an account this size: the series tag
+plus mid-size tags (about 10K-350K). Multi-million tags bury a new post within minutes; tags under about 1K have
+few people browsing them, so keep one only when it is the exact search phrase (e.g. #textbehindvideo).
+Also checked: #namearts 58.5K, #namelogo 62.5K, #nameedit 32.3K, #namelogochallenge 11.1K, #namelogodesign 10.6K,
+#newyearphotoshoot 50.6K, #photoeditingchallenge 2M, #textbehindobject 500+, #textbehind 100+, #dpforwhatsapp
+1,000+, #namedpz 1,000+, #nameartphoto 100+, #nameonphoto under 100. Each weekly review should still note which
+tags show our reels in their "Recent" tab, and drop tags that never do.
 
 ## LinkedIn words (for the builder story)
 

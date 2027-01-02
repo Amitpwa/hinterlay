@@ -2,6 +2,8 @@
 
 Status: **FINAL** · rewritten by the strategist on 26 Dec 2026 from the kit's draft (why: `review.md`). Post this version.
 
+**Posted 2 Jan 2027** (late, with the back catalogue, on the owner's go-ahead) from the web, with its own soundtrack (`reel-sound.mp4`) and the caption and hashtags in `../2027-01-02/backlog-reels.md`, which differ from this file: https://www.instagram.com/hinterlay/reel/DhrhUKdBdjy/
+
 Make and post this first; `linkedin.md` is the same reel, repurposed.
 
 - **Post: today, 19:00-21:00 IST, as a Reel.**

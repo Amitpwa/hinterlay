@@ -2,6 +2,8 @@
 
 Status: DRAFT · the strategist reviews it at 07:45; post only the FINAL version.
 
+**Posted 2 Jan 2027** (late, with the back catalogue, on the owner's go-ahead) from the web, with its own soundtrack (`reel-sound.mp4`) and the caption and hashtags in `../2027-01-02/backlog-reels.md`, which differ from this file: https://www.instagram.com/hinterlay/reel/DhrhjWHNtXO/
+
 - **Post: today, 19:00-21:00 IST, as a Reel.**
 - File: `reel.mp4` (1080x1920, 30 fps, 12.2 s, silent, 3.2 MB). Cover: `cover.jpg`.
 - Main keyword: **name DP**. Supporting: new year DP, 2027. Track: India first; reads fine everywhere.

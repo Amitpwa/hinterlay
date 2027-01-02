@@ -2,6 +2,8 @@
 
 Status: **FINAL** · reviewed by the strategist on 30 Dec 2026 (why: review.md). Post this version.
 
+**Posted 2 Jan 2027** (late, with the back catalogue, on the owner's go-ahead) from the web, with its own soundtrack (`reel-sound.mp4`) and the caption and hashtags in `../2027-01-02/backlog-reels.md`, which differ from this file: https://www.instagram.com/hinterlay/reel/Dhrhw69Bb5i/
+
 - **Post: today, 19:00-21:00 IST, as a Reel.**
 - File: `reel.mp4` (1080x1920, 30 fps, 12.0 s, silent, 1.6 MB). Cover: `cover.jpg`.
 - Main keyword: **text behind video**. Supporting: new year video editing, new year reels. Track: global; the New Year

@@ -2,6 +2,8 @@
 
 Status: DRAFT · the strategist reviews it at 07:45; post only the FINAL version.
 
+**Posted 2 Jan 2027** (late, with the back catalogue, on the owner's go-ahead) from the web, with its own soundtrack (`reel-sound.mp4`) and the caption and hashtags in `../2027-01-02/backlog-reels.md`, which differ from this file: https://www.instagram.com/hinterlay/reel/Dhrh88Th9Ye/
+
 - **Post: today, 19:00-21:00 IST, as a Reel.** It is New Year's Eve: earlier in that window is better than later.
 - File: `reel.mp4` (1080x1920, 30 fps, 14.1 s, silent, 2.2 MB). Cover: `cover.jpg`. Extra for the story: `story.jpg`.
 - Main keyword: **3D text**. Supporting: 2027 text effect, New Year DP. Track: both (India and global).

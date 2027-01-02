@@ -56,18 +56,26 @@ product builder behind Hinterlay.** "I build and ship a real AI product to 178 c
 - **Creator account, not Business.** Business accounts get a much smaller music library; Creator accounts keep the
   trending sounds a reel needs. Both get Insights.
 - Username: **@hinterlay** (live, confirmed 2026-12-29). **Name field** (searchable, separate from the username):
-  `Hinterlay: Text Behind Photo` (the Play title).
-- Bio (138 of 150 characters, chosen 2026-12-29; type the line breaks in the app):
+  `Hinterlay: text behind photo` (live). Name and username change in Accounts Center (the name at most twice in
+  14 days); an idea for later: `Hinterlay · Text Behind Photo · Name Art`.
+- Bio (live since 2 Jan 2027, 127 of 150 characters, the owner's pick; type the line breaks in the app):
   ```
-  Your name goes behind you, not on top.
-  Photos & reels · name art · 3D text
-  No AI prompt. The cut-out runs on your phone.
-  Free on Android ↓
+  Put your name BEHIND you in photos & reels
+  New name-art idea every day ✦
+  Comment your name, it could be next
+  Free Android app ↓
   ```
-  Not in the bio: "made by one person" (owner) and "nothing uploaded" (live builds send usage data and, until
+  Not in the bio: any one-person wording (owner) and "nothing uploaded" (live builds send usage data and, until
   versionCode 20, Clarity can capture creation thumbnails). See D-003.
-- Link in bio: `https://play.google.com/store/apps/details?id=com.hinterlay.app&referrer=utm_source%3Dinstagram%26utm_campaign%3Dbio`
-- Profile photo: the app icon. Highlights can come later ("How to", "Your names", "Video").
+- Link in bio (live): the bare Play link `https://play.google.com/store/apps/details?id=com.hinterlay.app`.
+  Instagram adds `utm_source=ig&utm_medium=social&utm_content=link_in_bio` on the way out, so Play Console should
+  list these visits under UTM source "ig" (not checked in Play Console yet). Links can only be edited in the app.
+- Category Product/service (label hidden), "Show account suggestions" on. A phone number is saved in the
+  professional settings with the contact buttons **off** (nothing shows on the profile); WhatsApp is not linked.
+- Profile photo: the app icon. Highlights can come later ("How to", "Your names", "Video"); they need stories first.
+- Posting from a computer (instagram.com > Create > Post) works for reels: crop **Original**, own cover, caption,
+  AI label. The web has no music library, no alt text for reels, no scheduling and no pinning: the sound has to be
+  in the file (`marketing/tools/make_reel_sound.py` writes `reel-sound.mp4`), and pinning is done in the app.
 - Check Settings > Privacy that public posts may appear in search engine results. Public professional accounts are
   eligible for Google results, so captions do SEO work twice.
 - Optional, later: a comment-keyword-to-DM tool that sends the link to anyone who comments "APP". These are
