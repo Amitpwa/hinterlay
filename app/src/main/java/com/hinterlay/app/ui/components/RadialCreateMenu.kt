@@ -77,7 +77,6 @@ fun RadialCreateMenu(actions: List<RadialAction>, anchor: Offset? = null, onDism
     val ink = MaterialTheme.colorScheme.onSurface
     val paper = MaterialTheme.colorScheme.surface
     val density = LocalDensity.current
-    val radius = 140.dp
     var origin by remember { mutableStateOf(Offset.Zero) }
     val navBottom = WindowInsets.navigationBars.getBottom(density)
 
@@ -90,6 +89,8 @@ fun RadialCreateMenu(actions: List<RadialAction>, anchor: Offset? = null, onDism
         val centre = anchor?.minus(origin) ?: with(density) {
             Offset(constraints.maxWidth / 2f, constraints.maxHeight - navBottom - 77.dp.toPx())
         }
+        // The arc shrinks on narrow phones so the outer spokes (and their labels) never touch the screen edge.
+        val radius = minOf(140.dp, maxWidth / 2 - 46.dp)
         val radiusPx = with(density) { radius.toPx() }
 
         // Frost veil + glass dial.
@@ -141,6 +142,7 @@ fun RadialCreateMenu(actions: List<RadialAction>, anchor: Offset? = null, onDism
                     style = MaterialTheme.typography.labelMedium,
                     color = ink,
                     textAlign = TextAlign.Center,
+                    maxLines = 1, softWrap = false,
                     modifier = Modifier.padding(top = 5.dp),
                 )
             }
@@ -165,7 +167,7 @@ fun RadialCreateMenu(actions: List<RadialAction>, anchor: Offset? = null, onDism
  */
 private fun arcOffset(index: Int, count: Int, radius: Float): Pair<Float, Float> {
     if (count <= 1) return 0f to -radius
-    val spanDeg = 160.0                 // fan width, centred on straight up (90°)
+    val spanDeg = 150.0                 // fan width, centred on straight up (90°)
     val startDeg = 90.0 + spanDeg / 2.0 // first spoke on the left
     val deg = startDeg - index * (spanDeg / (count - 1))
     val rad = Math.toRadians(deg)

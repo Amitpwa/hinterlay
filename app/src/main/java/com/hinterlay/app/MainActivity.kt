@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -458,12 +457,12 @@ private fun HinterlayRoot(
             }
             if (createMenuOpen) com.hinterlay.app.ui.components.RadialCreateMenu(
                 actions = listOfNotNull(
+                    // Five short one-word spokes so the labels fit on small phones; Stickers lives on Home's quick tiles.
                     com.hinterlay.app.ui.components.RadialAction("Photo", Icons.Outlined.AddPhotoAlternate) { route("pick") },
-                    com.hinterlay.app.ui.components.RadialAction("Depth clock", Icons.Outlined.Schedule) { route("clock") },
-                    com.hinterlay.app.ui.components.RadialAction("Camera", Icons.Outlined.PhotoCamera) { route("camera") },
-                    com.hinterlay.app.ui.components.RadialAction("Stickers", Icons.Outlined.EmojiEmotions) { route("stickers") },
                     com.hinterlay.app.ui.components.RadialAction("Video", Icons.Outlined.Movie) { route("video") },
+                    com.hinterlay.app.ui.components.RadialAction("Camera", Icons.Outlined.PhotoCamera) { route("camera") },
                     com.hinterlay.app.ui.components.RadialAction("Design", Icons.Outlined.Category) { route("studio") },
+                    com.hinterlay.app.ui.components.RadialAction("Clock", Icons.Outlined.Schedule) { route("clock") },
                     if (com.hinterlay.app.ui.ar.ArFeature.INCLUDED) com.hinterlay.app.ui.components.RadialAction("AR video", Icons.Outlined.Videocam, enabled = arSupported) { route("arvideo") } else null,
                 ),
                 anchor = cameraCentre,
