@@ -58,6 +58,23 @@ object Quad {
     }
 
     /**
+     * The lean as an angle in degrees (right = positive), the same feel on a long word and a tall picture.
+     * [aspect] is the layer box's height / width ([boxAspect]).
+     */
+    fun lean(p: List<Float>?, aspect: Float): Float {
+        val h = stretchY(p) * aspect
+        return if (h <= 1e-4f) 0f else Math.toDegrees(kotlin.math.atan((skew(p) / h).toDouble())).toFloat()
+    }
+
+    fun withLean(p: List<Float>?, degrees: Float, aspect: Float): List<Float> =
+        withSkew(p, kotlin.math.tan(Math.toRadians(degrees.coerceIn(-70f, 70f).toDouble())).toFloat() * stretchY(p) * aspect)
+
+    /** Height / width of a layer's unwarped box (text or picture). */
+    fun boxAspect(layer: com.hinterlay.app.editor.TextLayer): Float =
+        com.hinterlay.app.render.Compositor.measure(layer.copy(perspective = null), 1000)
+            ?.let { if (it.width > 0f) it.height / it.width else null } ?: 0.3f
+
+    /**
      * Moves one edge (0 = top, 1 = right, 2 = bottom, 3 = left) so its middle lands on [local] (layer-local, box
      * units), pushing only across the edge: a one-way stretch, the way a side handle works in a desktop editor.
      */

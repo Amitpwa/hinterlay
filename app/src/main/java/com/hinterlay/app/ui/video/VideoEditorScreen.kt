@@ -847,10 +847,10 @@ private fun PanelContent(panel: Panel, vm: VideoEditorViewModel, t: VideoText?, 
                 }
                 // Stretch and skew are the same four corners (editor/Quad.kt), so they work with keyframed motion and export as-is.
                 val q = t.style.perspective
-                val sx = com.hinterlay.app.editor.Quad.stretchX(q); val sy = com.hinterlay.app.editor.Quad.stretchY(q); val sk = com.hinterlay.app.editor.Quad.skew(q)
+                val sx = com.hinterlay.app.editor.Quad.stretchX(q); val sy = com.hinterlay.app.editor.Quad.stretchY(q); val aspect = remember(t.style) { com.hinterlay.app.editor.Quad.boxAspect(t.style) }; val sk = com.hinterlay.app.editor.Quad.lean(q, aspect)
                 LabeledSlider("Stretch width", sx, 0.3f..3f, "%.0f%%".format(sx * 100)) { v -> vm.setPerspective(t.id, com.hinterlay.app.editor.Quad.withStretchX(t.style.perspective, v), record = false) }
                 LabeledSlider("Stretch height", sy, 0.3f..3f, "%.0f%%".format(sy * 100)) { v -> vm.setPerspective(t.id, com.hinterlay.app.editor.Quad.withStretchY(t.style.perspective, v), record = false) }
-                LabeledSlider("Skew", sk, -1f..1f, "%.0f".format(sk * 100)) { v -> vm.setPerspective(t.id, com.hinterlay.app.editor.Quad.withSkew(t.style.perspective, v), record = false) }
+                LabeledSlider("Lean", sk, -45f..45f, "%.0f°".format(sk)) { v -> vm.setPerspective(t.id, com.hinterlay.app.editor.Quad.withLean(t.style.perspective, v, aspect), record = false) }
                 if (!t.isImage) Text("Bend the words into an arch (right) or a smile (left). With keyframes the bend animates too. Bending makes the text flat again.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!t.isImage) LabeledSlider("Bend", t.bend.at(playhead), -1f..1f, "%.0f%%".format(t.bend.at(playhead) * 100)) { vm.bendText(t.id, it, record = false) }
                 if (!t.isImage) TileRow {

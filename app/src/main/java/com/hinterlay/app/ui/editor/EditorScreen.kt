@@ -516,7 +516,7 @@ fun EditorScreen(
                         Modifier.fillMaxSize(),
                     )
                 }
-                if (ui.phase == Phase.Ready && !cropMode && !toolsOpen) {
+                if (ui.phase == Phase.Ready && !cropMode && !toolsOpen && fitTaps == null) {
                     val magicSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Surface(
                         onClick = { fb.toggle(); magicOpen = true },
@@ -548,7 +548,7 @@ fun EditorScreen(
 
                 // Crop and Smooth live on the canvas itself so they are always visible, not hidden in the scrolling tabs.
                 val srcForCrop = ui.source
-                if (ui.phase == Phase.Ready && srcForCrop != null && !cropMode) {
+                if (ui.phase == Phase.Ready && srcForCrop != null && !cropMode && fitTaps == null) {
                     Column(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1038,6 +1038,7 @@ private fun EditorCanvas(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (erasing) return@awaitEachGesture // keep the selected layer while erasing
+                    if (fitting != null) return@awaitEachGesture // "Fit to…" taps place corners, never change the selection
                     if (framing) { clockGrabbed = false; return@awaitEachGesture } // framing: no clock or text grabs
                     val p = toImage(size, down.position)
                     val clk = clockNow
@@ -1604,10 +1605,11 @@ private fun PerspectivePanel(layer: TextLayer, onChange: Edit, onFit: () -> Unit
     }
     val sx = com.hinterlay.app.editor.Quad.stretchX(layer.perspective)
     val sy = com.hinterlay.app.editor.Quad.stretchY(layer.perspective)
-    val sk = com.hinterlay.app.editor.Quad.skew(layer.perspective)
+    val aspect = remember(layer.text, layer.font, layer.sizeRel, layer.image, layer.imageAspect, layer.letterSpacing) { com.hinterlay.app.editor.Quad.boxAspect(layer) }
+    val sk = com.hinterlay.app.editor.Quad.lean(layer.perspective, aspect)
     LabeledSlider("Stretch width", sx, 0.3f..3f, "${(sx * 100).roundToInt()}%") { v -> warp { com.hinterlay.app.editor.Quad.withStretchX(it, v) } }
     LabeledSlider("Stretch height", sy, 0.3f..3f, "${(sy * 100).roundToInt()}%") { v -> warp { com.hinterlay.app.editor.Quad.withStretchY(it, v) } }
-    LabeledSlider("Skew", sk, -1f..1f, "${(sk * 100).roundToInt()}") { v -> warp { com.hinterlay.app.editor.Quad.withSkew(it, v) } }
+    LabeledSlider("Lean", sk, -45f..45f, "${sk.roundToInt()}°") { v -> warp { com.hinterlay.app.editor.Quad.withLean(it, v, aspect) } }
     Text(
         "Tip: Fit to… then tap the 4 corners of a wall, screen or sign in the photo. Turn on Behind subject so it looks printed on.",
         style = MaterialTheme.typography.bodySmall,
