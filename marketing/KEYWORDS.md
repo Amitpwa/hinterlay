@@ -97,6 +97,9 @@ video encoding, ML Kit. Hashtags: **#BuildInPublic** plus 2 rotating from #Produ
 - 2026-12-30 (scout): Google India "new year video editing" → **"app"**, **"online free"**, "new year video editor" (seasonal, until 2 Jan).
 - 2026-12-30 (scout): YouTube India "new year reels" → "2027", **"editing"**, "reel ideas", "reel template" (seasonal).
 - 2026-12-30 (scout): Google India "happy new year 2027 video" → **"status"** (most other endings are "download": ready-made videos, not our use).
+- 2027-01-02 (scout): Google India "name behind photo" → "ai", "name behind image", **"add name behind photo"**, **"how to write name behind photo"**, "how to edit name behind photo" (our effect, in people's own words).
+- 2027-01-02 (scout): YouTube India "add name on photo" → "how to add name on photo **in mobile**", "how to add name and date on photo in mobile".
+- 2027-01-02 (scout): YouTube India "photo before after" → **"kaise kare"**, "kaise banaen", "photo before and after editing app".
 
 ## Raw autocomplete, 2026-12-26, seasonal: New Year (complete lists, in Google's order)
 

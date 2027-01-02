@@ -1,0 +1,61 @@
+{
+ "out": "reel-linkedin.mp4",
+ "scenes": [
+  {
+   "type": "still",
+   "seconds": 3.0,
+   "image": "marketing/daily/2027-01-02/after_wfh.jpg",
+   "before": "marketing/daily/2027-01-02/before_wfh.jpg",
+   "before_s": 0.6,
+   "before_caption": "Name on photo?",
+   "caption": "Name on photo? Put it BEHIND.",
+   "push": 0.03,
+   "caption_pos": "top"
+  },
+  {
+   "type": "depth",
+   "seconds": 2.8,
+   "bg": "app/src/main/assets/templates/wfh.webp",
+   "fg": "app/src/main/assets/templates/wfh_fg.webp",
+   "word": "ANANYA",
+   "font": "app/src/main/assets/fonts/dm_serif_display.ttf",
+   "color": "#111111",
+   "y": 0.29,
+   "caption": "Type a name. The app finds you in the photo.",
+   "caption_pos": "top"
+  },
+  {
+   "type": "depth",
+   "seconds": 2.6,
+   "bg": "app/src/main/assets/templates/wfh.webp",
+   "fg": "app/src/main/assets/templates/wfh_fg.webp",
+   "word": "Ananya",
+   "font": "app/src/main/assets/fonts/pacifico.ttf",
+   "color": "#111111",
+   "y": 0.275,
+   "caption": "Any font. It goes behind you.",
+   "caption_pos": "top"
+  },
+  {
+   "type": "still",
+   "seconds": 2.2,
+   "image": "marketing/daily/2027-01-02/after_wfh.jpg",
+   "before": "marketing/daily/2027-01-02/before_wfh.jpg",
+   "before_s": 0.8,
+   "before_caption": "Before",
+   "caption": "After",
+   "push": 0.03,
+   "caption_pos": "top"
+  },
+  {
+   "type": "card",
+   "seconds": 2.6,
+   "lines": [
+    "HINTERLAY",
+    "The cut-out runs on the phone",
+    "Free on Google Play",
+    "Made by Ashutosh Pandey"
+   ]
+  }
+ ]
+}

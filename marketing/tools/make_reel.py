@@ -7,6 +7,8 @@ Scene types (paths are relative to the repo root):
              "color": "#fff", "caption": "...", "seconds": 3}
             The word rises in BETWEEN the photo and the cut-out: the same text-behind-subject effect as
             the app (Compositor draws photo -> text -> subject). Slow push-in on both planes together.
+            Optional "front": true draws the word ON TOP of the cut-out instead (the "before" of a
+            before/after); "y" = top of the word as a share of the height; "delay" below 0 = no rise.
   screen  : {"image": app screenshot or video still, "caption": "...", "seconds": 2}
   video   : {"video": app screen recording (mp4), "caption": "...", "start": 0, "seconds": 4,
              "speed": 1}   start is in source seconds; seconds is the output length; speed 3 = 3x faster
@@ -146,8 +148,11 @@ class Depth:
                                   fill=self.s.get("color", "#ffffff"))
         if rise < 1:
             text.putalpha(text.getchannel("A").point(lambda v: int(v * min(1, rise * 1.4))))
-        img = Image.alpha_composite(self.bg, text)
-        img = Image.alpha_composite(img, self.fg)
+        if self.s.get("front"):  # the "before" of a before/after: the word ON the subject
+            img = Image.alpha_composite(Image.alpha_composite(self.bg, self.fg), text)
+        else:
+            img = Image.alpha_composite(self.bg, text)
+            img = Image.alpha_composite(img, self.fg)
         img = zoom(img, z)
         return caption(img, self.s.get("caption"), t, self.s.get("caption_pos", "bottom"))
 
