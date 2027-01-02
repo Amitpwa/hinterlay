@@ -89,6 +89,7 @@ import com.hinterlay.app.ui.components.chipIcon
 import com.hinterlay.app.ui.components.chipIconFor
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentCut
@@ -261,6 +262,13 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
 
     val clipPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris: List<Uri> -> if (uris.isNotEmpty()) vm.addClips(uris) }
     val pickClips = { clipPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
+    // Story: pick photos first, then the look sheet shows them in every look.
+    var storyUris by remember { mutableStateOf<List<Uri>?>(null) }
+    val storyPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(com.hinterlay.app.video.StoryLooks.MAX_PHOTOS)) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) storyUris = uris
+    }
+    val pickStory = { storyPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    storyUris?.let { u -> StorySheet(vm, u, onPickAgain = { storyUris = null; pickStory() }, onDismiss = { storyUris = null }) }
     // A new video starts by choosing its clips.
     var askedForClips by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) { if (vm.isNew && !askedForClips && project.clips.isEmpty()) { askedForClips = true; pickClips() } }
@@ -337,6 +345,9 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                 actionLabel = busy ?: "Add clips",
                 actionIcon = Icons.Outlined.VideoLibrary,
                 onAction = pickClips,
+                secondaryLabel = "Make a story from photos",
+                secondaryIcon = Icons.Outlined.AutoAwesome,
+                onSecondary = pickStory,
             )
             return@Scaffold
         }
@@ -414,7 +425,7 @@ private fun VideoEditorContent(vm: VideoEditorViewModel, onBack: () -> Unit) {
                 }
             }
             if (recording) RecordingBar(vm)
-            else if (!typing) Toolbar(selection, selText, selClip, selVoice, panel, onPanel = { panel = if (panel == it) Panel.NONE else it }, vm = vm, onAddClips = pickClips, onRecord = recordVoice, onSubtitles = { srtPicker.launch(arrayOf("application/x-subrip", "text/plain", "application/octet-stream", "*/*")) })
+            else if (!typing) Toolbar(selection, selText, selClip, selVoice, panel, onPanel = { panel = if (panel == it) Panel.NONE else it }, vm = vm, onAddClips = pickClips, onStory = pickStory, onRecord = recordVoice, onSubtitles = { srtPicker.launch(arrayOf("application/x-subrip", "text/plain", "application/octet-stream", "*/*")) })
         }
     }
 
@@ -594,7 +605,7 @@ private fun KeyframeButton(vm: VideoEditorViewModel, t: VideoText, playhead: Lon
 }
 
 @Composable
-private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoClip?, selVoice: VoiceOver?, panel: Panel, onPanel: (Panel) -> Unit, vm: VideoEditorViewModel, onAddClips: () -> Unit, onRecord: () -> Unit, onSubtitles: () -> Unit = {}) {
+private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoClip?, selVoice: VoiceOver?, panel: Panel, onPanel: (Panel) -> Unit, vm: VideoEditorViewModel, onAddClips: () -> Unit, onStory: () -> Unit, onRecord: () -> Unit, onSubtitles: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         when {
             selText != null -> {
@@ -640,6 +651,7 @@ private fun Toolbar(selection: Selection, selText: VideoText?, selClip: VideoCli
                 Tool("Delete", Icons.Outlined.Delete, false) { vm.deleteSelected() }
             }
             else -> {
+                Tool("Story", Icons.Outlined.AutoAwesomeMosaic, false) { onStory() }
                 Tool("Text", Icons.Outlined.TextFields, false) { vm.addText() }
                 Tool("Captions", Icons.Outlined.ClosedCaption, false) { onSubtitles() }
                 Tool("Picture", Icons.Outlined.AddPhotoAlternate, panel == Panel.ADD) { onPanel(Panel.ADD) }

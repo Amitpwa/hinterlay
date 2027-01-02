@@ -41,6 +41,9 @@ fun EmptyState(
     actionLabel: String? = null,
     actionIcon: ImageVector? = null,
     onAction: (() -> Unit)? = null,
+    secondaryLabel: String? = null,
+    secondaryIcon: ImageVector? = null,
+    onSecondary: (() -> Unit)? = null,
 ) {
     val ink = MaterialTheme.colorScheme.onSurface
     val t = rememberInfiniteTransition(label = "empty")
@@ -90,6 +93,10 @@ fun EmptyState(
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(20.dp))
             PrimaryButton(actionLabel, onClick = onAction, icon = actionIcon)
+        }
+        if (secondaryLabel != null && onSecondary != null) {
+            Spacer(Modifier.height(10.dp))
+            SecondaryButton(secondaryLabel, onClick = onSecondary, icon = secondaryIcon)
         }
     }
 }

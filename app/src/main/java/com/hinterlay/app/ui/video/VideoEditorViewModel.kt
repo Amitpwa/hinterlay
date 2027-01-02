@@ -380,6 +380,47 @@ class VideoEditorViewModel(app: Application, openDraft: String?) : AndroidViewMo
         }
     }
 
+    // ---- Story looks --------------------------------------------------------------------------------------
+
+    /** Reads the picked photos and finds the subject in each (for the story looks' pop-out). */
+    suspend fun storyPhotos(uris: List<Uri>): List<com.hinterlay.app.video.StoryPhoto> =
+        withContext(Dispatchers.Default) { com.hinterlay.app.video.StoryLooks.load(ctx, uris) }
+
+    /**
+     * Adds a finished story at the end of the video (or as the whole video when it is empty): a still background
+     * clip and, on top, the framed photos, cards and words as ordinary pictures and texts that pop in one by one.
+     * One undo step.
+     */
+    fun addStory(plan: com.hinterlay.app.video.StoryPlan) {
+        viewModelScope.launch {
+            _busy.value = "Making your story…"
+            val dir = java.io.File(ctx.filesDir, "video/media").apply { mkdirs() }
+            val files = withContext(Dispatchers.IO) {
+                fun save(b: android.graphics.Bitmap, name: String, png: Boolean) = java.io.File(dir, "story_${newId()}_$name." + (if (png) "png" else "jpg")).also { f ->
+                    f.outputStream().use { b.compress(if (png) android.graphics.Bitmap.CompressFormat.PNG else android.graphics.Bitmap.CompressFormat.JPEG, if (png) 100 else 92, it) }
+                }
+                save(plan.background, "bg", png = false) to plan.pieces.map { save(it.picture, "piece", png = true) }
+            }
+            _busy.value = null
+            val len = com.hinterlay.app.video.StoryLooks.LENGTH_MS
+            val start = _project.value.durationMs
+            val bg = photoClip(Uri.fromFile(files.first), len).copy(motion = PhotoMotion.NONE)
+            val items = plan.pieces.mapIndexed { i, pc ->
+                val id = newId()
+                VideoText(id, TextLayer(id = id, text = pc.label, sizeRel = pc.width, x = pc.x, y = pc.y, rotation = pc.rotation, behindSubject = false),
+                    start + pc.delayMs, start + len, enter = TextAnim.POP, exit = TextAnim.NONE, enterMs = 500,
+                    image = files.second[i].path, imageAspect = pc.picture.height.toFloat() / pc.picture.width)
+            } + plan.words.map { wd ->
+                val id = newId()
+                VideoText(id, wd.style.copy(id = id), start + wd.delayMs, start + len, enter = TextAnim.RISE, exit = TextAnim.NONE, enterMs = 500)
+            }
+            val wasEmpty = _project.value.clips.isEmpty()
+            edit { p -> p.copy(clips = p.clips + bg, texts = p.texts + items, ratio = if (wasEmpty) VideoRatio.Story else p.ratio) }
+            _selection.value = Selection.None
+            seek(start + 2000) // every piece is in by then
+        }
+    }
+
     // ---- Reverse ------------------------------------------------------------------------------------------
 
     fun toggleReverse(id: Long) = updateClip(id) { it.copy(reversed = !it.reversed) }
