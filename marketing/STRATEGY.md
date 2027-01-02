@@ -93,8 +93,10 @@ product builder behind Hinterlay.** "I build and ship a real AI product to 178 c
 - **7-16 s in all**, cut so the end flows back into the start (loops count).
 - **Safe area:** nothing important above y=270 or below about y=1320 (of 1920), or in the right 120 px, where
   Instagram draws its buttons, username and caption. `make_reel.py` puts captions there.
-- **Silent render.** The owner adds a sound from Instagram's library when posting, at low volume. Never our own
-  music, never a copyrighted file.
+- **Sound in the file** (owner, 2 Jan 2027: every reel needs sound). `reel.mp4` is the silent master;
+  `reel-sound.mp4` is the same picture with our own synthesised soundtrack (`marketing/tools/make_reel_sound.py`:
+  the beat drops on the first reveal, a whoosh on each cut, about -14 LUFS) and is the file to post. To use a
+  trending sound from Instagram's library instead, post `reel.mp4` and add it in the app. Never a copyrighted file.
 - **Cover:** the clearest name-behind frame, with the keyword on it. The profile grid crops to 3:4 (the centre
   1080x1440), so check that crop.
 - No photo credit line in reels, captions or descriptions (owner's instruction, 2026-12-26; DECISIONS.md D-004).
@@ -182,7 +184,8 @@ names on another day, any day can be a "your names" day.
 ```
 marketing/daily/YYYY-MM-DD/
   brief.md             the scout's brief: theme, keyword, hooks, names from the inbox, trend notes
-  reel.mp4             Instagram reel, 1080x1920, 30 fps, silent
+  reel.mp4             Instagram reel, 1080x1920, 30 fps, silent (the master)
+  reel-sound.mp4       the same picture with our own soundtrack: the file to post (make_reel_sound.py)
   reel-linkedin.mp4    the same reel with the LinkedIn end card
   reel.json, reel-linkedin.json   storyboards (python marketing/tools/make_reel.py <json>)
   cover.jpg            Instagram cover (check the 3:4 crop)
@@ -215,8 +218,8 @@ A render over 20 MB is git-ignored by name in `marketing/.gitignore`.
 | Job | When | What it does | Writes |
 |---|---|---|---|
 | `hinterlay-ig-scout` | daily 06:15 | keyword and trend check, reads the inbox, picks today's theme and hooks | `daily/<date>/brief.md`, "Recent finds" in KEYWORDS.md. No git, no emulator |
-| `hinterlay-daily-content-kit` | daily 07:00 | pulls main (one way), reads the brief, records footage, renders both cuts, writes the Instagram then the LinkedIn **draft**, commits and pushes `marketing-videos` | `daily/<date>/*` |
-| `hinterlay-content-strategist` | daily 07:45 | reviews the drafts against AdMob/Play data, competitors and the keyword bank, rewrites them into the **final** posts (re-renders when the picture needs it), keeps the decision log and the competitor watch | `daily/<date>/review.md`, final `instagram.md`/`linkedin.md`, `DECISIONS.md`, `private/competitors.md` |
+| `hinterlay-daily-content-kit` | daily 07:00 | pulls main (one way), reads the brief, records footage, renders both cuts and the Instagram cut with our own soundtrack (`reel-sound.mp4`), writes the Instagram then the LinkedIn **draft**, commits and pushes `marketing-videos` | `daily/<date>/*` |
+| `hinterlay-content-strategist` | daily 07:45 | reviews the drafts against AdMob/Play data, competitors and the keyword bank, rewrites them into the **final** posts (re-renders when the picture needs it, then remakes `reel-sound.mp4`), keeps the decision log and the competitor watch | `daily/<date>/review.md`, final `instagram.md`/`linkedin.md`, `DECISIONS.md`, `private/competitors.md` |
 | `hinterlay-weekly-growth-review` | Sunday 20:00 | reads metrics and money, writes the review, re-ranks keywords, plans next week | `reviews/`, `private/`, KEYWORDS.md |
 
 They run only while the Claude app is open and the PC is awake; a missed run starts at the next launch. If they fire
